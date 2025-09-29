@@ -55,6 +55,30 @@ static int cmd_q(char *args) {
 
 static int cmd_help(char *args);
 
+static int cmd_si(char *args){
+  uint64_t N = 0;
+  if(args == NULL){
+    N = 1;
+  }
+  else{
+    int flag = sscanf(args,"%lu",&N);
+    if (flag <= 0){
+      printf("Error: Args error in cmd_si\n");
+      return 0;
+    }
+  }
+  cpu_exec(N);
+  return 0;
+
+};
+
+static int cmd_info(char *args){
+  return 0;
+};
+
+static int cmd_x(char *args){
+  return 0;
+};
 static struct {
   const char *name;
   const char *description;
@@ -65,7 +89,9 @@ static struct {
   { "q", "Exit NEMU", cmd_q },
 
   /* TODO: Add more commands */
-
+  { "si","Single step execution", cmd_si },
+  { "info", "Print program status", cmd_info },
+  { "x", "Scan memory", cmd_x },
 };
 
 #define NR_CMD ARRLEN(cmd_table)
