@@ -61,8 +61,8 @@ static int cmd_si(char *args){
     N = 1;
   }
   else{
-    int flag = sscanf(args,"%lu",&N);
-    if (flag <= 0){
+    int step = sscanf(args,"%lu",&N);
+    if (step <= 0){
       printf("Error: Args error in cmd_si\n");
       return 0;
     }
@@ -73,6 +73,19 @@ static int cmd_si(char *args){
 };
 
 static int cmd_info(char *args){
+  char *arg = strtok(NULL," ");
+  if (arg == NULL){
+    printf("info r/w\n");
+    return -1;
+  }
+  if(strcmp(arg, "r") == 0){
+    isa_reg_display();
+  }else if(strcmp(arg, "w") == 0){
+
+  }else{
+    printf("Error command '%s' \n",arg);
+    return -1;
+  }
   return 0;
 };
 
