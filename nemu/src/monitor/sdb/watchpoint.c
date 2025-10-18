@@ -129,3 +129,29 @@ bool check_watchpoints(void){
   }
   return triggered;
 }
+void wp_difftest(){
+  bool has_triggered = false;
+  WP *h = head;
+
+  while (h != NULL){
+    bool success;
+    word_t new_val = expr(h->expr, &success);
+    if(!success){
+      printf("Warning: Failed to evaluate watchpoint %d: %s\n",h->NO,h->expr);
+      h = h->next;
+      continue;
+    }
+    if(h->old_val != new_val){
+      printf("\n[Watchpoint %d Triggered]\n",h->NO);
+      printf("Expression:%s\n",h->expr);
+      printf("Old value (decimal): %"PRIu32"(hex: 0x%"PRIx32")\n",h->old_val,h->old_val);
+      printf("New value (decimal): %"PRIu32"(hex:0x%"PRIx32")\n",new_val,new_val);
+      h->old_val = new_val;
+      has_triggered = true;
+    }
+    h = h->next;
+  }
+  if(has_triggered){
+    nemu_state.state = NEMU_STOP;
+  }
+}
