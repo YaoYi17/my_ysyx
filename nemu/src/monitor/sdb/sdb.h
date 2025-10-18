@@ -17,6 +17,12 @@
 #define __SDB_H__
 
 #include <common.h>
+typedef struct watchpoint WP;
+void init_wp_pool(void);
+void wp_watch(const char *expr);
+void wp_remove(int no);
+void wp_iterate(void);
+bool check_watchpoints(void);//new
 
 word_t expr(char *e, bool *success);
 

@@ -14,14 +14,17 @@
 ***************************************************************************************/
 
 #include "sdb.h"
-
+#include <inttypes.h>
 #define NR_WP 32
+
 
 typedef struct watchpoint {
   int NO;
   struct watchpoint *next;
 
   /* TODO: Add more members if necessary */
+  char expr[128];
+  word_t old_val;
 
 } WP;
 
@@ -33,6 +36,8 @@ void init_wp_pool() {
   for (i = 0; i < NR_WP; i ++) {
     wp_pool[i].NO = i;
     wp_pool[i].next = (i == NR_WP - 1 ? NULL : &wp_pool[i + 1]);
+    wp_pool[i].expr[0] = '\0';
+    wp_pool[i].old_val = 0;
   }
 
   head = NULL;
@@ -40,4 +45,87 @@ void init_wp_pool() {
 }
 
 /* TODO: Implement the functionality of watchpoint */
-
+static WP* new_wp(){
+  assert(free_ != NULL && "No free watch point");
+  WP *wp = free_;
+  free_ = free_->next;
+  wp->next = head;
+  head = wp;
+  return wp;
+}
+static void free_wp(WP *wp){
+  assert(wp != NULL);
+  if(head == wp){
+    head = wp->next;
+  }else{
+    WP *prev = head;
+    while(prev != NULL && prev-> next != wp){
+      prev = prev->next;
+    }
+    assert(prev != NULL &&"Watch point not in use list");
+    prev->next = wp->next;
+  }
+  wp->next = free_;
+  free_ = wp;
+}
+void wp_watch(const char *expr_str){
+  bool success;
+  word_t init_val = expr((char *)expr_str,&success);
+  if(!success){
+    printf("Error: Invalid expression '%s'\n",expr_str);
+    return;
+  }
+  WP *wp = new_wp();
+  strncpy(wp->expr,expr_str,sizeof(wp->expr) -1);
+  wp->expr[sizeof(wp->expr)-1] = '\0';
+  wp->old_val = init_val;
+  printf("Watchpoint %d: %s\n",wp->NO,expr_str);
+}
+void wp_remove(int no){
+  if(no < 0 || no >= NR_WP){
+    printf("Error: Watchpoint number %d is invalid(range 0~%d)\n",no,NR_WP -1);
+    return;
+  }
+  WP *wp = head;
+  while (wp != NULL && wp->NO != no){
+    wp = wp->next;
+  }
+  if(wp == NULL){
+    printf("Error: Watchpoint %d does not exist\n",no);
+    return;
+  }
+  free_wp(wp);
+  printf("Delete watchpoint %d: %s\n",no,wp->expr);
+}
+void wp_iterate(void){
+  if(head == NULL ){
+    printf("No active watchpoints\n");
+    return;
+  }
+  printf("%-8s%s\n","Num","What");
+  WP *wp = head;
+  while (wp != NULL){
+    printf("%-8d%s\n",wp->NO, wp->expr);
+    wp = wp->next;
+  }
+}
+bool check_watchpoints(void){
+  bool triggered = false;
+  WP *wp = head;
+  while(wp != NULL){
+    bool success;
+    word_t new_val = expr(wp->expr,&success);
+    if(!success){
+      printf("Warning: Failed to evaluate watchpoint %d: %s\n",wp->NO,wp->expr);
+    }else if(new_val != wp->old_val){
+      printf("\nWatchpoint %d triggered\n",wp->NO);
+      printf("Expression: %s\n",wp->expr);
+      printf("Old value: 0x%"PRIX32"\n",wp->old_val);
+      printf("New value: 0x%"PRIx32"\n",new_val);
+      wp->old_val = new_val;
+      triggered = true;
+    }
+    wp = wp->next;
+  }
+  return triggered;
+}

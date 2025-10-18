@@ -25,9 +25,9 @@ enum {
   TK_NOTYPE = 256, TK_EQ,
 
   /* TODO: Add more token types */
-  TK_NEG, TK_POS, TK_DEREF,                   // + - *
-	TK_NEQ, TK_GT, TK_LT, TK_GE, TK_LE,  // == != > < >= <= 
-	TK_AND, TK_OR,                              //&& ||
+  TK_NEG, TK_POS, TK_DEREF,                   
+	TK_NEQ, TK_GT, TK_LT, TK_GE, TK_LE,  
+	TK_AND, TK_OR,                              
 	TK_NUM,	
 	TK_REG,
 };
@@ -35,7 +35,6 @@ enum {
 
 static int bound_types[] = {')', TK_NUM, TK_REG};
 static int nop_types[] = {'(', ')', TK_NUM, TK_REG};
-//static int uo_types[] = {TK_NEG, TK_POS, TK_DEREF}; //Unary operator
 
 static bool oftypes(int type, int types[], int size)
 {
@@ -63,7 +62,7 @@ static struct rule {
 	{"&&", TK_AND}, {"\\|\\|", TK_OR},
 
 	{"(0[xX][0-9A-Fa-f]+|\\b[0-9]+\\b)", TK_NUM},
-	//{"(0x)?[0-9]+", TK_NUM},
+	
 	{"\\${1,2}\\w+", TK_REG},
 };
 
@@ -111,9 +110,7 @@ static bool make_token(char *e) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
 
-		//用于显示匹配信息
-        //Log("match rules[%d] = \"%s\" at position %d with len %d: %.*s",
-        //    i, rules[i].regex, position, substr_len, substr_len, substr_start);
+	
 
         position += substr_len;
 
@@ -124,7 +121,7 @@ static bool make_token(char *e) {
 				
 		if(rules[i].token_type == 256) break;
 
-		tokens[nr_token].type = rules[i].token_type;  //在前面已经匹配过
+		tokens[nr_token].type = rules[i].token_type;  
         switch (rules[i].token_type) {
 			case TK_NUM:
 			case TK_REG:
@@ -175,7 +172,7 @@ bool check_parentheses(int p, int q)
 int find(int p, int q)
 {
 	int par = 0, op_type = 0, pos = 0;
-	//printf("1\n");
+	
 	for(int i = p; i <= q; i++)
 	{ 
 		if(tokens[i].type == TK_NUM)
@@ -192,7 +189,7 @@ int find(int p, int q)
 		else
 		{ 
 			if(par > 0) continue;
-			int tmp_type;    //是主运算符的优先级
+			int tmp_type;   
 			switch(tokens[i].type)
 			{
 				case TK_NEG: case TK_POS: case TK_DEREF: tmp_type = 1; break;
@@ -213,7 +210,7 @@ int find(int p, int q)
 
 	}
 	if(par != 0) return -1;
-  //printf("%d\n", pos);
+  
 	return pos;
 }
 word_t eval(int p, int q, bool *success)
@@ -226,21 +223,21 @@ word_t eval(int p, int q, bool *success)
 	}
 	else if(p == q)
 	{
-		if(tokens[p].type != TK_NUM && tokens[p].type != TK_REG) //&&误写为||，debug了好久
+		if(tokens[p].type != TK_NUM && tokens[p].type != TK_REG) 
 		{
 			*success = false;
 			return 0;
 		}
 		if(tokens[p].type == TK_NUM)
 		{
-			if(strncmp("0x", tokens[p].str, 2) == 0 || strncmp("0X", tokens[p].str, 2) == 0)   //16
+			if(strncmp("0x", tokens[p].str, 2) == 0 || strncmp("0X", tokens[p].str, 2) == 0)   
 				return strtol(tokens[p].str, NULL, 16);
 			else
-				return strtol(tokens[p].str, NULL, 10);    //10
+				return strtol(tokens[p].str, NULL, 10);    
 		}
 		else
 		{
-			return isa_reg_str2val(tokens[p].str, success);  //reg
+			return isa_reg_str2val(tokens[p].str, success);  
 		}
 	}
 	else if(check_parentheses(p, q) == true)
@@ -255,22 +252,21 @@ word_t eval(int p, int q, bool *success)
 			*success = false;
 			return 0;
 		}
-		//printf("2\n");
+		
 		bool success1, success2;
 		word_t val1 = eval(p, op - 1, &success1);
-		//if(!*success) return 0;
 		word_t val2 = eval(op + 1, q, &success2);
-		//if(!*success) return 0;
+		
 		
 		if(!success2)
 		{
-			//printf("4\n");
+			
 			*success = false;
 			return 0;
 		}
 		if(!success1)
 		{
-			//printf("2\n");
+			
 			switch(tokens[op].type)
 			{
 				case TK_NEG: return -val2;
@@ -282,7 +278,7 @@ word_t eval(int p, int q, bool *success)
 		}
 		else
 		{
-			//printf("3\n");
+			
 			switch(tokens[op].type)
 			{
 				case '+': return val1 + val2;
@@ -306,7 +302,7 @@ word_t eval(int p, int q, bool *success)
 			}
 		}
 	}
-	return 0; //without it, then will error
+	return 0; 
 }
 
 

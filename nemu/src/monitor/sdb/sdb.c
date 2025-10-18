@@ -91,15 +91,13 @@ static int cmd_info(char *args){
   char *arg = strtok(NULL," ");
   if (arg == NULL){
     printf("info r/w\n");
-    return -1;
-  }
-  if(strcmp(arg, "r") == 0){
+  }else if(strcmp(arg,"r") == 0){
     isa_reg_display();
-  }else if(strcmp(arg, "w") == 0){
-
+  }else if(strcmp(arg,"w") == 0){
+    wp_iterate();
   }else{
-    printf("Error command '%s' \n",arg);
-    return -1;
+    printf("Invalid argument for 'info': '%s'\n",arg);
+    printf("Valid arguments: 'r','w'\n");
   }
   return 0;
 };
@@ -107,11 +105,11 @@ static int cmd_info(char *args){
 static int cmd_x(char* args){
 	if(args == NULL) return 0;
 	uint32_t num = 0, addr;
-	while(args[0] == ' ')++args;	//trim
+	while(args[0] == ' ')++args;	
 	while('0' <= args[0] && args[0] <= '9') num = (num << 3) + (num << 1) + (args[0] & 15), ++args;
-	//get num
-	while(args[0] == ' ')++args; //trim
-	//get address
+	
+	while(args[0] == ' ')++args; 
+
 	if(args[0] == '0' && args[1] == 'x'){
 		args = args + 2;
 		addr = read_address(args);
@@ -141,6 +139,23 @@ static int cmd_p(char* args){
   }
   return 0;
 }
+static int cmd_w(char* args){
+  if(args == NULL){
+    printf("w EXPR\n");
+    return 0;
+  }
+  wp_watch(args);
+  return 0;
+}
+static int cmd_d(char* args){
+  if (args == NULL){
+    printf("d N\n");
+    return 0;
+  }
+  int no = strtol(args, NULL, 10);
+  wp_remove(no);
+  return 0;
+}
 static struct {
   const char *name;
   const char *description;
@@ -154,7 +169,9 @@ static struct {
   { "si","Single step execution", cmd_si },
   { "info", "Print program status", cmd_info },
   { "x", "Scan memory", cmd_x },
-  { "p", "Usage: p EXPR. Calculate the expression, e.g. p $eax + 1", cmd_p},
+  { "p", "p EXPR. Calculate the expression, e.g. p $eax + 1", cmd_p},
+  { "w", "w EXPR Set watchpoint",cmd_w},
+  { "d", "Delete watchpoint",cmd_d},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
