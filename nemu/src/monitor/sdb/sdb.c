@@ -103,13 +103,22 @@ static int cmd_info(char *args){
 };
 
 static int cmd_x(char* args){
-	if(args == NULL) return 0;
-	uint32_t num = 0, addr;
-	while(args[0] == ' ')++args;	
-	while('0' <= args[0] && args[0] <= '9') num = (num << 3) + (num << 1) + (args[0] & 15), ++args;
-	
-	while(args[0] == ' ')++args; 
+	if(args == NULL) {
+    return 0;
+  }
 
+	uint32_t num = 0, addr;
+	while(args[0] == ' '){
+    ++args;	
+  }
+	while('0' <= args[0] && args[0] <= '9'){
+    num = num * 10 + (args[0] - '0');
+    args++;
+  }
+	
+	while(args[0] == ' '){
+    ++args; 
+  }
 	if(args[0] == '0' && args[1] == 'x'){
 		args = args + 2;
 		addr = read_address(args);
@@ -124,7 +133,7 @@ static int cmd_x(char* args){
 		}
 		return 0;
 	}else{
-		printf("\033[1;31mInvalid expression\n\033[0m");
+		printf("Invalid expression\n");
 		return 0;
 	}
 
