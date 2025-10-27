@@ -177,47 +177,68 @@ bool check_parentheses(int p, int q)
 }
 int find(int p, int q)
 {
-	int par = 0, op_type = 0, pos = 0;
+	int parenthesis_count = 0;
+	int lowest_prio = 0;
+	int lowest_prio_pos = 0;
 	
+	assert(p <= q && "Invalid token range: p > q in find()");
+
 	for(int i = p; i <= q; i++)
 	{ 
-		if(tokens[i].type == TK_NUM)
-			continue;
-		else if(tokens[i].type == '(')
-			par++;
-		else if(tokens[i].type == ')')
-		 {
-			if(par == 0) return -1;
-			par--;
-		}
-		else if(OFTYPES(tokens[i].type, nop_types))
-			continue;
-		else
-		{ 
-			if(par > 0) continue;
-			int tmp_type;   
-			switch(tokens[i].type)
-			{
-				case TK_NEG: case TK_POS: case TK_DEREF: tmp_type = 1; break;
-				case '*': case '/': tmp_type = 2; break;
-				case '+': case '-': tmp_type = 3; break;
-				case TK_GT: case TK_LT: case TK_GE: case TK_LE: tmp_type = 4; break;
-				case TK_EQ: case TK_NEQ: tmp_type = 5; break;
-				case TK_AND: tmp_type = 6; break;
-				case TK_OR: tmp_type = 7; break;
-				default: assert(0);	
-			 }
-			if(tmp_type > op_type)
-			{
-				op_type = tmp_type;
-				pos = i;
-			} 
-		}
+		Token curr_token = tokens[i];
 
+		if(curr_token.type == '('){
+			parenthesis_count++;
+			continue;
+		}else if(curr_token.type == ')'){
+			if(parenthesis_count == 0){
+				return -1;
+			}
+			parenthesis_count--;
+			continue;
+		}
+		if(OFTYPES(curr_token.type, nop_types)){
+			continue;
+		}
+		if(parenthesis_count > 0){
+			continue;
+		}
+		int curr_prio;
+		switch(curr_token.type){
+			case TK_NEG: case TK_POS: case TK_DEREF:
+				curr_prio = 1;
+				break;
+			case '*':case'/':
+				curr_prio = 2;
+				break;
+			case '+': case '-':
+				curr_prio = 3;
+				break;
+			case TK_GT: case TK_LT: case TK_GE:case TK_LE:
+				curr_prio = 4;
+				break;
+			case TK_EQ: case TK_NEQ:
+				curr_prio = 5;
+				break;
+			case TK_AND:
+				curr_prio = 6;
+				break;
+			case TK_OR: 
+				curr_prio = 7;
+				break;
+			default:
+				assert(0 && "Unknown operator type in find()");
+				curr_prio = 0;
+		}
+		if (curr_prio > lowest_prio){
+			lowest_prio = curr_prio;
+			lowest_prio_pos = i;
+		}
 	}
-	if(par != 0) return -1;
-  
-	return pos;
+	if (parenthesis_count != 0){
+		return -1;
+	}
+	return lowest_prio_pos;
 }
 word_t eval(int p, int q, bool *success)
 {
