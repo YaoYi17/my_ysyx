@@ -106,7 +106,6 @@ static int cmd_x(char* args){
 	if(args == NULL) {
     return 0;
   }
-
 	uint32_t num = 0, addr;
 	while(args[0] == ' '){
     ++args;	
@@ -115,7 +114,6 @@ static int cmd_x(char* args){
     num = num * 10 + (args[0] - '0');
     args++;
   }
-	
 	while(args[0] == ' '){
     ++args; 
   }
@@ -126,7 +124,9 @@ static int cmd_x(char* args){
 		while(num) {
 			printf("address 0x%x:", addr);
 			int i;
-			for(i = 0;i < 4; i++)printf(" 0x%x", vaddr_read(addr + i, 1));
+			for(i = 0;i < 4; i++){
+        printf(" 0x%x", vaddr_read(addr + i, 1));
+      }
 			printf("\n");
 			addr += 4;
 			--num;
@@ -136,8 +136,8 @@ static int cmd_x(char* args){
 		printf("Invalid expression\n");
 		return 0;
 	}
-
 }
+
 static int cmd_p(char* args){
   bool success;
   word_t res = expr(args, &success);

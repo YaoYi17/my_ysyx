@@ -146,7 +146,7 @@ static bool make_token(char *e) {
     }
 
     if (i == NR_REGEX) {
-      printf("no match at position %d\n%s\n%*.s^\n", position, e, position, "");
+      printf("Error position %d\n%s\n%*.s^\n", position, e, position, "");
       return false;
     }
   } 
@@ -157,14 +157,20 @@ static bool make_token(char *e) {
 
 bool check_parentheses(int p, int q)
 {
-	if(tokens[p].type == '(' && tokens[q].type == ')')
+	assert(p <= q && "Invalid token range: p > q in check_parentheses");
+	if(tokens[p].type != '(' || tokens[q].type != ')')
 	{
-		int par = 0;
-		for(int i = p; i <= q; i++)
-		{
-			if(tokens[i].type == '(') par++;
-			else if(tokens[i].type == ')') par--;
-			if(par == 0) return i == q;
+		return false;
+	}
+	int parenthesis_count = 0;
+	for (int i = p; i <= q; i++){
+		if(tokens[i].type == '('){
+			parenthesis_count++;
+		}else if(tokens[i].type == ')'){
+			parenthesis_count--;
+			if(parenthesis_count == 0){
+				return (i == q);
+			}
 		}
 	}
 	return false;
