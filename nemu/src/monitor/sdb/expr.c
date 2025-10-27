@@ -242,95 +242,116 @@ int find(int p, int q)
 }
 word_t eval(int p, int q, bool *success)
 {
+	assert(success != NULL && "Invalid null pointer 'success' in eval()");
 	*success = true;
 	if(p > q)
 	{
 		*success = false;
 		return 0;
 	}
-	else if(p == q)
+	if(p == q)
 	{
-		if(tokens[p].type != TK_NUM && tokens[p].type != TK_REG) 
+		Token curr_token = tokens[p];
+		if(curr_token.type != TK_NUM && curr_token.type != TK_REG) 
 		{
 			*success = false;
 			return 0;
 		}
-		if(tokens[p].type == TK_NUM)
+		if(curr_token.type == TK_NUM)
 		{
-			if(strncmp("0x", tokens[p].str, 2) == 0 || strncmp("0X", tokens[p].str, 2) == 0)   
-				return strtol(tokens[p].str, NULL, 16);
+			if(strncmp("0x", curr_token.str, 2) == 0 || strncmp("0X", curr_token.str, 2) == 0)   
+			{
+				return strtol(curr_token.str, NULL, 16);
+			}
 			else
-				return strtol(tokens[p].str, NULL, 10);    
+			{
+				return strtol(curr_token.str, NULL, 10);    
+			}
 		}
 		else
 		{
-			return isa_reg_str2val(tokens[p].str, success);  
+			word_t reg_val = isa_reg_str2val(curr_token.str, success);
+			return reg_val;  
 		}
 	}
-	else if(check_parentheses(p, q) == true)
+	if(check_parentheses(p, q))
 	{ 
 		return eval(p + 1, q - 1, success);
 	}
-	else
-	{
-		int op = find(p, q);
-		if(op < 0)
+
+		int op_idx = find(p, q);
+		if(op_idx < 0)
 		{
 			*success = false;
 			return 0;
 		}
 		
-		bool success1, success2;
-		word_t val1 = eval(p, op - 1, &success1);
-		word_t val2 = eval(op + 1, q, &success2);
+		bool success_left = false;
+		bool success_right = false;
+		word_t val_left = eval(p, op_idx - 1, &success_left);
+		word_t val_right = eval(op_idx + 1, q, &success_right);
 		
-		
-		if(!success2)
+		if(!success_right)
 		{
-			
 			*success = false;
 			return 0;
 		}
-		if(!success1)
+		if(!success_left)
 		{
-			
-			switch(tokens[op].type)
+			Token op_token = tokens[op_idx];
+			switch(op_token.type)
 			{
-				case TK_NEG: return -val2;
-				case TK_POS: return val2;
-				case TK_DEREF: return vaddr_read(val2, 4);
-				default: *success = false;
-								 return 0;
+				case TK_NEG: 
+					return -val_right;
+				case TK_POS:
+					return val_right;
+				case TK_DEREF: 
+					return vaddr_read(val_right, 4);
+				default:
+				 *success = false;
+				 return 0;
 			}
 		}
-		else
+		Token op_token = tokens[op_idx];
+		switch(op_token.type)
 		{
-			
-			switch(tokens[op].type)
-			{
-				case '+': return val1 + val2;
-				case '-': return val1 - val2;
-				case '*': return val1 * val2;
-				case '/': if(val2 == 0)
-									{
-										*success = false;
-										return 0;
-									}
-									return (sword_t)val1 / (sword_t)val2;
-				case TK_EQ: return val1 == val2;
-				case TK_NEQ: return val1 != val2;
-				case TK_GT: return val1 > val2;
-				case TK_LT: return val1 < val2;
-				case TK_GE:	return val1 >= val2;
-				case TK_LE: return val1 <= val2;
-				case TK_AND: return val1 && val2;
-				case TK_OR: return val1 || val2;
-				default: *success = false; return 0;
-			}
+			case '+':
+				return val_left + val_right;
+			case '-': 
+				return val_left - val_right;
+			case '*': 
+				return val_left * val_right;
+			case '/': 
+				if(val_right == 0)
+				{
+					*success = false;
+					return 0;
+				}
+				return (sword_t)val_left / (sword_t)val_right;
+			case TK_EQ: 
+				return val_left == val_right;
+			case TK_NEQ: 
+				return val_left != val_right;
+			case TK_GT: 
+				return val_left > val_right;
+			case TK_LT: 
+				return val_left < val_right;
+			case TK_GE:	
+				return val_left >= val_right;
+			case TK_LE: 
+				return val_left <= val_right;
+			case TK_AND: 
+				return val_left && val_right;
+			case TK_OR: 
+				return val_left || val_right;
+			default: 
+				*success = false; 
+				return 0;
 		}
-	}
-	return 0; 
+		*success = false;
+		return 0;
 }
+	
 
 
 word_t expr(char *e, bool *success) {
