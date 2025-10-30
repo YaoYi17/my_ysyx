@@ -253,35 +253,82 @@ void sdb_mainloop() {
   }
 }
 void test_expr() {
-
-  FILE *fp = fopen("~/ysyx-workbench/nemu/tools/gen-expr/input", "r");
-  if (fp == NULL) perror("test_expr error");
-
-  char *e = NULL;
-  word_t correct_res;
-  size_t len = 0;
-  ssize_t read;
-  bool success = false;
-
-  while (true) {
-    if(fscanf(fp, "%u ", &correct_res) == -1) break;
-    read = getline(&e, &len, fp);
-    e[read-1] = '\0';
-    
-    word_t res = expr(e, &success);
-    
-    assert(success);
-    if (res != correct_res) {
-      puts(e);
-      printf("expected: %u, got: %u\n", correct_res, res);
-      assert(0);
+    // 1. 拼接路径并打印，确认路径正确
+    const char *home = getenv("HOME");
+    if (home == NULL) {
+        perror("getenv(HOME) error");
+        return;
     }
-  }
+    char filepath[256];
+    int ret = snprintf(filepath, sizeof(filepath), 
+                      "%s/ysyx-workbench/nemu/tools/gen-expr/input", home);
+    if (ret >= sizeof(filepath) || ret < 0) {
+        perror("snprintf filepath error");
+        return;
+    }
+    printf("[DEBUG] 拼接后的文件路径：%s\n", filepath);  // 打印路径，确认是否正确
 
-  fclose(fp);
-  if (e) free(e);
+    // 2. 打开文件并打印结果
+    FILE *fp = fopen(filepath, "r");
+    if (fp == NULL) {
+        perror("fopen input file error");  // 此时会显示具体错误（如权限问题？）
+        return;
+    }
+    printf("[DEBUG] 文件打开成功！\n");  // 确认文件已打开
 
-  Log("expr test pass");
+    char *e = NULL;
+    word_t correct_res;
+    size_t len = 0;
+    ssize_t read;  // 必须是 ssize_t（有符号），否则无法识别 -1（失败）
+    bool success = false;
+
+    int line_count = 0;  // 计数，看读取了多少行
+    while (true) {
+        line_count++;
+        // 3. 检查 fscanf 读取结果
+        int scan_ret = fscanf(fp, "%u ", &correct_res);
+        if (scan_ret == EOF) {
+            printf("[DEBUG] 已读完所有内容，共处理 %d 行\n", line_count - 1);
+            break;
+        }
+        if (scan_ret != 1) {
+            printf("[DEBUG] 第 %d 行：fscanf 读取 correct_res 失败，返回值 %d\n", line_count, scan_ret);
+            perror("fscanf error");
+            break;
+        }
+        printf("[DEBUG] 第 %d 行：correct_res = %u\n", line_count, correct_res);
+
+        // 4. 检查 getline 读取结果
+        read = getline(&e, &len, fp);
+        if (read == -1) {
+            printf("[DEBUG] 第 %d 行：getline 读取表达式失败\n", line_count);
+            perror("getline error");
+            break;
+        }
+        // 去除换行符（处理 Windows/Linux 换行符差异：\r\n 或 \n）
+        if (read > 0) {
+            if (e[read - 1] == '\n') e[read - 1] = '\0';  // 去掉 \n
+            if (read > 1 && e[read - 2] == '\r') e[read - 2] = '\0';  // 去掉 \r（Windows 格式）
+        }
+        printf("[DEBUG] 第 %d 行：表达式 = %s\n", line_count, e);
+
+        // 5. 解析表达式
+        word_t res = expr(e, &success);
+        if (!success) {
+            printf("[DEBUG] 第 %d 行：表达式解析失败\n", line_count);
+            assert(0);
+        }
+        if (res != correct_res) {
+            printf("[ERROR] 第 %d 行：表达式 %s\n", line_count, e);
+            printf("Expected: %u, Got: %u\n", correct_res, res);
+            assert(0);
+        }
+    }
+
+    // 释放资源
+    fclose(fp);
+    if (e != NULL) free(e);
+    Log("expr test pass");
 }
 void init_sdb() {
   /* Compile the regular expressions. */
