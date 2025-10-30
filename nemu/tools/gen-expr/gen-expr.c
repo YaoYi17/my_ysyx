@@ -106,7 +106,7 @@ static void gen_rand_expr(int depth) {
   }
 }
 
-// main函数保持不变，仅修改编译命令参数
+
 int main(int argc, char *argv[]) {
   int seed = time(0);
   srand(seed);
@@ -131,9 +131,9 @@ int main(int argc, char *argv[]) {
     fputs(code_buf, fp);
     fclose(fp);
 
-    // 关键修改：添加-Wall -Werror让编译时检测除零错误并转为编译失败
+    
     int ret = system("gcc -Wall -Werror /tmp/.code.c -o /tmp/.expr 2>/dev/null");
-    if (ret != 0) continue;  // 编译失败（含除零）则跳过
+    if (ret != 0) continue;  
 
     fp = popen("/tmp/.expr", "r");
     assert(fp != NULL);
