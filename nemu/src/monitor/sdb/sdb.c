@@ -260,7 +260,7 @@ void test_expr() {
   char *e = NULL;
   word_t correct_res;
   size_t len = 0;
-  size_t read;
+  ssize_t read;
   bool success = false;
 
   while (true) {
