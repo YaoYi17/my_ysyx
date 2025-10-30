@@ -21,7 +21,7 @@ typedef struct watchpoint WP;
 void init_wp_pool(void);
 void wp_watch(const char *expr);
 void wp_remove(int no);
-void wp_iterate(void);
+void wp_display(void);
 bool check_watchpoints(void);
 void wp_difftest(void);//new
 
