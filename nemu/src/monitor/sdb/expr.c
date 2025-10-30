@@ -235,7 +235,7 @@ int find(int p, int q)
 				assert(0 && "Unknown operator type in find()");
 				curr_prio = 0;
 		}
-		if (curr_prio > lowest_prio){
+		if (curr_prio >= lowest_prio){
 			lowest_prio = curr_prio;
 			lowest_prio_pos = i;
 		}
@@ -332,7 +332,7 @@ word_t eval(int p, int q, bool *success)
 					*success = false;
 					return 0;
 				}
-				return (sword_t)val_left / (sword_t)val_right;
+				return val_left / val_right;
 			case TK_EQ: 
 				return val_left == val_right;
 			case TK_NEQ: 
