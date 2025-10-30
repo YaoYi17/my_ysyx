@@ -31,17 +31,22 @@ enum {
 	TK_NUM,	
 	TK_REG,
 };
-#define OFTYPES(type, types) oftypes(type, types, ARRLEN(types))
 
-static int bound_types[] = {')', TK_NUM, TK_REG};
-static int nop_types[] = {'(', ')', TK_NUM, TK_REG};
-
-static bool oftypes(int type, int types[], int size)
+static bool is_type_in_array(int type, const int types[], int size)
 {
-	for(int i = 0; i < size; i++)
-		if(type == types[i]) return true;
+	if (size <= 0 || types == NULL ) {
+		return false;
+	}
+	for (int i = 0; i < size; i++){
+		if(type == types[i])return true;
+	}
 	return false;
 }
+#define IS_TYPE_IN_ARRAY(type, types)\
+	is_type_in_array(type,types,sizeof(types)/ sizeof(types[0]))
+
+static const int operator_boundary_types[] = {')',TK_NUM,TK_REG};
+static const int non_operator_types[] = {'(',')',TK_NUM,TK_REG};
 
 static struct rule {
   const char *regex;
@@ -129,7 +134,7 @@ static bool make_token(char *e) {
 				tokens[nr_token].str[substr_len] = '\0';
 				break;
 			case '*': case '-': case '+':
-				if(nr_token == 0 || !OFTYPES(tokens[nr_token - 1].type, bound_types))
+				if(nr_token == 0 || !IS_TYPE_IN_ARRAY(tokens[nr_token - 1].type, operator_boundary_types))
 				{
 					switch(rules[i].token_type)
 					{
@@ -197,7 +202,7 @@ int find(int p, int q)
 			parenthesis_count--;
 			continue;
 		}
-		if(OFTYPES(curr_token.type, nop_types)){
+		if(IS_TYPE_IN_ARRAY(curr_token.type, non_operator_types)){
 			continue;
 		}
 		if(parenthesis_count > 0){

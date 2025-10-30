@@ -25,12 +25,15 @@ uint32_t read_address(char *args){
 	uint32_t address;
 	address = 0;
 	while(('0' <= args[0] && args[0] <= '9') || ('a' <= args[0] && args[0] <= 'f') || ('A' <= args[0] && args[0] <= 'F')){
-				if('0' <= args[0] && args[0] <= '9') 
-                    address = (address<<4)+((args[0]-'0'));
-				if('a' <= args[0] && args[0] <= 'f') 
-                    address = (address<<4)+((args[0]-'a')+9);
-				if('A' <= args[0] && args[0] <= 'F') 
-                    address = (address<<4)+((args[0]-'A')+9);
+				if('0' <= args[0] && args[0] <= '9'){ 
+          address = (address<<4)+((args[0]-'0'));
+        }
+				if('a' <= args[0] && args[0] <= 'f'){ 
+          address = (address<<4)+((args[0]-'a')+9);
+        }
+				if('A' <= args[0] && args[0] <= 'F'){ 
+          address = (address<<4)+((args[0]-'A')+9);
+        }
 				++args;
 			}
     return address;
@@ -140,11 +143,11 @@ static int cmd_x(char* args){
 
 static int cmd_p(char* args){
   bool success;
-  word_t res = expr(args, &success);
+  word_t expr_result = expr(args, &success);
   if (!success){
     puts("invalid expression");
   } else {
-    printf("%u\n",res);
+    printf("%u\n",expr_result);
   }
   return 0;
 }
