@@ -153,6 +153,7 @@ bool check_watchpoints(void)
 }
 void wp_difftest()
 {
+  printf("Debug: wp_difftest called, head=%p\n", head); // 调试输出
   bool has_triggered = false;
   WP *h = head;
 
@@ -160,6 +161,8 @@ void wp_difftest()
   {
     bool success;
     word_t new_val = expr(h->expr, &success);
+    printf("Debug: Checking watchpoint %d (%s), old=0x%x, new=0x%x, success=%d\n", h->NO, h->expr, h->old_val, new_val, success); // 调试输出
+    
     if (!success)
     {
       printf("Warning: Failed to evaluate watchpoint %d: %s\n", h->NO, h->expr);
@@ -179,6 +182,8 @@ void wp_difftest()
   }
   if (has_triggered)
   {
+    printf("Debug: Watchpoint triggered, setting NEMU_STOP\n"); // 调试输出
     nemu_state.state = NEMU_STOP;
   }
+  printf("Debug: wp_difftest finished, has_triggered=%d\n", has_triggered); // 调试输出
 }
