@@ -126,10 +126,8 @@ static int cmd_x(char* args){
 
 		while(num) {
 			printf("address 0x%x:", addr);
-			int i;
-			for(i = 0;i < 4; i++){
-        printf(" 0x%x", vaddr_read(addr + i, 1));
-      }
+      uint32_t data = vaddr_read(addr, 4);
+      printf(" 0x%x", data);
 			printf("\n");
 			addr += 4;
 			--num;
