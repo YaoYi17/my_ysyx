@@ -166,6 +166,98 @@ static int cmd_d(char* args){
   wp_remove(no);
   return 0;
 }
+static int cmd_test(char *args){
+  /* Compile gen-expr.c file */
+  int compile_result = system("gcc -o gen-expr tools/gen-expr/gen-expr.c");
+  if(compile_result != 0) {
+    printf("Failed to compile gen-expr.c\n");
+    return 0;
+  }
+
+  /* Get the number of test cases */
+  int test_count = 100;  // Default test count
+  if (args != NULL) {
+    int parsed_count = sscanf(args, "%d", &test_count);
+    if (parsed_count <= 0 || test_count <= 0) {
+      printf("Invalid argument, using default value 100\n");
+      test_count = 100;
+    }
+  }
+  
+  /* Generate test expressions */
+  char generate_command[100];
+  sprintf(generate_command, "./gen-expr %d > input", test_count);
+  int generate_result = system(generate_command);
+  if (generate_result != 0) {
+    printf("Failed to generate test expressions\n");
+    return 0;
+  }
+
+  /* Open input file */
+  FILE *input_file = fopen("input", "r");
+  if(input_file == NULL){
+    printf("Cannot open input file\n");
+    return 0;
+  }
+  
+  /* Process test cases */
+  char line_buffer[65536];
+  int correct_count = 0;  // Number of correct results
+  int processed_count = 0;
+
+  for(int i = 0; i < test_count; i ++){
+    if(fgets(line_buffer, sizeof(line_buffer), input_file) == NULL){
+      break;  // End of file reached
+    }
+    
+    /* Remove trailing newline */
+    char *newline_char = strchr(line_buffer, '\n');
+    if (newline_char) *newline_char = '\0';
+
+    /* Parse expected result */
+    char *expected_token = strtok(line_buffer, " ");
+    if(expected_token == NULL){
+      printf("Invalid pattern in line %d\n", i+1);
+      continue;
+    }
+    uint32_t expected_value = strtoul(expected_token, NULL, 0);
+
+    /* Parse expression */
+    char *expression = strtok(NULL, "\n");
+    if (expression == NULL) {
+      printf("Invalid pattern in line %d\n", i+1);
+      continue;
+    }
+    
+    /* Show test info for first few cases */
+    if (processed_count < 10) {
+      printf("Test %d: expected=%u, expr=\"%s\"\n", processed_count+1, expected_value, expression);
+    }
+    
+    /* Evaluate expression */
+    bool evaluation_success = false;
+    uint32_t actual_result = expr(expression, &evaluation_success);
+    
+    processed_count++;
+    if(evaluation_success && actual_result == expected_value) {
+      correct_count++;
+      if (processed_count <= 10) {
+        printf("  PASS: result=%u\n", actual_result);
+      }
+    } else {
+      if (processed_count <= 10) {
+        printf("  FAIL: result=%u (expected %u)\n", actual_result, expected_value);
+      }
+    }
+  }
+  
+  /* Print summary */
+  printf("\nThe correct rate is %d/%d (%.2f%%)\n", correct_count, processed_count, 
+         processed_count > 0 ? (100.0 * correct_count / processed_count) : 0);
+  fclose(input_file);
+
+  return 0;
+}
 static struct {
   const char *name;
   const char *description;
@@ -182,6 +274,7 @@ static struct {
   { "p", "p EXPR. Calculate the expression, e.g. p $eax + 1", cmd_p},
   { "w", "w EXPR Set watchpoint",cmd_w},
   { "d", "Delete watchpoint",cmd_d},
+  { "test", "Test the expr",cmd_test}
 };
 
 #define NR_CMD ARRLEN(cmd_table)

@@ -98,7 +98,8 @@ typedef struct token {
   char str[32];
 } Token;
 
-static Token tokens[256] __attribute__((used)) = {};
+#define MAX_TOKENS 1024
+static Token tokens[MAX_TOKENS] __attribute__((used)) = {};
 static int nr_token __attribute__((used))  = 0;
 
 static bool make_token(char *e) {
@@ -109,6 +110,10 @@ static bool make_token(char *e) {
   nr_token = 0;
 
   while (e[position] != '\0') {
+	if (nr_token >= MAX_TOKENS){
+		printf("Error: Too many tokens\n");
+		return false;
+	}
     /* Try all rules one by one. */
     for (i = 0; i < NR_REGEX; i ++) {
       if (regexec(&re[i], e + position, 1, &pmatch, 0) == 0 && pmatch.rm_so == 0) {
