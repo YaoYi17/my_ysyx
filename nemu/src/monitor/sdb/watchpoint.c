@@ -20,7 +20,7 @@
 typedef struct watchpoint
 {
   int NO;
-  struct watchpoint *next;
+  struct watchpoint *next;// 指向下一个监视点的指针，形成链表
 
   /* TODO: Add more members if necessary */
   char expr[128];
@@ -29,8 +29,8 @@ typedef struct watchpoint
 } WP;
 
 static WP wp_pool[NR_WP] = {};
-static WP *head = NULL, *free_ = NULL;
-
+static WP *head = NULL, *free_ = NULL;// head指向正在使用的监视点链表头，free_指向空闲监视点链表头
+/* 初始化监视点池 */
 void init_wp_pool()
 {
   int i;
@@ -42,7 +42,7 @@ void init_wp_pool()
     wp_pool[i].old_val = 0;
   }
 
-  head = NULL;
+  head = NULL;// 使用中的监视点链表初始为空
   free_ = wp_pool;
 }
 
@@ -161,7 +161,7 @@ void wp_difftest()
   {
     bool success;
     word_t new_val = expr(h->expr, &success);
-    printf("Debug: Checking watchpoint %d (%s), old=0x%x, new=0x%x, success=%d\n", h->NO, h->expr, h->old_val, new_val, success); // 调试输出
+    //printf("Debug: Checking watchpoint %d (%s), old=0x%x, new=0x%x, success=%d\n", h->NO, h->expr, h->old_val, new_val, success); // 调试输出
     
     if (!success)
     {
@@ -182,8 +182,8 @@ void wp_difftest()
   }
   if (has_triggered)
   {
-    printf("Debug: Watchpoint triggered, setting NEMU_STOP\n"); // 调试输出
-    nemu_state.state = NEMU_STOP;
+    //printf("Debug: Watchpoint triggered, setting NEMU_STOP\n"); // 调试输出
+    nemu_state.state = NEMU_STOP; // 如果有监视点触发，则停止程序执行
   }
-  printf("Debug: wp_difftest finished, has_triggered=%d\n", has_triggered); // 调试输出
+  //printf("Debug: wp_difftest finished, has_triggered=%d\n", has_triggered); // 调试输出
 }

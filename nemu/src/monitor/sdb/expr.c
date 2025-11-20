@@ -101,7 +101,7 @@ typedef struct token {
 #define MAX_TOKENS 1024
 static Token tokens[MAX_TOKENS] __attribute__((used)) = {};
 static int nr_token __attribute__((used))  = 0;
-
+//将表达式字符串分解为tokens序列
 static bool make_token(char *e) {
   int position = 0;
   int i;
@@ -138,7 +138,9 @@ static bool make_token(char *e) {
 				strncpy(tokens[nr_token].str, substr_start, substr_len);
 				tokens[nr_token].str[substr_len] = '\0';
 				break;
+				// 对于可能的一元操作符(*, -, +)，根据上下文判断是否为一元操作符
 			case '*': case '-': case '+':
+			// 如果是第一个token或者前一个token不是操作符边界类型，则认为是一元操作符
 				if(nr_token == 0 || !IS_TYPE_IN_ARRAY(tokens[nr_token - 1].type, operator_boundary_types))
 				{
 					switch(rules[i].token_type)
@@ -185,7 +187,7 @@ bool check_parentheses(int p, int q)
 	}
 	return false;
 }
-int find(int p, int q)
+int find(int p, int q)//在指定范围内查找优先级最低的操作符
 {
 	int parenthesis_count = 0;
 	int lowest_prio = 0;
@@ -207,6 +209,7 @@ int find(int p, int q)
 			parenthesis_count--;
 			continue;
 		}
+		 // 跳过非操作符类型
 		if(IS_TYPE_IN_ARRAY(curr_token.type, non_operator_types)){
 			continue;
 		}
@@ -250,16 +253,16 @@ int find(int p, int q)
 	}
 	return lowest_prio_pos;
 }
-word_t eval(int p, int q, bool *success)
+word_t eval(int p, int q, bool *success)//采用递归下降解析法，根据操作符优先级进行表达式求值。
 {
 	assert(success != NULL && "Invalid null pointer 'success' in eval()");
 	*success = true;
-	if(p > q)
+	if(p > q)// 边界检查：左边界大于右边界，表达式非法
 	{
 		*success = false;
 		return 0;
 	}
-	if(p == q)
+	if(p == q)  // 单个token的情况：只能是数字或寄存器
 	{
 		Token curr_token = tokens[p];
 		if(curr_token.type != TK_NUM && curr_token.type != TK_REG) 
@@ -280,22 +283,22 @@ word_t eval(int p, int q, bool *success)
 		}
 		else
 		{
-			word_t reg_val = isa_reg_str2val(curr_token.str, success);
+			word_t reg_val = isa_reg_str2val(curr_token.str, success);// 获取寄存器的值
 			return reg_val;  
 		}
 	}
-	if(check_parentheses(p, q))
+	if(check_parentheses(p, q))// 检查是否被括号完全包围，如果是则去掉括号递归处理
 	{ 
 		return eval(p + 1, q - 1, success);
 	}
 
-		int op_idx = find(p, q);
+		int op_idx = find(p, q);// 查找优先级最低的操作符作为分割点
 		if(op_idx < 0)
 		{
 			*success = false;
 			return 0;
 		}
-		
+		  // 递归计算左右子表达式的值
 		bool success_left = false;
 		bool success_right = false;
 		word_t val_left = eval(p, op_idx - 1, &success_left);
@@ -321,7 +324,8 @@ word_t eval(int p, int q, bool *success)
 				 *success = false;
 				 return 0;
 			}
-		}
+		} 
+		// 执行二元操作符运算
 		Token op_token = tokens[op_idx];
 		switch(op_token.type)
 		{
