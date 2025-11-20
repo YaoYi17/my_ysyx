@@ -21,6 +21,7 @@
 #include <memory/vaddr.h>
 
 static int is_batch_mode = false;
+// 将十六进制字符串转换为地址值
 uint32_t read_address(char *args){
 	uint32_t address;
 	address = 0;
@@ -67,7 +68,7 @@ static int cmd_c(char *args) {
 
 
 static int cmd_q(char *args) {
-  nemu_state.state = NEMU_QUIT;
+  //nemu_state.state = NEMU_QUIT;
   return -1;
 }
 
@@ -110,6 +111,7 @@ static int cmd_x(char* args){
     return 0;
   }
 	uint32_t num = 0, addr;
+  // 跳过空格
 	while(args[0] == ' '){
     ++args;	
   }
@@ -120,8 +122,9 @@ static int cmd_x(char* args){
 	while(args[0] == ' '){
     ++args; 
   }
+  // 检查是否为十六进制地址格式
 	if(args[0] == '0' && args[1] == 'x'){
-		args = args + 2;
+		args = args + 2;// 跳过"0x"
 		addr = read_address(args);
 
 		while(num) {
@@ -167,15 +170,13 @@ static int cmd_d(char* args){
   return 0;
 }
 static int cmd_test(char *args){
-  /* Compile gen-expr.c file */
-  int compile_result = system("gcc -o gen-expr tools/gen-expr/gen-expr.c");
+   int compile_result = system("gcc -o gen-expr tools/gen-expr/gen-expr.c");
   if(compile_result != 0) {
     printf("Failed to compile gen-expr.c\n");
     return 0;
   }
 
-  /* Get the number of test cases */
-  int test_count = 100;  // Default test count
+  int test_count = 100;  
   if (args != NULL) {
     int parsed_count = sscanf(args, "%d", &test_count);
     if (parsed_count <= 0 || test_count <= 0) {
@@ -184,7 +185,6 @@ static int cmd_test(char *args){
     }
   }
   
-  /* Generate test expressions */
   char generate_command[100];
   sprintf(generate_command, "./gen-expr %d > input", test_count);
   int generate_result = system(generate_command);
@@ -193,60 +193,70 @@ static int cmd_test(char *args){
     return 0;
   }
 
-  /* Open input file */
   FILE *input_file = fopen("input", "r");
   if(input_file == NULL){
     printf("Cannot open input file\n");
     return 0;
   }
   
-  /* Process test cases */
   char line_buffer[65536];
-  int correct_count = 0;  // Number of correct results
+  int correct_count = 0; 
   int processed_count = 0;
+  int total_lines = 0;
+
+  // 先统计总行数
+  FILE *count_file = fopen("input", "r");
+  if (count_file) {
+    while (fgets(line_buffer, sizeof(line_buffer), count_file) != NULL) {
+      total_lines++;
+    }
+    fclose(count_file);
+    printf("Total lines in input file: %d\n", total_lines);
+  }
 
   for(int i = 0; i < test_count; i ++){
     if(fgets(line_buffer, sizeof(line_buffer), input_file) == NULL){
-      break;  // End of file reached
+      printf("End of file reached after processing %d lines\n", i);
+      break; 
     }
     
-    /* Remove trailing newline */
     char *newline_char = strchr(line_buffer, '\n');
     if (newline_char) *newline_char = '\0';
 
-    /* Parse expected result */
     char *expected_token = strtok(line_buffer, " ");
     if(expected_token == NULL){
-      printf("Invalid pattern in line %d\n", i+1);
+      printf("Invalid pattern in line %d: %s\n", i+1, line_buffer);
       continue;
     }
     uint32_t expected_value = strtoul(expected_token, NULL, 0);
 
-    /* Parse expression */
     char *expression = strtok(NULL, "\n");
     if (expression == NULL) {
-      printf("Invalid pattern in line %d\n", i+1);
+      printf("Invalid pattern in line %d: %s\n", i+1, line_buffer);
       continue;
     }
     
-    /* Show test info for first few cases */
-    if (processed_count < 10) {
+    if (processed_count < 20) {  // 显示前20个测试用例
       printf("Test %d: expected=%u, expr=\"%s\"\n", processed_count+1, expected_value, expression);
     }
     
-    /* Evaluate expression */
     bool evaluation_success = false;
     uint32_t actual_result = expr(expression, &evaluation_success);
     
     processed_count++;
     if(evaluation_success && actual_result == expected_value) {
       correct_count++;
-      if (processed_count <= 10) {
+      if (processed_count <= 20) {
         printf("  PASS: result=%u\n", actual_result);
       }
     } else {
-      if (processed_count <= 10) {
-        printf("  FAIL: result=%u (expected %u)\n", actual_result, expected_value);
+      if (processed_count <= 20) {
+        printf("  FAIL: result=%u (expected %u)", actual_result, expected_value);
+        if (evaluation_success) {
+          printf("\n");
+        } else {
+          printf(" [Evaluation failed]\n");
+        }
       }
     }
   }
