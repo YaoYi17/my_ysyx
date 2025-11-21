@@ -51,16 +51,16 @@ static char *buf_end = buf + sizeof(buf);
 #define MAX_DEPTH 10
 
 static int choose(int n) {
-  return rand() % n;
+  return rand() % n;// 使用模运算获取范围内的随机数
 }
-
+//在表达式中生成随机数量的空格
 static void gen_space() {
   if (buf_start >= buf_end) return;
   int size = choose(4);
   int n_writes = snprintf(buf_start, buf_end - buf_start, "%*s", size, "");
   if (n_writes > 0) buf_start += n_writes;
 }
-
+//生成一个随机数字并添加随机空格
 static void gen_num() {
   if (buf_start >= buf_end) return;
   int num = choose(UCHAR_MAX + 1);

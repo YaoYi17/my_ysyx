@@ -47,7 +47,7 @@ void init_wp_pool()
 }
 
 /* TODO: Implement the functionality of watchpoint */
-static WP *new_wp()
+static WP *new_wp()//分配一个新的监视点
 {
   assert(free_ != NULL && "No free watch point");
   WP *wp = free_;
@@ -56,7 +56,7 @@ static WP *new_wp()
   head = wp;
   return wp;
 }
-static void free_wp(WP *wp)
+static void free_wp(WP *wp)//释放一个监视点
 {
   assert(wp != NULL);
   if (head == wp)
@@ -65,7 +65,7 @@ static void free_wp(WP *wp)
   }
   else
   {
-    WP *prev = head;
+    WP *prev = head;// 查找要释放节点的前驱节点
     while (prev != NULL && prev->next != wp)
     {
       prev = prev->next;
@@ -76,7 +76,7 @@ static void free_wp(WP *wp)
   wp->next = free_;
   free_ = wp;
 }
-void wp_watch(const char *expr_str)
+void wp_watch(const char *expr_str)//添加新的监视点
 {
   bool success;
   word_t init_val = expr((char *)expr_str, &success);
