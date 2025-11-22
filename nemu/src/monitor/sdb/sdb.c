@@ -170,7 +170,7 @@ static int cmd_d(char* args){
   return 0;
 }
 static int cmd_test(char *args){
-  FILE *input_file = fopen("input", "r");
+  FILE *input_file = fopen("tools/gen-expr/input", "r");
   if(input_file == NULL){
     printf("Cannot open input file\n");
     return 0;
