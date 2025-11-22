@@ -179,7 +179,7 @@ static int cmd_test(char *args){
   char line_buffer[65536];
   int correct_count = 0; 
   int processed_count = 0;
-  //int total_lines = 0;  // 可以删除这个变量，因为不再使用
+  //int total_lines = 0;  // 
 
   /*
   FILE *count_file = fopen("input", "r");
@@ -192,7 +192,6 @@ static int cmd_test(char *args){
   }
   */
 
-  // 使用while循环替代for循环，因为我们不知道文件中有多少行
   while(fgets(line_buffer, sizeof(line_buffer), input_file) != NULL){
     char *newline_char = strchr(line_buffer, '\n');
     if (newline_char) *newline_char = '\0';
