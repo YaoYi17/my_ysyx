@@ -170,29 +170,6 @@ static int cmd_d(char* args){
   return 0;
 }
 static int cmd_test(char *args){
-   int compile_result = system("gcc -o gen-expr tools/gen-expr/gen-expr.c");
-  if(compile_result != 0) {
-    printf("Failed to compile gen-expr.c\n");
-    return 0;
-  }
-
-  int test_count = 100;  
-  if (args != NULL) {
-    int parsed_count = sscanf(args, "%d", &test_count);
-    if (parsed_count <= 0 || test_count <= 0) {
-      printf("Invalid argument, using default value 100\n");
-      test_count = 100;
-    }
-  }
-  
-  char generate_command[100];
-  sprintf(generate_command, "./gen-expr %d > input", test_count);
-  int generate_result = system(generate_command);
-  if (generate_result != 0) {
-    printf("Failed to generate test expressions\n");
-    return 0;
-  }
-
   FILE *input_file = fopen("input", "r");
   if(input_file == NULL){
     printf("Cannot open input file\n");
@@ -202,9 +179,9 @@ static int cmd_test(char *args){
   char line_buffer[65536];
   int correct_count = 0; 
   int processed_count = 0;
-  int total_lines = 0;
+  //int total_lines = 0;  // 可以删除这个变量，因为不再使用
 
-  // 先统计总行数
+  /*
   FILE *count_file = fopen("input", "r");
   if (count_file) {
     while (fgets(line_buffer, sizeof(line_buffer), count_file) != NULL) {
@@ -213,30 +190,28 @@ static int cmd_test(char *args){
     fclose(count_file);
     printf("Total lines in input file: %d\n", total_lines);
   }
+  */
 
-  for(int i = 0; i < test_count; i ++){
-    if(fgets(line_buffer, sizeof(line_buffer), input_file) == NULL){
-      printf("End of file reached after processing %d lines\n", i);
-      break; 
-    }
-    
+  // 使用while循环替代for循环，因为我们不知道文件中有多少行
+  while(fgets(line_buffer, sizeof(line_buffer), input_file) != NULL){
     char *newline_char = strchr(line_buffer, '\n');
     if (newline_char) *newline_char = '\0';
 
     char *expected_token = strtok(line_buffer, " ");
     if(expected_token == NULL){
-      printf("Invalid pattern in line %d: %s\n", i+1, line_buffer);
+      printf("Invalid pattern in line: %s\n", line_buffer);
       continue;
     }
     uint32_t expected_value = strtoul(expected_token, NULL, 0);
 
     char *expression = strtok(NULL, "\n");
     if (expression == NULL) {
-      printf("Invalid pattern in line %d: %s\n", i+1, line_buffer);
+      printf("Invalid pattern in line: %s\n", line_buffer);
       continue;
     }
     
-    if (processed_count < 20) {  // 显示前20个测试用例
+    // 显示前20个测试用例（移到递增processed_count之前）
+    if (processed_count < 20) {  
       printf("Test %d: expected=%u, expr=\"%s\"\n", processed_count+1, expected_value, expression);
     }
     
