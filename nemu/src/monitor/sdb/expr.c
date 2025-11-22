@@ -108,7 +108,7 @@ static bool make_token(char *e) {
   regmatch_t pmatch;
 
   nr_token = 0;
-
+// 遍历表达式字符串，直到结束符'\0'
   while (e[position] != '\0') {
 	if (nr_token >= MAX_TOKENS){
 		printf("Error: Too many tokens\n");
@@ -140,7 +140,6 @@ static bool make_token(char *e) {
 				break;
 				// 对于可能的一元操作符(*, -, +)，根据上下文判断是否为一元操作符
 			case '*': case '-': case '+':
-			// 如果是第一个token或者前一个token不是操作符边界类型，则认为是一元操作符
 				if(nr_token == 0 || !IS_TYPE_IN_ARRAY(tokens[nr_token - 1].type, operator_boundary_types))
 				{
 					switch(rules[i].token_type)
