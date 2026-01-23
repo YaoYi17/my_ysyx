@@ -126,7 +126,13 @@ endmenu
 
 menu "Testing and Debugging"
 
-
+config WATCHPOINT
+  bool "Enable watchpoint"
+  default n
+  help
+    Enable watchpoint functionality to monitor expression changes.
+    Note that this will reduce the performance of NEMU.
+    
 config TRACE
   bool "Enable tracer"
   default y

@@ -24,8 +24,39 @@ const char *regs[] = {
 };
 
 void isa_reg_display() {
+  for (int i = 0; i < 32; i++ ){
+    printf("%-4s\t0x%08x\n", regs[i], cpu.gpr[i]);
+  }
+  printf("pc\t0x%08x\n", cpu.pc);
 }
 
-word_t isa_reg_str2val(const char *s, bool *success) {
+word_t isa_reg_str2val(const char *s, bool *success){
+    if (s == NULL || success == NULL) {
+    if (success) *success = false;
+    return 0;
+  }
+  
+  const char *reg_name = s;
+  // 如果有$前缀，则跳过
+  if (s[0] == '$') {
+    reg_name = s + 1;
+  }
+  
+  // 查找寄存器
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(reg_name, regs[i]) == 0) {
+      *success = true;
+      return cpu.gpr[i];
+    }
+  }
+  
+  // 特殊处理 pc 寄存器
+  if (strcmp(reg_name, "pc") == 0) {
+    *success = true;
+    return cpu.pc;
+  }
+  
+  // 未找到对应寄存器
+  *success = false;
   return 0;
 }
