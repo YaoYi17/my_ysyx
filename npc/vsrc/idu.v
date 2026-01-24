@@ -1,7 +1,10 @@
 module idu(
     input [31:0] inst,
-    input [31:0] rs1_data, rs2_data,
-    output reg [4:0] rs1_addr, rs2_addr, rd_addr,
+    input [31:0] rs1_data, 
+    input [31:0] rs2_data,
+    output reg [4:0] rs1_addr, 
+    output reg rs2_addr,
+    output reg rd_addr,
     output reg [31:0] imm,
     output reg [3:0]alu_op,
     output reg reg_wirte_en,
@@ -10,40 +13,36 @@ module idu(
     output reg pc_src,
     output reg wb_src  
 );
-wire [6:0] opcode = inst[6:0];
-wire [6:0] funct7 = inst[31:25];
-wire [2:0] funct3 = inst[14:12];
+    wire [6:0] opcode = inst[6:0];
+    wire [6:0] funct7 = inst[31:25];
+    wire [2:0] funct3 = inst[14:12];
 
-assign rs1_addr = inst[19:15];
-assign rs2_addr = inst[24:20];
-assign rd_addr  = inst[11:7];
+    assign rs1_addr = inst[19:15];
+    assign rs2_addr = inst[24:20];
+    assign rd_addr  = inst[11:7];
 
-always @* begin
-    imm = 32'b0;
-    reg_wirte_en = 1'b0;
-    alu_op = 4'd0;
-    alu_in1 = 32'b0;
-    alu_in2 = 32'b0;
-    pc_src = 1'b0;
-    wb_src = 1'b0;
+    always @* begin
+        imm = 32'b0;
+        reg_wirte_en = 1'b0;
+        alu_op = 4'd0;
+        alu_in1 = rs1_data;
+        alu_in2 = 32'b0;
+        pc_src = 1'b0;
+        wb_src = 1'b0;
 
-    case(opcode)
-        7'b0010011 :begin 
-            case(funct3)
-                3'b000:begin
+        case(opcode)
+            7'b0010011 :begin 
+                if (funct3 == 3'b000)begin
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_op = 4'd0;
-                    reg_wirte_en = 1;
+                    reg_wirte_en = 1'b1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
                     wb_src = 1'b0;
                 end
-                default:;
-            endcase
-        end
-        7'b1100111:begin
-            case(funct3)
-                3'b000:begin
+            end
+            7'b1100111:begin
+                if(funct3 == 3'b000)begin
                     pc_src = 1'b1;
                     wb_src = 1'b1;
                     reg_wirte_en = 1'b1;
@@ -51,10 +50,8 @@ always @* begin
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
                 end
-                default:;
-            endcase
-        end
-        default:;
-    endcase
-end
+            end
+            default:;
+        endcase
+    end
 endmodule
