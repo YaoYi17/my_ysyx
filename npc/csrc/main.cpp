@@ -5,11 +5,17 @@
 #include "verilated_vcd_c.h"
 uint32_t pmem_read(uint32_t addr) {
   switch(addr) {
-   case 0x0:  return 0x00c00093;  // addi x1, x0, 12  -> 把 12 (0xc) 存入 x1
-    case 0x4:  return 0x000080e7;  // jalr x1, x1, 0   -> PC 跳到 x1(12) + 0 = 12
-                                   //同时把 PC+4(8) 写回 x1
-    case 0x8:  return 0x001000b3;  // add x1, x0, x1   -> (如果不跳，会执行这行)
-    case 0xc:  return 0x00508113;  // addi x2, x1, 5   -> (跳到这里) x2 = x1(8) + 5 = 13
+    case 0x0:  return 0x01400513;  // addi a0, x0, 20 (x10 = 20)
+    case 0x4:  return 0x010000e7;  // jalr ra, x0, 16 (ra = 0x8, PC = 0 + 16 = 16)
+    case 0x8:  return 0x00c000e7;  // jalr ra, x0, 12 (跳转到 halt)
+
+    // halt
+    case 0xc:  return 0x00c00067;  // jalr x0, x0, 12 (死循环在 0xc)
+
+    // fun
+    case 0x10: return 0x00a50513;  // addi a0, a0, 10 (x10 = 20 + 10 = 30)
+    case 0x14: return 0x00008067;  // jalr x0, ra, 0  (跳回 ra 指向的 0x8)
+    
     default:   return 0x00000013;
   }
 }
