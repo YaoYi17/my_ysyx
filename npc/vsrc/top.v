@@ -5,6 +5,7 @@ module top(
     input [31:0] inst,
     output reg [31:0] pc
 ); 
+wire pc_src, wb_src;
 reg [31:0] pc_reg;
 wire [4:0] rs1_addr, rs2_addr, rd_addr;
 wire [31:0] rs1_data, rs2_data, imm, alu_in1, alu_in2, alu_res;
