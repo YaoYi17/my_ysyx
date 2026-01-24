@@ -25,8 +25,6 @@ class Vtop___024root final : public VerilatedModule {
     IData/*31:0*/ top__DOT__imm;
     IData/*31:0*/ top__DOT__alu_in1;
     IData/*31:0*/ top__DOT__alu_in2;
-    IData/*31:0*/ top__DOT__my_idu__DOT__rs1_data;
-    IData/*31:0*/ top__DOT__my_idu__DOT__rs2_data;
     IData/*31:0*/ __VstlIterCount;
     IData/*31:0*/ __VicoIterCount;
     IData/*31:0*/ __VactIterCount;

@@ -89,7 +89,13 @@ VL_ATTR_COLD void Vtop___024root___stl_sequent__TOP__0(Vtop___024root* vlSelf) {
         if ((0U == (7U & (vlSelf->inst >> 0xcU)))) {
             vlSelf->top__DOT__reg_wirte_en = 1U;
             vlSelf->top__DOT__alu_op = 0U;
-            vlSelf->top__DOT__alu_in1 = vlSelf->top__DOT__my_idu__DOT__rs1_data;
+            vlSelf->top__DOT__alu_in1 = ((0U == (0x1fU 
+                                                 & (vlSelf->inst 
+                                                    >> 0xfU)))
+                                          ? 0U : vlSelf->top__DOT__my_rf__DOT__rf
+                                         [(0x1fU & 
+                                           (vlSelf->inst 
+                                            >> 0xfU))]);
             vlSelf->top__DOT__imm = (((- (IData)((vlSelf->inst 
                                                   >> 0x1fU))) 
                                       << 0xcU) | (vlSelf->inst 
@@ -172,8 +178,6 @@ VL_ATTR_COLD void Vtop___024root___ctor_var_reset(Vtop___024root* vlSelf) {
     vlSelf->top__DOT__alu_in2 = VL_RAND_RESET_I(32);
     vlSelf->top__DOT__alu_op = VL_RAND_RESET_I(4);
     vlSelf->top__DOT__reg_wirte_en = VL_RAND_RESET_I(1);
-    vlSelf->top__DOT__my_idu__DOT__rs1_data = VL_RAND_RESET_I(32);
-    vlSelf->top__DOT__my_idu__DOT__rs2_data = VL_RAND_RESET_I(32);
     for (int __Vi0 = 0; __Vi0 < 32; ++__Vi0) {
         vlSelf->top__DOT__my_rf__DOT__rf[__Vi0] = VL_RAND_RESET_I(32);
     }

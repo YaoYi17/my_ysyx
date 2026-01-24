@@ -34,6 +34,7 @@ always @* begin
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
                 end
+                default:;
             endcase
         end
         default:;
