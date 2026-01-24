@@ -16,20 +16,10 @@ module top(
     wire        pc_src; //1 跳转 , 0 PC+4
     wire        wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
 
-    reg [31:0] pc_plus4;
-    reg [31:0] jalr_target;
-    reg [31:0] next_pc; 
     
-    always @* begin
-        pc_plus4 = pc_reg + 4;
-        jalr_target = (rs1_data + imm) & 32'hfffffffe;
-
-        if (pc_src) begin
-            next_pc = jalr_target;
-        end else begin
-            next_pc = pc_plus4;
-        end
-    end
+    wire [31:0] pc_plus4    = pc_reg + 4;
+    wire [31:0] jalr_target = (rs1_data + imm) & 32'hfffffffe;
+    wire [31:0] next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
