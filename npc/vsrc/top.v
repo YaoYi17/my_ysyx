@@ -3,7 +3,9 @@ module top(
     input clk,
     input rst,
     input [31:0] inst,
-    output [31:0] pc
+    output [31:0] pc,
+    output  pc_src_debug,
+    output [31:0] rs1_data_debug
 ); 
 reg  [31:0] pc_reg;
 wire [4:0]  rs1_addr, rs2_addr, rd_addr;
@@ -58,4 +60,8 @@ RegisterFile my_rf(
     .rdata1(rs1_data),
     .rdata2(rs2_data)
 );
+
+assign pc_src_debug = pc_src;
+assign rs1_data_debug = rs1_data;
+
 endmodule
