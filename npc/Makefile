@@ -25,5 +25,5 @@ sim:$(VERILOG_SOURCES) $(CPP_SOURCES)
 
 clean:
 	rm -rf obj_dir
-
+	rm -f  *.vcd 
 include ../Makefile
