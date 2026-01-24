@@ -18,6 +18,8 @@ int main(int argc,char** argv) {
   top->trace(tfp,99);
   tfp->open("waveform.vcd");
 
+  int main_time = 0;
+  
   top->rst = 1; 
   top->clk = 0; top->eval(); tfp->dump(main_time++);
   top->clk = 1; top->eval(); tfp->dump(main_time++);
