@@ -4,9 +4,17 @@
 #include "Vtop.h"
 #include "verilated_vcd_c.h"
 uint32_t pmem_read(uint32_t addr) {
-  if(addr == 0x0)return 0x00500093;
-  if(addr == 0x4)return 0x000080e7;
-  return 0x00000013;
+  switch(addr) {
+    case 0x0:  return 0x00500093;  // addi x1, x0, 5     -> x1 = 0 + 5 = 5
+    case 0x4:  return 0x00a000b3;  // addi x1, x1, 10    -> x1 = 5 + 10 = 15
+    case 0x8:  return 0xff600093;  // addi x1, x1, -10   -> x1 = 15 + (-10) = 5
+    case 0xc:  return 0x001000b3;  // addi x1, x1, 1     -> x1 = 5 + 1 = 6
+    case 0x10: return 0x00000013;  // nop (addi x0, x0, 0)
+    case 0x14: return 0x00000013;  // nop
+    case 0x18: return 0x00000013;  // nop
+    case 0x1c: return 0x00000013;  // nop
+    default:   return 0x00000013;  // nop
+  }
 }
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
