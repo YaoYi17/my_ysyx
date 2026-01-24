@@ -29,7 +29,7 @@ idu my_idu(
     .reg_wirte_en(reg_wirte_en),
     .alu_in1(alu_in1),
     .alu_in2(alu_in2)
-)
+);
 assign alu_res = alu_in1 + alu_in2;
 RegisterFile my_rf(
     .clk(clk),
