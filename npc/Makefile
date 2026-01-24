@@ -1,4 +1,4 @@
-TOPNAME = TOPNAME
+TOPNAME = top
 NXDC_FILES = constr/${TOPNAME}.nxdc
 INC_PATH = $(abspath ./vsrc)
 
