@@ -1,8 +1,8 @@
 `include "defines.v"
 module idu(
     input [31:0] inst,
-    output reg [REG_ADDR_WIDTH-1:0] rs1_addr, rs2_addr, rd_addr,
-    output reg [REG_DATA_WIDTH-1:0] imm,
+    output reg [`REG_ADDR_WIDTH-1:0] rs1_addr, rs2_addr, rd_addr,
+    output reg [`REG_DATA_WIDTH-1:0] imm,
     output reg [3:0]alu_op,
     output reg reg_wirte_en,
     output reg [31:0] alu_in1,
