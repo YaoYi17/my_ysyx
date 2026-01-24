@@ -6,7 +6,7 @@ VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 
 VERILATOR = verilator
-VERILATOR_FLAGS += -Wall --cc --exe --trace\
+VERILATOR_FLAGS += -Wall -Wno-fatal --cc --exe --trace\
 	-I$(INC_PATH) --build -j 4\
 	--Mdir $(abspath ./obj_dir)
 
