@@ -23,7 +23,7 @@ module idu(
 
     always @* begin
         imm = 32'b0;
-        reg_wirte_en = 1'b0;
+        reg_write_en = 1'b0;
         alu_op = 4'd0;
         alu_in1 = rs1_data;
         alu_in2 = 32'b0;
