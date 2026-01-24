@@ -26,7 +26,7 @@ always @* begin
     case(opcode)
         `OP_ADDI:begin 
             case(funct3)
-                `FUNCT_ADDI:begin
+                `FUNCT_3_ADDI:begin
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_op = `ALU_ADD;
                     reg_wirte_en = 1;
