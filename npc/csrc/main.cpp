@@ -2,7 +2,7 @@
 #include <iostream>
 #include <verilated.h>
 #include "Vtop.h"
-
+#include "verilated_vcd_c.h"
 uint32_t pmem_read(uint32_t addr) {
   if(addr == 0x0)return 0x00a00093;
   if(addr == 0x4)return 0x00508113;
