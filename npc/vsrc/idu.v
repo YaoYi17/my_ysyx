@@ -7,7 +7,9 @@ module idu(
     output reg [3:0]alu_op,
     output reg reg_wirte_en,
     output reg [31:0] alu_in1,
-    output reg [31:0] alu_in2  
+    output reg [31:0] alu_in2,
+    output reg pc_src,
+    output reg wb_src  
 );
 wire [6:0] opcode = inst[6:0];
 wire [6:0] funct7 = inst[31:25];
@@ -19,10 +21,12 @@ assign rd_addr  = inst[11:7];
 
 always @* begin
     imm = 32'b0;
-    reg_wirte_en = 0;
+    reg_wirte_en = 1'b0;
     alu_op = `ALU_ADD;
     alu_in1 = 32'b0;
     alu_in2 = 32'b0;
+    pc_src = 1'b0;
+    wb_src = 1'b0;
 
     case(opcode)
         `OP_ADDI:begin 
@@ -33,6 +37,17 @@ always @* begin
                     reg_wirte_en = 1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
+                end
+                default:;
+            endcase
+        end
+        `OP_JALR:begin
+            case(funct3)
+                `FUNCT_3_JALR:begin
+                    pc_src = 1'b1;
+                    wb_src = 1'b1;
+                    reg_wirte_en = 1'b1;
+                    imm = {{20{inst[31]}},inst[31:20]};
                 end
                 default:;
             endcase

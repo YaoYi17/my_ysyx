@@ -10,6 +10,9 @@ wire [4:0] rs1_addr, rs2_addr, rd_addr;
 wire [31:0] rs1_data, rs2_data, imm, alu_in1, alu_in2, alu_res;
 wire [3:0] alu_op;
 wire reg_wirte_en;
+wire [31:0]pc_plus4 = pc + 4;
+wire [31:0]final_wb_data = wb_src ? pc_plus4 : alu_res; 
+
 
 always @(posedge clk) begin
     if (rst) begin
@@ -35,7 +38,7 @@ idu my_idu(
 assign alu_res = alu_in1 + alu_in2;
 RegisterFile my_rf(
     .clk(clk),
-    .wdata(alu_res),
+    .wdata(final_wb_data),
     .waddr(rd_addr),
     .wen(reg_wirte_en),
     .raddr1(rs1_addr),
