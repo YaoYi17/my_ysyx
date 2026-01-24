@@ -1,6 +1,6 @@
 module RegisterFile (
   input clk,
-  input [4:0] wdata,
+  input [31:0] wdata,
   input [4:0] waddr,
   input wen,
 
