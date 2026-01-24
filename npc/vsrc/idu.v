@@ -35,7 +35,7 @@ module idu(
                 if (funct3 == 3'b000)begin
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_op = 4'd0;
-                    reg_wirte_en = 1'b1;
+                    reg_write_en = 1'b1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
                     wb_src = 1'b0;
