@@ -48,6 +48,8 @@ always @* begin
                     wb_src = 1'b1;
                     reg_wirte_en = 1'b1;
                     imm = {{20{inst[31]}},inst[31:20]};
+                    alu_in1 = rs1_data;
+                    alu_in2 = imm;
                 end
                 default:;
             endcase
