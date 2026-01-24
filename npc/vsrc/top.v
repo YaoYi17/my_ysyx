@@ -1,5 +1,5 @@
 `include "defines.v"
-module top(
+module npc_top(
     input clk,
     input rst,
     input [31:0] inst,
