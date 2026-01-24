@@ -5,15 +5,12 @@
 #include "verilated_vcd_c.h"
 uint32_t pmem_read(uint32_t addr) {
   switch(addr) {
-    case 0x0:  return 0x00500093;  // addi x1, x0, 5     -> x1 = 0 + 5 = 5
-    case 0x4:  return 0x00108113;  // addi x1, x1, 10    -> x1 = 5 + 10 = 15
-    case 0x8:  return 0x00208193;  // addi x1, x1, -10   -> x1 = 15 + (-10) = 5
-    case 0xc:  return 0x001000b3;  // addi x1, x1, 1     -> x1 = 5 + 1 = 6
-    case 0x10: return 0x00000013;  // nop (addi x0, x0, 0)
-    case 0x14: return 0x00000013;  // nop
-    case 0x18: return 0x00000013;  // nop
-    case 0x1c: return 0x00000013;  // nop
-    default:   return 0x00000013;  // nop
+   case 0x0:  return 0x00c00093;  // addi x1, x0, 12  -> 把 12 (0xc) 存入 x1
+    case 0x4:  return 0x000080e7;  // jalr x1, x1, 0   -> PC 跳到 x1(12) + 0 = 12
+                                   //同时把 PC+4(8) 写回 x1
+    case 0x8:  return 0x001000b3;  // add x1, x0, x1   -> (如果不跳，会执行这行)
+    case 0xc:  return 0x00508113;  // addi x2, x1, 5   -> (跳到这里) x2 = x1(8) + 5 = 13
+    default:   return 0x00000013;
   }
 }
 int main(int argc,char** argv) {
