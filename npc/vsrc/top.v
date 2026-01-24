@@ -25,9 +25,8 @@ module top(
             pc_reg <= 32'h0;
         end else if(pc_src == 1'b1)begin
             pc_reg <= jalr_target;
-            else begin
+        end else begin
                 pc_reg <= pc_plus4;
-            end
         end
     end
 
