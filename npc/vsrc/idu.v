@@ -1,9 +1,8 @@
-`include "defines.v"
 module idu(
     input [31:0] inst,
-    input [`REG_DATA_WIDTH-1:0] rs1_data, rs2_data,
-    output reg [`REG_ADDR_WIDTH-1:0] rs1_addr, rs2_addr, rd_addr,
-    output reg [`REG_DATA_WIDTH-1:0] imm,
+    input [31:0] rs1_data, rs2_data,
+    output reg [4:0] rs1_addr, rs2_addr, rd_addr,
+    output reg [31:0] imm,
     output reg [3:0]alu_op,
     output reg reg_wirte_en,
     output reg [31:0] alu_in1,
@@ -22,16 +21,16 @@ assign rd_addr  = inst[11:7];
 always @* begin
     imm = 32'b0;
     reg_wirte_en = 1'b0;
-    alu_op = `ALU_ADD;
+    alu_op = 4'd1;
     alu_in1 = 32'b0;
     alu_in2 = 32'b0;
     pc_src = 1'b0;
     wb_src = 1'b0;
 
     case(opcode)
-        `OP_ADDI:begin 
+        7'b0010011 :begin 
             case(funct3)
-                `FUNCT_3_ADDI:begin
+                3'b000:begin
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_op = `ALU_ADD;
                     reg_wirte_en = 1;
@@ -42,9 +41,9 @@ always @* begin
                 default:;
             endcase
         end
-        `OP_JALR:begin
+        7'b1100111:begin
             case(funct3)
-                `FUNCT_3_JALR:begin
+                3'b000:begin
                     pc_src = 1'b1;
                     wb_src = 1'b1;
                     reg_wirte_en = 1'b1;

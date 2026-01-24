@@ -1,4 +1,3 @@
-`include "defines.v"
 module top(
     input clk,
     input rst,
