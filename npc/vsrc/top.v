@@ -21,6 +21,8 @@ end
 assign pc = pc_reg;
 idu my_idu(
     .inst(inst),
+    .rs1_data(rs1_data),
+    .rs2_data(rs2_data),
     .rs1_addr(rs1_addr),
     .rs2_addr(rs2_addr),
     .rd_addr(rd_addr),
