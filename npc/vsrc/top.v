@@ -12,7 +12,7 @@ module top(
     wire [31:0] rs1_data, rs2_data, imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
     wire [3:0]  alu_op;
-    wire        reg_wirte_en;
+    wire        reg_write_en;
     wire        pc_src; //1 跳转 , 0 PC+4
     wire        wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
 
@@ -40,7 +40,7 @@ module top(
         .rd_addr(rd_addr),
         .imm(imm),
         .alu_op(alu_op),
-        .reg_wirte_en(reg_wirte_en),
+        .reg_write_en(reg_write_en),
         .alu_in1(alu_in1),
         .alu_in2(alu_in2),
         .pc_src(pc_src),
@@ -55,7 +55,7 @@ module top(
         .clk(clk),
         .wdata(final_wb_data),
         .waddr(rd_addr),
-        .wen(reg_wirte_en),
+        .wen(reg_write_en),
         .raddr1(rs1_addr),
         .raddr2(rs2_addr),
         .rdata1(rs1_data),

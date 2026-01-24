@@ -1,13 +1,13 @@
 module idu(
-    input [31:0] inst,
-    input [31:0] rs1_data, 
-    input [31:0] rs2_data,
-    output reg [4:0] rs1_addr, 
-    output reg [4:0]rs2_addr,
+    input  [31:0] inst,
+    input  [31:0] rs1_data, 
+    input  [31:0] rs2_data,
+    output [4:0]  rs1_addr, 
+    output [4:0]  rs2_addr,
     output reg [4:0]rd_addr,
     output reg [31:0] imm,
     output reg [3:0]alu_op,
-    output reg reg_wirte_en,
+    output reg reg_write_en,
     output reg [31:0] alu_in1,
     output reg [31:0] alu_in2,
     output reg pc_src,
@@ -45,7 +45,7 @@ module idu(
                 if(funct3 == 3'b000)begin
                     pc_src = 1'b1;
                     wb_src = 1'b1;
-                    reg_wirte_en = 1'b1;
+                    reg_write_en = 1'b1;
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
