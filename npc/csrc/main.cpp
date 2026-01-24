@@ -36,7 +36,7 @@ int main(int argc,char** argv) {
     top->eval();
     tfp->dump(main_time++);
 
-    printf("pc: 0x%x inst: 0x%x pc_src: %d rs1_val: 0x%x\n", top->pc, top->inst, top->top->pc_src, top->top->rs1_data); 
+    printf("pc: 0x%x inst: 0x%x pc_src: %d rs1_val: 0x%x\n", top->pc, top->inst, top->pc_src_debug, top->rs1_data_debug); 
   }
   tfp->close();
   delete tfp;
