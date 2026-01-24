@@ -37,6 +37,7 @@ always @* begin
                     reg_wirte_en = 1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
+                    wb_src = 1'b0;
                 end
                 default:;
             endcase
