@@ -11,19 +11,29 @@ uint32_t pmem_read(uint32_t addr) {
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
   Verilated::commandArgs(argc,argv);
+  Verilated::traceEverOn(true);
   Vtop *top = new Vtop;
+  VerilatedVcdC* tfp = new VerilatedVcdC;
 
-  top->rst = 1; top->clk = 0; top->eval();
-  top->clk = 1; top->eval();
-  top->rst = 0; top->eval();
+  top->trace(tfp,99);
+  tfp->open("waveform.vcd");
 
-  for (int i = 0; i < 5; i++){
+  top->rst = 1; 
+  top->clk = 0; top->eval(); tfp->dump(main_time++);
+  top->clk = 1; top->eval(); tfp->dump(main_time++);
+  top->rst = 0; 
+
+  for (int i = 0; i < 10; i++){
     top->inst = pmem_read(top->pc);
-    top->clk = 0; top->eval();
-    top->rst = 1; top->eval();
+
+    top->clk = 0; 
+    top->eval();
+    tfp->dump(main_time++);
 
     printf("pc: 0x%x inst: 0x%x\n", top->pc, top->inst);
   }
+  tfp->close();
+  delete tfp;
   delete top;
   return 0;
 }
