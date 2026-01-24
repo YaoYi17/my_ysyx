@@ -21,7 +21,7 @@ assign rd_addr  = inst[11:7];
 always @* begin
     imm = 32'b0;
     reg_wirte_en = 1'b0;
-    alu_op = 4'd1;
+    alu_op = 4'd0;
     alu_in1 = 32'b0;
     alu_in2 = 32'b0;
     pc_src = 1'b0;
@@ -32,7 +32,7 @@ always @* begin
             case(funct3)
                 3'b000:begin
                     imm = {{20{inst[31]}},inst[31:20]};
-                    alu_op = `ALU_ADD;
+                    alu_op = 4'd0;
                     reg_wirte_en = 1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
