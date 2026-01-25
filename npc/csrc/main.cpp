@@ -4,30 +4,68 @@
 #include "Vtop.h"
 #include "verilated_vcd_c.h"
 #include "svdpi.h"
-uint32_t pmem_read(uint32_t addr) {
-  switch(addr) {
-    case 0x00: return 0x01400513; // addi a0, x0, 20
-    case 0x04: return 0x010000e7; // jalr ra, x0, 16 (跳到 0x10)
-      
-        // 修改这里：让它跳转到 0x0c 而不是 0x04
-    case 0x08: return 0x00c00067; // jalr x0, x0, 12 (target = 0 + 12 = 0x0c)
-        
-    case 0x0c: return 0x00100073; // ebreak (停机)
 
-    case 0x10: return 0x00a50513; // addi a0, a0, 10
-    case 0x14: return 0x00008067; // jalr x0, ra, 0  (跳回 ra，即 0x08)
-    default:   return 0x00000013; // nop
+#define MEM_SIZE 0x10000
+uint8_t mem[MEM_SIZE];
+extern "C" int pmem_read(uint32_t raddr) {
+  uint32_t addr = (uint32_t)raddr &~0x3u;
+  if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
+  return 0;
+}
+
+extern "C" void pmem_write(int waddr, int wdata, char wmask){
+  uint32_t addr = (uint32_t)waddr &~0x3u;
+  if(addr >= MEM_SIZE)return;
+  for(int i = 0; i < 4; i++){
+    if ((wmask >> i) & 1) {
+    mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
+    }
   }
 }
-bool is_ebreak_hit = false;
 
+bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
-  if(state == 0){
     is_ebreak_hit = true;
   }
-}
+
+void load_hex(const char *hex_file) {
+    std::ifstream file(hex_file);
+    if (!file) {
+        printf("HEX file %s not found!\n", hex_file);
+        exit(1);
+    }
+
+    std::string line;
+    uint32_t addr = 0;
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+        
+        try {
+ 
+            uint32_t inst = std::stoul(line, nullptr, 16);
+            
+        
+            mem[addr]     = inst & 0xFF;
+            mem[addr + 1] = (inst >> 8) & 0xFF;
+            mem[addr + 2] = (inst >> 16) & 0xFF;
+            mem[addr + 3] = (inst >> 24) & 0xFF;
+            addr += 4;
+        } catch (...) {
+            continue;
+        }
+    } 
+    uint32_t ebreak_inst = 0x00100073;
+    mem[addr]     = ebreak_inst & 0xFF;
+    mem[addr + 1] = (ebreak_inst >> 8) & 0xFF;
+    mem[addr + 2] = (ebreak_inst >> 16) & 0xFF;
+    mem[addr + 3] = (ebreak_inst >> 24) & 0xFF;
+
+    printf("HEX loaded: %s. Program size: %d bytes. ebreak injected at 0x%x\n", hex_file, addr, addr);
+} 
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
+  load_hex(argv[1]);
+  
   Verilated::commandArgs(argc,argv);
   Verilated::traceEverOn(true);
   Vtop *top = new Vtop;
@@ -46,9 +84,9 @@ int main(int argc,char** argv) {
   while (!is_ebreak_hit && !Verilated::gotFinish()) {
 
     top->clk = 0; 
-    top->inst = pmem_read(top->pc);
+  
     top->eval();
-    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x\n", top->pc, top->inst, top->pc_src_debug, top->rs1_data_debug);
+    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug);
     
     tfp->dump(main_time++);
 
