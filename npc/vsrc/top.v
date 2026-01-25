@@ -7,7 +7,7 @@ module top(
     output [31:0] pc,
 
     output  pc_src_debug,
-    output [31:0] rs1_data_debug
+    output [31:0] rs1_data_debug,
     output [31:0] a0_debug  // 添加 a0 调试输出
 ); 
     reg  [31:0] pc_reg;
