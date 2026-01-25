@@ -68,6 +68,17 @@ int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
   load_hex(argv[1]);
 
+  uint32_t halt_addr = 0x224; 
+  uint32_t ebreak_code = 0x00100073;
+
+  if (halt_addr < MEM_SIZE) {
+        mem[halt_addr]     = ebreak_code & 0xFF;
+        mem[halt_addr + 1] = (ebreak_code >> 8) & 0xFF;
+        mem[halt_addr + 2] = (ebreak_code >> 16) & 0xFF;
+        mem[halt_addr + 3] = (ebreak_code >> 24) & 0xFF;
+        printf("[NPC] Patched ebreak at halt address: 0x%08x\n", halt_addr);
+    }
+
   Verilated::commandArgs(argc,argv);
   Verilated::traceEverOn(true);
   Vtop *top = new Vtop;
@@ -95,6 +106,7 @@ int main(int argc,char** argv) {
     top->clk = 1;
     top->eval();
     tfp->dump(main_time++);
+    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x a0: %d\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug,top->a0_debug);
     if (is_ebreak_hit) {
 
         int a0_val = top->a0_debug;
