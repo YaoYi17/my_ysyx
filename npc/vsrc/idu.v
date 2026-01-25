@@ -21,6 +21,9 @@ module idu(
     assign rs2_addr = inst[24:20];
     assign rd_addr  = inst[11:7];
 
+    import "DPI-C" function void set_npc_state(input int state);
+        
+
     always @* begin
         imm = 32'b0;
         reg_write_en = 1'b0;
@@ -50,6 +53,9 @@ module idu(
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
                 end
+            end
+            7'b1110011:begin
+                if(inst == 32'h00100073) set_npc_state(0);
             end
             default:;
         endcase
