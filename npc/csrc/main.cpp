@@ -23,7 +23,6 @@ bool is_ebreak_hit = false;
 
 extern "C" void set_npc_state(int state){
   if(state == 0){
-    printf("Hit ebreak!\n");
     is_ebreak_hit = true;
   }
 }
@@ -56,7 +55,10 @@ int main(int argc,char** argv) {
     top->clk = 1;
     top->eval();
     tfp->dump(main_time++);
- 
+    if (is_ebreak_hit) {
+        printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
+        break;
+    }
   }
   tfp->close();
   delete tfp;
