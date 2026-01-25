@@ -4,6 +4,8 @@
 #include "Vtop.h"
 #include "verilated_vcd_c.h"
 #include "svdpi.h"
+#include <fstream>
+#include <string>
 
 #define MEM_SIZE 0x10000
 uint8_t mem[MEM_SIZE];
@@ -65,7 +67,7 @@ void load_hex(const char *hex_file) {
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
   load_hex(argv[1]);
-  
+
   Verilated::commandArgs(argc,argv);
   Verilated::traceEverOn(true);
   Vtop *top = new Vtop;
