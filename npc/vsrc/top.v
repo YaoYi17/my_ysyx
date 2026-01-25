@@ -8,6 +8,7 @@ module top(
 
     output  pc_src_debug,
     output [31:0] rs1_data_debug
+    output [31:0] a0_debug  // 添加 a0 调试输出
 ); 
     reg  [31:0] pc_reg;
     wire [4:0]  rs1_addr, rs2_addr, rd_addr;
@@ -131,5 +132,7 @@ module top(
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
     assign mem_wdata = rs2_data;
+
+    assign a0_debug = my_rf.rf[5'd10];  // a0 对应寄存器 x10
 
 endmodule

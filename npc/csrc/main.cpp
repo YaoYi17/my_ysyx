@@ -97,7 +97,7 @@ int main(int argc,char** argv) {
     tfp->dump(main_time++);
     if (is_ebreak_hit) {
 
-        uint32_t a0_val = top->rootp->top__DOT__my_rf__DOT__rf[10];
+        int a0_val = top->a0_debug;
         printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
         printf("[Result] a0 (x10) = %d (hex: 0x%08x)\n", a0_val, a0_val);
         if (a0_val == 0x37) { // 假设 sum(1..10)
