@@ -6,15 +6,17 @@
 #include "svdpi.h"
 uint32_t pmem_read(uint32_t addr) {
   switch(addr) {
-    case 0x0:  return 0x01400513;  // addi a0, x0, 20 (x10 = 20)
-    case 0x4:  return 0x010000e7;  // jalr ra, x0, 16 (ra = 0x8, PC = 16)
-    case 0x8:  return 0x00400067;  // jalr x0, x0, 4  (跳转到 0xc)
-    // 程序出口
-    case 0xc:  return 0x00100073;  // ebreak (触发 DPI-C 停机)    
-    // 子程序 fun
-    case 0x10: return 0x00a50513;  // addi a0, a0, 10 (x10 = 30)
-    case 0x14: return 0x00008067;  // jalr x0, ra, 0  (跳回 0x8)    
-    default:   return 0x00000013;  // nop (addi x0, x0, 0)
+    case 0x00: return 0x01400513; // addi a0, x0, 20
+    case 0x04: return 0x010000e7; // jalr ra, x0, 16 (跳到 0x10)
+      
+        // 修改这里：让它跳转到 0x0c 而不是 0x04
+    case 0x08: return 0x00c00067; // jalr x0, x0, 12 (target = 0 + 12 = 0x0c)
+        
+    case 0x0c: return 0x00100073; // ebreak (停机)
+
+    case 0x10: return 0x00a50513; // addi a0, a0, 10
+    case 0x14: return 0x00008067; // jalr x0, ra, 0  (跳回 ra，即 0x08)
+    default:   return 0x00000013; // nop
   }
 }
 bool is_ebreak_hit = false;
