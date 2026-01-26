@@ -104,21 +104,21 @@ void load_hex(const char *hex_file) {
             }
         }
     } 
-    
+    uint32_t halt_addr = 0x224;
+    uint32_t ebreak_inst = 0x00100073;
+
+    mem[halt_addr]     = ebreak_code & 0xFF;
+    mem[halt_addr + 1] = (ebreak_code >> 8) & 0xFF;
+    mem[halt_addr + 2] = (ebreak_code >> 16) & 0xFF;
+    mem[halt_addr + 3] = (ebreak_code >> 24) & 0xFF;
+
+    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst); 
     printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
 } 
 
-uint32_t halt_addr = 0x224;
-uint32_t ebreak_inst = 0x00100073;
 
-mem[halt_addr]     = ebreak_code & 0xFF;
-mem[halt_addr + 1] = (ebreak_code >> 8) & 0xFF;
-mem[halt_addr + 2] = (ebreak_code >> 16) & 0xFF;
-mem[halt_addr + 3] = (ebreak_code >> 24) & 0xFF;
-
-  printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst);
     
-  printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
+
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
   load_hex(argv[1]);
