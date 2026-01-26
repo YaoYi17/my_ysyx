@@ -131,11 +131,13 @@ int main(int argc,char** argv) {
   tfp->open("waveform.vcd");
 
   int main_time = 0;
+  int cycles_count = 0;
 
   top->rst = 1; 
   top->clk = 0; top->eval(); tfp->dump(main_time++);
   top->clk = 1; top->eval(); tfp->dump(main_time++);
   top->rst = 0; 
+  cycles_count++;
 
   while (!is_ebreak_hit && !Verilated::gotFinish()) {
 
@@ -149,6 +151,11 @@ int main(int argc,char** argv) {
     top->clk = 1;
     top->eval();
     tfp->dump(main_time++);
+
+    cycles_count++;
+    if(cycle_count % 1000 == 0) {
+        printf("Cycle %d: \n", cycle_count);
+    }
     printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x a0: %d\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug,top->a0_debug);
     if (is_ebreak_hit) {
 
