@@ -154,7 +154,7 @@ int main(int argc,char** argv) {
 
     cycles_count++;
     if(cycles_count % 1000 == 0) {
-        printf("Cycle %d: \n", cycle_count);
+        printf("Cycle %d: \n", cycles_count);
     }
     printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x a0: %d\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug,top->a0_debug);
     if (is_ebreak_hit) {
@@ -170,7 +170,7 @@ int main(int argc,char** argv) {
     }
   }
   printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
-  
+
   tfp->close();
   delete tfp;
   delete top;
