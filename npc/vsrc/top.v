@@ -17,7 +17,7 @@ module top(
     wire [3:0]  alu_op;
     wire        reg_write_en;
     wire        pc_src; //1 跳转 , 0 PC+4
-    wire        wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
+    wire [1:0]  wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
 
     wire [31:0] mem_addr;
     wire [31:0] mem_wdata;

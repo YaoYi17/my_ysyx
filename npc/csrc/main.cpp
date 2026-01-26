@@ -115,7 +115,7 @@ int main(int argc,char** argv) {
         int a0_val = top->a0_debug;
         printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
         printf("[Result] a0 (x10) = %d (hex: 0x%08x)\n", a0_val, a0_val);
-        if (a0_val == 32'd0) { 
+        if (a0_val == 0) { 
         printf("Verification PASSED!\n");
     } else {
         printf("Verification FAILED!\n");
