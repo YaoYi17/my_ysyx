@@ -104,7 +104,7 @@ void load_hex(const char *hex_file) {
             }
         }
     } 
-    uint32_t halt_addr = 0x1218;
+    uint32_t halt_addr = 0x224;
     uint32_t ebreak_inst = 0x00100073;
 
     mem[halt_addr]     = ebreak_inst & 0xFF;
