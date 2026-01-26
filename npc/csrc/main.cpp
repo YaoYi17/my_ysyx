@@ -6,6 +6,8 @@
 #include "svdpi.h"
 #include <fstream>
 #include <string>
+#include <sstream>
+#include <algorithm>
 
 #define MEM_SIZE 0x10000
 uint8_t mem[MEM_SIZE];
