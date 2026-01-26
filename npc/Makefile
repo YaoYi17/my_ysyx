@@ -8,9 +8,10 @@ CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 VERILATOR = verilator
 VERILATOR_FLAGS += -Wall -Wno-fatal --cc --exe --trace\
 	-I$(INC_PATH) --build -j 4\
-	--Mdir $(abspath ./obj_dir)
+	--Mdir $(abspath ./obj_dir)\
 
 
+IMG ?= sum.hex
 
 all:sim
 #@echo "Write this Makefile by your self."
@@ -20,7 +21,7 @@ sim:$(VERILOG_SOURCES) $(CPP_SOURCES)
 
 	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(CPP_SOURCES) --top-module $(TOPNAME)
 
-	$(abspath ./obj_dir/V$(TOPNAME))
+	$(abspath ./obj_dir/V$(TOPNAME)) $(IMG)
 #@echo "Write this Makefile by your self."
 
 clean:

@@ -3,24 +3,126 @@
 #include <verilated.h>
 #include "Vtop.h"
 #include "verilated_vcd_c.h"
-uint32_t pmem_read(uint32_t addr) {
-  switch(addr) {
-    case 0x0:  return 0x01400513;  // addi a0, x0, 20 (x10 = 20)
-    case 0x4:  return 0x010000e7;  // jalr ra, x0, 16 (ra = 0x8, PC = 0 + 16 = 16)
-    case 0x8:  return 0x00c000e7;  // jalr ra, x0, 12 (跳转到 halt)
+#include "svdpi.h"
+#include <fstream>
+#include <string>
+#include <sstream>
+#include <algorithm>
 
-    // halt
-    case 0xc:  return 0x00c00067;  // jalr x0, x0, 12 (死循环在 0xc)
+#define MEM_SIZE 0x90000
+uint8_t mem[MEM_SIZE];
 
-    // fun
-    case 0x10: return 0x00a50513;  // addi a0, a0, 10 (x10 = 20 + 10 = 30)
-    case 0x14: return 0x00008067;  // jalr x0, ra, 0  (跳回 ra 指向的 0x8)
-    
-    default:   return 0x00000013;
+// 读取内存的函数，供Verilog模块调用
+extern "C" int pmem_read(uint32_t raddr) {
+  uint32_t addr = (uint32_t)raddr &~0x3u;
+  if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
+  return 0;
+}
+
+// 写入内存的函数，供Verilog模块调用
+extern "C" void pmem_write(int waddr, int wdata, char wmask){
+  uint32_t addr = (uint32_t)waddr &~0x3u;
+  if(addr >= MEM_SIZE)return;
+  for(int i = 0; i < 4; i++){
+    if ((wmask >> i) & 1) {
+    mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
+    }
   }
 }
+
+bool is_ebreak_hit = false;
+extern "C" void set_npc_state(int state){
+    is_ebreak_hit = true;
+  }
+
+void load_hex(const char *hex_file) {
+    std::ifstream file(hex_file);
+    if (!file) {
+        printf("HEX file %s not found!\n", hex_file);
+        exit(1);
+    }
+
+    std::string line;
+    uint32_t total_instructions = 0;
+    
+    printf("Loading HEX file: %s\n", hex_file);
+    
+    while (std::getline(file, line)) {
+        // 忽略标题行
+        if (line.find("v3.0 hex words addressed") != std::string::npos) {
+            continue;
+        }
+        
+        // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
+        std::istringstream iss(line);
+        std::string addr_part;
+        if (!(iss >> addr_part)) continue; // 获取地址部分
+        
+        // 移除冒号
+        if (addr_part.back() == ':') {
+            addr_part.pop_back();
+        }
+        
+        uint32_t base_addr = std::stoul(addr_part, nullptr, 16) * 4; // 地址是按字计数的
+        
+        std::string inst_hex;
+        uint32_t offset = 0;
+        
+        while (iss >> inst_hex) {
+            // 清理字符串，移除非十六进制字符
+            inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
+                         [](char c) { return !std::isxdigit(c); }), inst_hex.end());
+            
+            if (inst_hex.empty()) continue;
+            
+            try {
+                uint32_t inst = std::stoul(inst_hex, nullptr, 16);
+                
+                uint32_t current_addr = base_addr + offset * 4;
+                
+                if (current_addr + 3 >= MEM_SIZE) {
+                    printf("Error: Memory overflow at address 0x%08x\n", current_addr);
+                    break;
+                }
+                
+                // 小端序存储
+                mem[current_addr]     = inst & 0xFF;
+                mem[current_addr + 1] = (inst >> 8) & 0xFF;
+                mem[current_addr + 2] = (inst >> 16) & 0xFF;
+                mem[current_addr + 3] = (inst >> 24) & 0xFF;
+                
+                // 输出前几条指令用于调试
+                if (total_instructions < 10) {
+                    printf("Loaded instruction at 0x%08x: 0x%08x\n", current_addr, inst);
+                }
+                
+                offset++;
+                total_instructions++;
+            } catch (...) {
+                printf("Warning: Could not parse hex string: %s\n", inst_hex.c_str());
+                continue;
+            }
+        }
+    } 
+    uint32_t halt_addr = 0x224;
+    uint32_t ebreak_inst = 0x00100073;
+
+    mem[halt_addr]     = ebreak_inst & 0xFF;
+    mem[halt_addr + 1] = (ebreak_inst >> 8) & 0xFF;
+    mem[halt_addr + 2] = (ebreak_inst >> 16) & 0xFF;
+    mem[halt_addr + 3] = (ebreak_inst >> 24) & 0xFF;
+
+    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst); 
+    printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
+} 
+
+
+    
+
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
+  load_hex(argv[1]);
+
   Verilated::commandArgs(argc,argv);
   Verilated::traceEverOn(true);
   Vtop *top = new Vtop;
@@ -30,26 +132,47 @@ int main(int argc,char** argv) {
   tfp->open("waveform.vcd");
 
   int main_time = 0;
+  int cycles_count = 0;
 
   top->rst = 1; 
   top->clk = 0; top->eval(); tfp->dump(main_time++);
   top->clk = 1; top->eval(); tfp->dump(main_time++);
   top->rst = 0; 
+  cycles_count++;
 
-  for (int i = 0; i < 10; i++){
+  int max_cycles = 8000;
+
+  while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
     top->clk = 0; 
-    top->inst = pmem_read(top->pc);
     top->eval();
-    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x\n", top->pc, top->inst, top->pc_src_debug, top->rs1_data_debug);
+    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug);
     
     tfp->dump(main_time++);
 
     top->clk = 1;
     top->eval();
     tfp->dump(main_time++);
- 
+
+    cycles_count++;
+    if(cycles_count % 1000 == 0) {
+        printf("Cycle %d: \n", cycles_count);
+    }
+    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x a0: %d\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug,top->a0_debug);
+    if (is_ebreak_hit) {
+        int a0_val = top->a0_debug;
+        printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
+        printf("[Result] a0 (x10) = %d (hex: 0x%08x)\n", a0_val, a0_val);
+        if (a0_val == 0) { 
+        printf("Verification PASSED!\n");
+    } else {
+        printf("Verification FAILED!\n");
+    }
+        break;
+    }
   }
+  printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
+
   tfp->close();
   delete tfp;
   delete top;
