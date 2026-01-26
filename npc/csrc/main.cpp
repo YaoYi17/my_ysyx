@@ -132,7 +132,7 @@ void load_img(const char *img_file) {
 
     printf("Loading image file: %s, size: %ld bytes\n", img_file, size);
 
-    size_t ret = fread(mem, size, 1, fp);
+    size_t ret = fread(mem, 1, size, fp);
     if(ret != (size_t)size){
         printf("Read image error! Expected %ld, got %ld\n", size, ret);
     }
