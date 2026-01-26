@@ -14,14 +14,14 @@ uint8_t mem[MEM_SIZE];
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-  uint32_t addr = (uint32_t)raddr &~0x3u;
+  uint32_t addr = ((uint32_t)raddr - 0x80000000) &~0x3u;
   if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
   return 0;
 }
 
 // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
-  uint32_t addr = (uint32_t)waddr &~0x3u;
+  uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
   if(addr >= MEM_SIZE)return;
   for(int i = 0; i < 4; i++){
     if ((wmask >> i) & 1) {
@@ -34,7 +34,7 @@ bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
   }
-
+/** 
 void load_hex(const char *hex_file) {
     std::ifstream file(hex_file);
     if (!file) {
@@ -104,6 +104,7 @@ void load_hex(const char *hex_file) {
             }
         }
     } 
+      
     uint32_t halt_addr = 0x224;
     uint32_t ebreak_inst = 0x00100073;
 
@@ -115,66 +116,112 @@ void load_hex(const char *hex_file) {
     printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst); 
     printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
 } 
+**/
+void load_img(const char *img_file) {
+    if (img_file == NULL) return;
 
+    FILE *fp = fopen(img_file, "rb");
+    if (fp == NULL) {
+        printf("Can't open image file: %s\n", img_file);
+        exit(1);
+    }
 
+    fseek(fp, 0, SEEK_END);
+    long size = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+
+    printf("Loading image file: %s, size: %ld bytes\n", img_file, size);
+
+    size_t ret = fread(mem, 1, size, fp);
+    if(ret != (size_t)size){
+        printf("Read image error! Expected %ld, got %ld\n", size, ret);
+    }
+
+    fclose(fp);
+}
     
 
 int main(int argc,char** argv) {
   printf("Hello, ysyx!\n");
-  load_hex(argv[1]);
+  //load_hex(argv[1]);
+    load_img(argv[1]);
 
   Verilated::commandArgs(argc,argv);
-  Verilated::traceEverOn(true);
+  
   Vtop *top = new Vtop;
-  VerilatedVcdC* tfp = new VerilatedVcdC;
+  bool dump_wave = false;
+  VerilatedVcdC* tfp = nullptr;
 
-  top->trace(tfp,99);
-  tfp->open("waveform.vcd");
+  if (dump_wave) {
+    Verilated::traceEverOn(true);
+    tfp = new VerilatedVcdC;
+    top->trace(tfp,99);
+    tfp->open("waveform.vcd");
+  }
 
   int main_time = 0;
   int cycles_count = 0;
 
   top->rst = 1; 
-  top->clk = 0; top->eval(); tfp->dump(main_time++);
-  top->clk = 1; top->eval(); tfp->dump(main_time++);
+  top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
+  top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
   top->rst = 0; 
   cycles_count++;
 
-  int max_cycles = 8000;
+  int max_cycles = 80000000;
 
   while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
+    // --- 时钟下沿 (Falling Edge) ---
     top->clk = 0; 
     top->eval();
-    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug);
-    
-    tfp->dump(main_time++);
+    if(dump_wave) tfp->dump(main_time++);
 
+    // 如果需要调试，可以开启下面这一行，但注意 string 测试会产生巨大的日志
+    // printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
+
+    // --- 时钟上沿 (Rising Edge) ---
     top->clk = 1;
     top->eval();
-    tfp->dump(main_time++);
+    if(dump_wave) tfp->dump(main_time++);
 
     cycles_count++;
-    if(cycles_count % 1000 == 0) {
-        printf("Cycle %d: \n", cycles_count);
-    }
-    printf("pc: 0x%08x inst: 0x%08x pc_src: %d rs1_val: 0x%x a0: %d\n", top->pc, pmem_read(top->pc), top->pc_src_debug, top->rs1_data_debug,top->a0_debug);
-    if (is_ebreak_hit) {
-        int a0_val = top->a0_debug;
-        printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
-        printf("[Result] a0 (x10) = %d (hex: 0x%08x)\n", a0_val, a0_val);
-        if (a0_val == 0) { 
-        printf("Verification PASSED!\n");
-    } else {
-        printf("Verification FAILED!\n");
-    }
-        break;
+
+    // 每 10000 个周期打印一次进度，防止仿真看起来像卡死了
+    if (cycles_count % 10000 == 0) {
+        printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
     }
   }
-  printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
 
-  tfp->close();
-  delete tfp;
+  // --- 仿真结束判定 ---
+  printf("\n========== Simulation Summary ==========\n");
+
+  if (is_ebreak_hit) {
+      uint32_t a0_val = top->a0_debug;
+      printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", top->pc);
+      
+      if (a0_val == 0) {
+          printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
+      } else {
+          printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
+      }
+  } 
+  else if (cycles_count >= max_cycles) {
+      printf("\33[1;33mABORT: Simulation Timeout\33[0m (Max cycles %d reached)\n", max_cycles);
+  } 
+  else if (Verilated::gotFinish()) {
+      printf("[NPC Info] Simulation finished by $finish\n");
+  }
+
+  printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
+  printf("========================================\n");
+
+  // --- 资源清理 ---
+  if(dump_wave){
+    tfp->close();
+    delete tfp;
+  }
   delete top;
   return 0;
 }
+
