@@ -62,13 +62,20 @@ module top(
 
     assign alu_res = alu_in1 + alu_in2;
 
+    // 内存访问 
     wire [31:0] raw_rdata = mem_re ? pmem_read(alu_res) : 32'b0;
     reg [31:0] mem_rdata;
 
     always @(*) begin
         case(mem_type)
             3'd0: mem_rdata = raw_rdata;
-            3'd4: begin
+            3'd1: begin
+                if (alu_res[1:0] == 2'b00)
+                    mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
+                else
+                    mem_rdata = {{16{raw_rdata[31]}}, raw_rdata[31:16]};
+            end
+            3'd2: begin
                 case(alu_res[1:0])
                     2'b00: mem_rdata = {24'b0, raw_rdata[7:0]};
                     2'b01: mem_rdata = {24'b0, raw_rdata[15:8]};
@@ -86,17 +93,34 @@ module top(
 
     always @(*)begin
         if(mem_we) begin
-            if(mem_type == 3'd2) begin
-                wmask = 4'b0001 << alu_res[1:0];
-                wdata = {4{rs2_data[7:0]}};
-            end else begin
-                wmask = 4'b1111; wdata = rs2_data;
-            end
-        end else begin wmask = 4'b0000; wdata = 32'b0; end
+            case(mem_type)
+                3'd0: begin
+                    wmask = 4'b1111;
+                    wdata = rs2_data;
+                end
+                3'd1: begin
+                    wmask = 4'b0011 << alu_res[1:0];
+                    wdata = {2{rs2_data[15:0]}};
+                end
+                3'd2: begin
+                    wmask = 4'b0001 << alu_res[1:0];
+                    wdata = {4{rs2_data[7:0]}};
+                end
+                default: begin
+                    wmask = 4'b0000;
+                    wdata = 32'd0;
+                end
+            endcase
+        end else begin
+            wmask = 4'b0000;
+            wdata = 32'd0;
+        end
     end
 
     always @(posedge clk) begin
-        if (!rst && mem_we) pmem_write(alu_res, wdata, wmask);
+        if (!rst && mem_we) begin
+            pmem_write({alu_res[31:2], 2'b00}, wdata, wmask);
+        end
     end
 
     reg [31:0] final_wb_data;
@@ -131,7 +155,7 @@ module top(
 
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
-    assign mem_wdata = rs2_data;
+   
 
     assign a0_debug = my_rf.rf[5'd10];  // a0 对应寄存器 x10
 

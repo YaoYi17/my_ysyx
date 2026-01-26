@@ -65,7 +65,9 @@ module idu(
             end
             //ebreak
             7'b1110011:begin
-                if(inst == 32'h00100073) set_npc_state(0);
+                if(inst == 32'h00100073) begin
+                    set_npc_state(0);
+                end
             end
             //add
             7'b0110011:begin
@@ -95,13 +97,13 @@ module idu(
                 3'b010:begin
                     reg_write_en = 1'b1;
                     mem_read_en = 1'b1;
-                    mem_type = 3'b00;
+                    mem_type = 3'd0;
                     wb_src = 2'b10;
                 end
                 3'b100:begin
                     reg_write_en = 1'b1;
                     mem_read_en = 1'b1;
-                    mem_type = 3'd4;
+                    mem_type = 3'd2;
                     wb_src = 2'b10;
                 end
                 default:;
@@ -115,11 +117,11 @@ module idu(
             case(funct3)
             3'b000:begin    //sb
                 mem_write_en = 1'b1;
-                mem_type = 3'b10;
+                mem_type = 3'd2;
             end
             3'b010:begin    //sw
                 mem_write_en = 1'b1;
-                mem_type = 3'b00;
+                mem_type = 3'd0;
             end
             default:;
             endcase

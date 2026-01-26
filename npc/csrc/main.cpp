@@ -9,12 +9,15 @@
 
 #define MEM_SIZE 0x10000
 uint8_t mem[MEM_SIZE];
+
+// 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
   uint32_t addr = (uint32_t)raddr &~0x3u;
   if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
   return 0;
 }
 
+// 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
   uint32_t addr = (uint32_t)waddr &~0x3u;
   if(addr >= MEM_SIZE)return;
@@ -112,7 +115,7 @@ int main(int argc,char** argv) {
         int a0_val = top->a0_debug;
         printf("\n[NPC Info] Hit ebreak at PC = 0x%08x\n", top->pc);
         printf("[Result] a0 (x10) = %d (hex: 0x%08x)\n", a0_val, a0_val);
-        if (a0_val == 0x37) { // 假设 sum(1..10)
+        if (a0_val == 32'd0) { 
         printf("Verification PASSED!\n");
     } else {
         printf("Verification FAILED!\n");
