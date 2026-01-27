@@ -4,7 +4,7 @@
 
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 static unsigned long int next = 1;
-
+static intptr_t current_addr = 0;
 int rand(void) {
   // RAND_MAX assumed to be 32767
   next = next * 1103515245 + 12345;
@@ -34,7 +34,18 @@ void *malloc(size_t size) {
   // Therefore do not call panic() here, else it will yield a dead recursion:
   //   panic() -> putchar() -> (glibc) -> malloc() -> panic()
 #if !(defined(__ISA_NATIVE__) && defined(__NATIVE_USE_KLIB__))
-  panic("Not implemented");
+  if(current_addr == 0){
+    current_addr = (intptr_t)heap.start;
+  }
+  size = (size + 7) & ~7;
+
+  void *ret = (void *)current_addr; 
+  current_addr += size;
+  
+  if(current_addr > (intptr_t)heap.end){
+    return NULL;
+  }
+  return ret;
 #endif
   return NULL;
 }
