@@ -53,6 +53,7 @@ bool ioe_init() {
   __am_gpu_init();
   __am_timer_init();
   __am_audio_init();
+  printf("AM_GPU_FBDRAW ID is: %d\n", AM_GPU_FBDRAW);
   return true;
 }
 
