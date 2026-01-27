@@ -60,8 +60,10 @@ word_t map_read(paddr_t addr, int len, IOMap *map) {
   word_t ret = host_read(map->space + offset, len);
 
 #ifdef CONFIG_DTRACE
-  if (strcmp (map->name,"VGA") != 0){
+  if (map != NULL && strcmp (map->name,"VGA") != 0){
+    if(ret != 0 || strcmp (map->name, "keyboard") != 0){
     printf("[dtrace]: %s read at " FMT_PADDR "len = %d, data = " FMT_WORD "\n",map ->name, addr, len, ret);
+    }
   }
 #endif
 
