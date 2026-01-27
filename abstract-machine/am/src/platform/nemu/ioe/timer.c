@@ -1,14 +1,20 @@
 #include <am.h>
 #include <nemu.h>
 
+static uint64_t boot_time;
+
 void __am_timer_init() {
+  uint32_t low = inl(RTC_ADDR);
+  uint32_t high = inl(RTC_ADDR + 4);  
+  boot_time = ((uint64_t)high << 32) | low;
 }
 
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {
   uint32_t low = inl(RTC_ADDR);
   uint32_t high = inl(RTC_ADDR + 4);
+  uint64_t now = ((uint64_t)high << 32) | low;
 
-  uptime->us = ((uint64_t)high << 32) | low;
+  uptime->us = now - boot_time;
 }
 
 void __am_timer_rtc(AM_TIMER_RTC_T *rtc) {
