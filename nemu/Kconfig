@@ -133,6 +133,12 @@ config WATCHPOINT
     Enable watchpoint functionality to monitor expression changes.
     Note that this will reduce the performance of NEMU.
     
+config DTRACE
+  bool "Enable device access trace (DTrace)"
+  default n
+  help 
+    Log all MMIO(Memory Mapped I/O) read/write operations for debugging devices.
+        
 config TRACE
   bool "Enable tracer"
   default y

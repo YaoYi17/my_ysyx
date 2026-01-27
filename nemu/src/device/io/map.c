@@ -61,7 +61,7 @@ word_t map_read(paddr_t addr, int len, IOMap *map) {
 
 #ifdef CONFIG_DTRACE
   if (strcmp (map->name,"VGA") != 0){
-    printf("[dtrace]: %s read at ", FMT_PADDR "len = %d, data = " FMT_WORD "\n",map ->name, addr, len, ret);
+    printf("[dtrace]: %s read at " FMT_PADDR "len = %d, data = " FMT_WORD "\n",map ->name, addr, len, ret);
   }
 #endif
 
@@ -83,7 +83,7 @@ void map_write(paddr_t addr, int len, word_t data, IOMap *map) {
 
 #ifdef CONFIG_DTRACE
   if (strcmp (map->name,"VGA") != 0){
-    printf("[dtrace]: %s write at ", FMT_PADDR "len = %d, data = " FMT_WORD "\n",map ->name, addr, len, data);
+    printf("[dtrace]: %s write at " FMT_PADDR "len = %d, data = " FMT_WORD "\n",map ->name, addr, len, data);
   }
 #endif
 }
