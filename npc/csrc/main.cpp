@@ -10,13 +10,15 @@
 #include <algorithm>
 
 #define MEM_SIZE 0x900000
-uint8_t mem[MEM_SIZE];
+uint8_t mem[MEM_SIZE + 16];
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-  uint32_t addr = ((uint32_t)raddr - 0x80000000) &~0x3u;
-  if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
-  return 0;
+    if(raddr < 0x80000000 ) return 0;
+
+    uint32_t offset = ((uint32_t)raddr - 0x80000000) &~0x3u;
+    if (offset + 4 > MEM_SIZE) return 0;
+    return *(uint32_t *)(mem + offset);
 }
 
 // 写入内存的函数，供Verilog模块调用
