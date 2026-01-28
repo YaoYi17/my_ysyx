@@ -127,13 +127,19 @@ module top(
 
     reg [31:0] final_wb_data;
 
+    reg [31:0] wb_pc_plus4;
+
+    always@(posedge clk)begin
+        wb_pc_plus4 <= pc_plus4;
+    end
+
     always @(*) begin
         case(wb_src)
             2'b00:begin
                 final_wb_data = alu_res;
             end
             2'b01:begin
-                final_wb_data = pc_plus4;
+                final_wb_data = wb_pc_plus4;
             end
             2'b10:begin
                 final_wb_data = mem_rdata;
