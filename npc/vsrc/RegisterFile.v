@@ -12,8 +12,8 @@ module RegisterFile (
 );
   reg [31:0] rf [31:0];
 
-  assign rdata1 = (raddr1 == 5'b0) ? 32'b0 : ((wen && (waddr == raddr1))) ? wdata : rf[raddr1];
-  assign rdata2 = (raddr2 == 5'b0) ? 32'b0 : ((wen && (waddr == raddr2))) ? wdata : rf[raddr2]; 
+  assign rdata1 = (raddr1 == 5'b0) ? 32'b0 : rf[raddr1];
+  assign rdata2 = (raddr2 == 5'b0) ? 32'b0 : rf[raddr2]; 
 
   integer i;
   always @(posedge clk) begin
@@ -25,5 +25,4 @@ module RegisterFile (
       rf[waddr] <= wdata;
     end
   end
-
 endmodule
