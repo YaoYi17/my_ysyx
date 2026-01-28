@@ -165,4 +165,14 @@ module top(
 
     assign a0_debug = my_rf.rf[5'd10];  // a0 对应寄存器 x10
 
+    always @(posedge clk) begin 
+        if(!rst)begin
+            if(pc_src)begin
+                $display("[JUMP DEBUG] PC=0x%h, rs1_data=0x%h, imm=0x%h, target=0x%h", pc_reg, rs1_data, imm, jalr_target);
+            end
+        if(wb_src == 2'b10)begin
+            $display("[LOAD DEBUG] PC=0x%h, Addr=0x%h, RawData=0x%h, FinalData=0x%h", pc_reg, alu_res, raw_rdata, final_wb_data);
+            end
+        end
+    end
 endmodule
