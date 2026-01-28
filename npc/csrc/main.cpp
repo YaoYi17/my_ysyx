@@ -177,7 +177,7 @@ int main(int argc,char** argv) {
   top->rst = 0; 
   cycles_count++;
 
-  int max_cycles = 80000000;
+  int max_cycles = 8000000000;
 
   while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
