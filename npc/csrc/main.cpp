@@ -21,7 +21,8 @@ extern "C" int pmem_read(uint32_t raddr) {
 
 // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
-    
+    uint32_t addr = (uint32_t)waddr;
+
     if((uint32_t)waddr == 0x10000000){
         putchar((char)(wdata & 0xFF));
         fflush(stdout);
@@ -30,8 +31,9 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
 
     if(waddr < 0x80000000 || waddr >= 0x90000000)return;
 
-    uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
-    if(addr >= MEM_SIZE)return;
+    uint32_t offset = ((uint32_t)waddr - 0x80000000) &~0x3u;
+    if(offset >= MEM_SIZE)return;
+
     for(int i = 0; i < 4; i++){
         if ((wmask >> i) & 1) {
         mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
@@ -177,7 +179,7 @@ int main(int argc,char** argv) {
   top->rst = 0; 
   cycles_count++;
 
-  int max_cycles = 8000000000;
+  int max_cycles = 80000000;
 
   while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
@@ -186,8 +188,7 @@ int main(int argc,char** argv) {
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    // 如果需要调试，可以开启下面这一行，但注意 string 测试会产生巨大的日志
-    // printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
+    printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
 
     // --- 时钟上沿 (Rising Edge) ---
     top->clk = 1;

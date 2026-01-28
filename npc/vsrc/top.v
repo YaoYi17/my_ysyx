@@ -119,7 +119,7 @@ module top(
 
     always @(posedge clk) begin
         if (!rst && mem_we) begin
-            pmem_write({alu_res[31:2], 2'b00}, wdata, wmask);
+            pmem_write(alu_res, wdata, wmask);
         end
     end
 
