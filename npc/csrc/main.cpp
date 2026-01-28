@@ -10,15 +10,13 @@
 #include <algorithm>
 
 #define MEM_SIZE 0x900000
-uint8_t mem[MEM_SIZE + 16];
+uint8_t mem[MEM_SIZE];
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-    if(raddr < 0x80000000 ) return 0;
-
-    uint32_t offset = ((uint32_t)raddr - 0x80000000) &~0x3u;
-    if (offset + 4 > MEM_SIZE) return 0;
-    return *(uint32_t *)(mem + offset);
+  uint32_t addr = ((uint32_t)raddr - 0x80000000) &~0x3u;
+  if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
+  return 0;
 }
 
 // 写入内存的函数，供Verilog模块调用
@@ -32,11 +30,6 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
     }
 
     if(waddr < 0x80000000 || waddr >= 0x90000000)return;
-
-    if (addr < 0x80000000 || addr >= 0x80000000 + MEM_SIZE) {
-        printf("Warning: Illegal write access at 0x%08x\n", addr);
-        return; 
-    }  
 
     uint32_t offset = ((uint32_t)waddr - 0x80000000) &~0x3u;
     if(offset >= MEM_SIZE)return;
@@ -183,7 +176,7 @@ int main(int argc,char** argv) {
   top->rst = 1; 
   top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
   top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
-  //top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
+  top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
   top->rst = 0; 
   cycles_count++;
 
@@ -196,10 +189,7 @@ int main(int argc,char** argv) {
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    if (cycles_count < 15) {
-        printf("Cycle %d: PC = 0x%08x, Inst = 0x%08x, rst = %d\n", 
-            cycles_count, top->pc, pmem_read(top->pc), top->rst);
-    }
+    printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
 
     // --- 时钟上沿 (Rising Edge) ---
     top->clk = 1;
