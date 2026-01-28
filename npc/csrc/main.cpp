@@ -23,7 +23,10 @@ extern "C" int pmem_read(uint32_t raddr) {
 
 // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
-    if(waddr == 0x10000000){
+    if (waddr == 0x800f1fd4) {
+        printf("[C-MEM] Write to target! Data: 0x%08x, Mask: %d\n", wdata, wmask);
+    }
+    if (waddr == 0x10000000){
         putchar((char)(wdata & 0xFF));
         fflush(stdout);
         return;
