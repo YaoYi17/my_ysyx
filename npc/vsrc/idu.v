@@ -56,7 +56,7 @@ module idu(
             7'b1100111:begin
                 if(funct3 == 3'b000)begin
                     pc_src = 1'b1;
-                    wb_src = 2'b1;
+                    wb_src = 2'b01;
                     reg_write_en = 1'b1;
                     imm = {{20{inst[31]}},inst[31:20]};
                     alu_in1 = rs1_data;
