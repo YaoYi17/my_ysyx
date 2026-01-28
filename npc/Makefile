@@ -21,7 +21,8 @@ sim:$(VERILOG_SOURCES) $(CPP_SOURCES)
 
 	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(CPP_SOURCES) --top-module $(TOPNAME)
 
-	$(abspath ./obj_dir/V$(TOPNAME)) $(IMG)
+run: sim
+		$(abspath ./obj_dir/V$(TOPNAME)) $(IMG)
 #@echo "Write this Makefile by your self."
 
 clean:
