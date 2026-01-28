@@ -172,28 +172,27 @@ int main(int argc,char** argv) {
 
     while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
-    // --- 时钟下沿 (Falling Edge) ---
+
     top->clk = 0;
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    // 如果需要调试，可以开启下面这一行，但注意 string 测试会产生巨大的日志
-    // printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
 
-    // --- 时钟上沿 (Rising Edge) ---
+
+
+
     top->clk = 1;
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
     cycles_count++;
 
-    // 每 10000 个周期打印一次进度，防止仿真看起来像卡死了
+
     if (cycles_count % 10000 == 0) {
         printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         }
     }
 
-  // --- 仿真结束判定 ---
     printf("\n========== Simulation Summary ==========\n");
 
     if (is_ebreak_hit) {
@@ -216,7 +215,6 @@ int main(int argc,char** argv) {
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
     printf("========================================\n");
 
-  // --- 资源清理 ---
     if(dump_wave){
         tfp->close();
         delete tfp;
