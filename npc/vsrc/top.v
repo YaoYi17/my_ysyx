@@ -119,7 +119,7 @@ module top(
         end
     end
 
-    always @(posedge clk) begin
+    always @(negedge clk) begin
         if (!rst && mem_we) begin
             pmem_write(alu_res, wdata, wmask);
         end
@@ -164,15 +164,33 @@ module top(
    
 
     assign a0_debug = my_rf.rf[5'd10];  // a0 对应寄存器 x10
-
-    always @(posedge clk) begin 
-        if(!rst)begin
-            if(pc_src)begin
-                $display("[JUMP DEBUG] PC=0x%h, rs1_data=0x%h, imm=0x%h, target=0x%h", pc_reg, rs1_data, imm, jalr_target);
-            end
-        if(wb_src == 2'b10)begin
-            $display("[LOAD DEBUG] PC=0x%h, Addr=0x%h, RawData=0x%h, FinalData=0x%h", pc_reg, alu_res, raw_rdata, final_wb_data);
-            end
+    
+    always @(posedge clk) begin
+    if (!rst) begin
+        // 当发生跳转时，打印关键数据
+        if (pc_src) begin
+            $display("[JUMP DEBUG] PC=0x%h, rs1_data=0x%h, imm=0x%h, target=0x%h", 
+                     pc_reg, rs1_data, imm, jalr_target);
+        end
+        // 当执行 LW 指令（假设 wb_src == 2'b10 是 Load）
+        if (wb_src == 2'b10) begin
+            $display("[LOAD DEBUG] PC=0x%h, Addr=0x%h, RawData=0x%h, FinalData=0x%h", 
+                     pc_reg, alu_res, raw_rdata, final_wb_data);
         end
     end
+end
+    always @(posedge clk) begin
+    if (!rst) begin
+        // 监控所有往内存写入的操作
+        if (mem_we) begin
+            $display("[MEM_WRITE] PC=0x%h, Addr=0x%h, Data=0x%h, Mask=0x%b", 
+                     pc_reg, alu_res, wdata, wmask);
+        end
+        // 专门监控导致崩溃的那个地址
+        if (alu_res == 32'h800f1fd4) begin
+            $display("[WATCHPOINT] Accessing Target Addr! WE=%b, DataIn=0x%h, DataOut=0x%h", 
+                     mem_we, wdata, raw_rdata);
+        end
+    end
+end
 endmodule
