@@ -205,7 +205,7 @@ int main(int argc,char** argv) {
 
     // 每 10000 个周期打印一次进度，防止仿真看起来像卡死了
     if (cycles_count % 10000000 == 0) {
-        printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
+        printf("Running... Cycle %d, Current PC: 0x%, Inst = 0x%08x\n", cycles_count, top->pc, pmem_read(top->pc));
     }
   }
 
