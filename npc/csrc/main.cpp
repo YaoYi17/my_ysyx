@@ -33,6 +33,11 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
 
     if(waddr < 0x80000000 || waddr >= 0x90000000)return;
 
+    if (addr < 0x80000000 || addr >= 0x80000000 + MEM_SIZE) {
+        printf("Warning: Illegal write access at 0x%08x\n", addr);
+        return; 
+    }  
+
     uint32_t offset = ((uint32_t)waddr - 0x80000000) &~0x3u;
     if(offset >= MEM_SIZE)return;
 
