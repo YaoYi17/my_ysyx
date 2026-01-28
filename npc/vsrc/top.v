@@ -14,13 +14,13 @@ module top(
     wire [4:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data, imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
-    //wire [3:0]  alu_op;
+    wire [3:0]  alu_op;
     wire        reg_write_en;
     wire        pc_src; //1 跳转 , 0 PC+4
     wire [1:0]  wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
 
-    //wire [31:0] mem_addr;
-    //wire [31:0] mem_wdata;
+    wire [31:0] mem_addr;
+    wire [31:0] mem_wdata;
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
@@ -88,7 +88,7 @@ module top(
         endcase
     end
 
-    reg [7:0] wmask;
+    reg [4:0] wmask;
     reg [31:0] wdata;
 
     always @(*)begin
