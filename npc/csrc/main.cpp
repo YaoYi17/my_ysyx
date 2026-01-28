@@ -24,7 +24,7 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
     if (waddr < 0x80000000 || waddr >= 0x90000000) return;
     
     if((uint32_t)waddr == 0x10000000){
-        putchar(char)(wdata & 0xFF);
+        putchar((char)(wdata & 0xFF));
         fflush(stdout);
         return;
     }
