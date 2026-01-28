@@ -176,6 +176,7 @@ int main(int argc,char** argv) {
   top->rst = 1; 
   top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
   top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
+  //top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
   top->rst = 0; 
   cycles_count++;
 
@@ -188,7 +189,10 @@ int main(int argc,char** argv) {
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
+    if (cycles_count < 10) {
+        printf("Cycle %d: PC = 0x%08x, Inst = 0x%08x, rst = %d\n", 
+            cycles_count, top->pc, pmem_read(top->pc), top->rst);
+    }
 
     // --- 时钟上沿 (Rising Edge) ---
     top->clk = 1;
