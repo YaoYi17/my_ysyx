@@ -38,7 +38,7 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
 
     for(int i = 0; i < 4; i++){
         if ((wmask >> i) & 1) {
-        mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
+        mem[offset + i] = (wdata >> (i * 8)) & 0xFF;
         }
     } 
 }
