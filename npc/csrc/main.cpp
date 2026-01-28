@@ -21,13 +21,14 @@ extern "C" int pmem_read(uint32_t raddr) {
 
 // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
-    if (waddr < 0x80000000 || waddr >= 0x90000000) return;
     
     if((uint32_t)waddr == 0x10000000){
         putchar((char)(wdata & 0xFF));
         fflush(stdout);
         return;
     }
+
+    if(waddr < 0x80000000 || waddr >= 0x90000000)return;
 
     uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
     if(addr >= MEM_SIZE)return;
