@@ -191,7 +191,7 @@ int main(int argc,char** argv) {
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    if (cycles_count < 15) {
+    if (cycles_count < 1000) {
         printf("Cycle %d: PC = 0x%08x, Inst = 0x%08x, rst = %d\n", 
             cycles_count, top->pc, pmem_read(top->pc), top->rst);
     }
