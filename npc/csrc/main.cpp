@@ -9,7 +9,7 @@
 #include <sstream>
 #include <algorithm>
 
-#define MEM_SIZE 0x900000
+//#define MEM_SIZE 0x900000
 uint8_t mem[MEM_SIZE + 16];
 
 // 读取内存的函数，供Verilog模块调用
