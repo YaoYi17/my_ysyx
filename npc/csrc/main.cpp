@@ -14,13 +14,13 @@ uint8_t mem[MEM_SIZE];
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-    uint32_t addr = (uint32_t)raddr  & ~0x3u;
+    uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
 }
     // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
-    uint32_t addr = (uint32_t)waddr & ~0x3u;
+    uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;
     for(int i = 0; i < 4; i++){
         if ((wmask >> i) & 1) {
@@ -33,7 +33,7 @@ bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
 }
-
+/*
 void load_hex(const char *hex_file) {
     std::ifstream file(hex_file);
     if (!file) {
@@ -113,8 +113,8 @@ void load_hex(const char *hex_file) {
     printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst);
     printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
 }
+*/
 
-/* 
 void load_img(const char *img_file) {
     if (img_file == NULL) return;
 
@@ -137,12 +137,12 @@ void load_img(const char *img_file) {
 
     fclose(fp);
 }
-**/
+
 
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
-    load_hex(argv[1]);
-    //load_img(argv[1]);
+    //load_hex(argv[1]);
+    load_img(argv[1]);
 
     Verilated::commandArgs(argc,argv);
 
