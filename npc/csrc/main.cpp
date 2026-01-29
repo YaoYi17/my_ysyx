@@ -18,8 +18,7 @@ extern "C" int pmem_read(uint32_t raddr) {
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
 }
-
-// 写入内存的函数，供Verilog模块调用
+    // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
     uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
     if(addr >= MEM_SIZE)return;
@@ -34,7 +33,7 @@ bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
 }
- 
+
 void load_hex(const char *hex_file) {
     std::ifstream file(hex_file);
     if (!file) {
@@ -48,17 +47,17 @@ void load_hex(const char *hex_file) {
     printf("Loading HEX file: %s\n", hex_file);
 
     while (std::getline(file, line)) {
-        // 忽略标题行
+        // 忽略标题行
     if (line.find("v3.0 hex words addressed") != std::string::npos) {
         continue;
     }
 
-        // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
+        // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
         std::istringstream iss(line);
         std::string addr_part;
         if (!(iss >> addr_part)) continue; // 获取地址部分
 
-        // 移除冒号
+        // 移除冒号
         if (addr_part.back() == ':') {
             addr_part.pop_back();
         }
@@ -69,7 +68,7 @@ void load_hex(const char *hex_file) {
         uint32_t offset = 0;
 
         while (iss >> inst_hex) {
-            // 清理字符串，移除非十六进制字符
+        // 清理字符串，移除非十六进制字符
         inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
                         [](char c) { return !std::isxdigit(c); }), inst_hex.end());
 
@@ -84,14 +83,13 @@ void load_hex(const char *hex_file) {
                     printf("Error: Memory overflow at address 0x%08x\n", current_addr);
                     break;
                 }
-
-                // 小端序存储
+                // 小端序存储
                 mem[current_addr]     = inst & 0xFF;
                 mem[current_addr + 1] = (inst >> 8) & 0xFF;
                 mem[current_addr + 2] = (inst >> 16) & 0xFF;
                 mem[current_addr + 3] = (inst >> 24) & 0xFF;
 
-                // 输出前几条指令用于调试
+                // 输出前几条指令用于调试
                 if (total_instructions < 10) {
                     printf("Loaded instruction at 0x%08x: 0x%08x\n", current_addr, inst);
                 }
