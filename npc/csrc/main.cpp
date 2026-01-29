@@ -20,29 +20,33 @@ static uint64_t boot_us = 0;
 void init_time(){
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    boot_us = ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+    boot_us = ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
 }
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
     uint32_t paddr = raddr;
-    // 先判断外设范围（放在最前面，优先级高于内存）
-    if (paddr >= 0x10000000 && paddr < 0x10001000) {   // 串口范围（留点余量）
-        if (paddr == 0x10000005) {
-            return 0x20;   // bit5=1 表示 TX 空闲（可写），最简单实现，很多程序只看这一位
+    if (paddr >= 0x10000000 && paddr < 0x10000100) {
+        switch (paddr) {
+            case 0x10000005:  // Line Status Register (LSR) TX ready
+                return 0x60;  // bit5=1 (THRE empty), bit6=1 (TEMT empty) — 更保险，很多驱动看这两个位
+            case 0x10000000:  // 数据寄存器读（有些驱动读它清空或检查）
+                return 0;     // 或返回 0xff 表示 no data
+            default:
+                // printf("[UART] read unknown offset 0x%08x\n", paddr);  // debug 用
+                return 0;
         }
-        return 0;          // 其他串口寄存器读返回 0
     }
 
-    if (paddr >= 0x200BFF8 && paddr < 0x200C000) {     // RTC 范围
-        uint64_t now_us = 0;
+    // RTC（统一用 MONOTONIC）
+    if (paddr >= 0x200BFF8 && paddr < 0x200C000) {
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
-        now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
+        uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
         now_us -= boot_us;
 
-        if (paddr == 0x200BFF8) return (uint32_t) now_us;               // 低 32 位
-        if (paddr == 0x200BFFC) return (uint32_t)(now_us >> 32);        // 高 32 位
+        if (paddr == 0x200BFF8) return (uint32_t)now_us;
+        if (paddr == 0x200BFFC) return (uint32_t)(now_us >> 32);
         return 0;
     }
 
@@ -53,13 +57,18 @@ extern "C" int pmem_read(uint32_t raddr) {
     // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
     uint32_t paddr = (uint32_t) waddr;
-    if (paddr == 0x10000000) {
-        if (wmask & 0x1) {               // 最低字节有效（sb / sw 的最低字节）
-            char ch = (char)(wdata & 0xff);
-            putchar(ch);
-            fflush(stdout);              // ★ 非常关键！否则输出缓冲，程序看起来没输出
+    if (paddr >= 0x10000000 && paddr < 0x10000100) {
+        if (paddr == 0x10000000) {
+            if (wmask & 0x1) {
+                char ch = (char)(wdata & 0xff);
+                putchar(ch);
+                fflush(stdout);
+                // printf("[UART OUT] %c (0x%02x)\n", ch, (unsigned char)ch);  // debug: 每次输出一个字符都打印
+            }
+        } else {
+            // printf("[UART] ignored write to status/ctrl 0x%08x = 0x%08x\n", paddr, wdata);  // debug
         }
-        return;   // 写串口后直接返回，不走内存
+        return;
     }
 
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
