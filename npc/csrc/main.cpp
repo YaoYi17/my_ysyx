@@ -10,8 +10,8 @@
 #include <algorithm>
 #include <time.h>
 
-#define UART_BASE 0X10000000ULL
-#define RTC_BASE 0X2000BFF8ULL
+#define UART_BASE 0x10000000ULL
+#define RTC_BASE 0x2000BFF8ULL
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
 
@@ -19,8 +19,13 @@ static uint64_t boot_us = 0;
 
 void init_time(){
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    if (clock_gettime(CLOCK_REALTIME, &ts) != 0){
+        printf("[ERROR] clock_gettime failed! errno=%d\n", errno);
+        boot_us = 0;
+        return;
+    }
     boot_us = ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
+    printf("[INFO] boot time: %llu us\n", boot_us);
 }
 
 // 读取内存的函数，供Verilog模块调用
@@ -39,14 +44,18 @@ extern "C" int pmem_read(uint32_t raddr) {
     }
 
     // RTC（统一用 MONOTONIC）
-    if (paddr >= 0x200BFF8 && paddr < 0x200C000) {
+    if (paddr >= RTC_BASE && paddr < (RTC_BASE + 8)) {
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
         uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
         now_us -= boot_us;
 
-        if (paddr == 0x200BFF8) return (uint32_t)now_us;
-        if (paddr == 0x200BFFC) return (uint32_t)(now_us >> 32);
+        static uint32_t last_us = 0;
+        printf("[RTC] read 0x%08x, now_us = %llu (delta = %lld us)\n", paddr, now_us, (int64_t)now_us - last_us);
+        last_us = now_us;
+
+        if (paddr == RTC_BASE) return (uint32_t)now_us;
+        if (paddr == RTC_BASE + 4) return (uint32_t)(now_us >> 32);
         return 0;
     }
 
