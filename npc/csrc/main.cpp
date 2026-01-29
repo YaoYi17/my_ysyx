@@ -14,13 +14,13 @@ uint8_t mem[MEM_SIZE];
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-    uint32_t addr = ((uint32_t)raddr - 0x80000000) &~0x3u;
+    uint32_t addr = (uint32_t)raddr  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
 }
     // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
-    uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
+    uint32_t addr = (uint32_t)waddr & ~0x3u;
     if(addr >= MEM_SIZE)return;
     for(int i = 0; i < 4; i++){
         if ((wmask >> i) & 1) {

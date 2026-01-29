@@ -24,13 +24,14 @@ module top(
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
+
     wire [31:0] pc_plus4    = pc_reg + 4;
     wire [31:0] jalr_target = (rs1_data + imm) & 32'hfffffffe;
     wire [31:0] next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
-            pc_reg <= 32'h00000000;
+            pc_reg <= 32'h0;
         end else begin
             pc_reg <= next_pc;
         end
