@@ -227,7 +227,7 @@ int main(int argc,char** argv) {
     top->rst = 0;
     cycles_count++;
 
-    int max_cycles = 800000000;
+    int max_cycles = 80000000;
 
     while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
@@ -242,11 +242,11 @@ int main(int argc,char** argv) {
 
     cycles_count++;
 
-    /*
-    if (cycles_count % 1000 == 0) {
+    
+    if (cycles_count % 10000000 == 0) {
         printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         }
-        */
+    
     }
     
     printf("\n========== Simulation Summary ==========\n");
