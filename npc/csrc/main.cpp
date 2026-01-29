@@ -8,18 +8,60 @@
 #include <string>
 #include <sstream>
 #include <algorithm>
+#include <time.h>
 
-#define MEM_SIZE 0x90000
+#define UART_BASE 0X10000000ULL
+#define RTC_BASE 0X2000BFF8ULL
+#define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
+
+static uint64_t boot_us = 0;
+
+void init_time(){
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    boot_us = ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
+    uint32_t paddr = raddr;
+    // 先判断外设范围（放在最前面，优先级高于内存）
+    if (paddr >= 0x10000000 && paddr < 0x10001000) {   // 串口范围（留点余量）
+        if (paddr == 0x10000005) {
+            return 0x20;   // bit5=1 表示 TX 空闲（可写），最简单实现，很多程序只看这一位
+        }
+        return 0;          // 其他串口寄存器读返回 0
+    }
+
+    if (paddr >= 0x200BFF8 && paddr < 0x200C000) {     // RTC 范围
+        uint64_t now_us = 0;
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
+        now_us -= boot_us;
+
+        if (paddr == 0x200BFF8) return (uint32_t) now_us;               // 低 32 位
+        if (paddr == 0x200BFFC) return (uint32_t)(now_us >> 32);        // 高 32 位
+        return 0;
+    }
+
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
 }
     // 写入内存的函数，供Verilog模块调用
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
+    uint32_t paddr = (uint32_t) waddr;
+    if (paddr == 0x10000000) {
+        if (wmask & 0x1) {               // 最低字节有效（sb / sw 的最低字节）
+            char ch = (char)(wdata & 0xff);
+            putchar(ch);
+            fflush(stdout);              // ★ 非常关键！否则输出缓冲，程序看起来没输出
+        }
+        return;   // 写串口后直接返回，不走内存
+    }
+
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;
     for(int i = 0; i < 4; i++){
@@ -143,6 +185,7 @@ int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
     //load_hex(argv[1]);
     load_img(argv[1]);
+    init_time();
 
     Verilated::commandArgs(argc,argv);
 
@@ -166,7 +209,7 @@ int main(int argc,char** argv) {
     top->rst = 0;
     cycles_count++;
 
-    int max_cycles = 8000;
+    int max_cycles = 8000000;
 
     while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
@@ -174,10 +217,6 @@ int main(int argc,char** argv) {
     top->clk = 0;
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
-
-
-
-
 
     top->clk = 1;
     top->eval();
