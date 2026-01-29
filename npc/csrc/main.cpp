@@ -31,36 +31,6 @@ void init_time(){
     printf("[INFO] boot time: %llu us\n", boot_us);
 }
 
-extern "C" AM_TIMER_UPTIME_T io_read_AM_TIMER_UPTIME() {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
-    now_us -= boot_us;
-
-    AM_TIMER_UPTIME_T t;
-    t.us = now_us;
-    // 可加 debug
-    printf("[AM-UPTIME] returning %llu us\n", t.us);
-    return t;
-}
-extern "C" AM_TIMER_RTC_T io_read_AM_TIMER_RTC() {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    time_t rawtime = ts.tv_sec;
-    struct tm *tm_info = gmtime(&rawtime);
-
-    AM_TIMER_RTC_T rtc;
-    rtc.year   = tm_info->tm_year + 1900;
-    rtc.month  = tm_info->tm_mon + 1;
-    rtc.day    = tm_info->tm_mday;
-    rtc.hour   = tm_info->tm_hour;
-    rtc.minute = tm_info->tm_min;
-    rtc.second = tm_info->tm_sec;
-
-    // 可加 debug
-    printf("[AM-RTC] %d-%02d-%02d %02d:%02d:%02d\n", rtc.year, rtc.month, rtc.day, rtc.hour, rtc.minute, rtc.second);
-    return rtc;
-}
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
