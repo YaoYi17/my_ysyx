@@ -7,14 +7,9 @@ CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 
 VERILATOR = verilator
 VERILATOR_FLAGS += -Wall -Wno-fatal --cc --exe --trace\
-	-I/home/yao/ysyx-workbench/abstract-machine/am/include \
 	-I$(INC_PATH) --build -j 4\
-	-DARCH_H=\"arch/riscv.h\"\
 	--Mdir $(abspath ./obj_dir)\
 
-CXXFLAGS += \
-    -I/home/yao/ysyx-workbench/abstract-machine/am/include \
-    -DARCH_H=\"arch/riscv.h\"
 
 IMG ?= sum.hex
 
