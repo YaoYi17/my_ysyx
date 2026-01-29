@@ -12,6 +12,9 @@ VERILATOR_FLAGS += -Wall -Wno-fatal --cc --exe --trace\
 	-DARCH_H=\"arch/riscv.h\"\
 	--Mdir $(abspath ./obj_dir)\
 
+CXXFLAGS += \
+    -I/home/yao/ysyx-workbench/abstract-machine/am/include \
+    -DARCH_H=\"arch/riscv.h\"
 
 IMG ?= sum.hex
 
