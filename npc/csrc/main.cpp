@@ -34,89 +34,90 @@ bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
 }
-/** 
+ 
 void load_hex(const char *hex_file) {
-    std::ifstream file(hex_file);
-    if (!file) {
-        printf("HEX file %s not found!\n", hex_file);
-        exit(1);
-    }
+    std::ifstream file(hex_file);
+    if (!file) {
+        printf("HEX file %s not found!\n", hex_file);
+        exit(1);
+    }
 
-    std::string line;
-    uint32_t total_instructions = 0;
-    
-    printf("Loading HEX file: %s\n", hex_file);
-    
-    while (std::getline(file, line)) {
+    std::string line;
+    uint32_t total_instructions = 0;
+
+    printf("Loading HEX file: %s\n", hex_file);
+
+    while (std::getline(file, line)) {
         // 忽略标题行
-        if (line.find("v3.0 hex words addressed") != std::string::npos) {
-            continue;
-        }
-        
+    if (line.find("v3.0 hex words addressed") != std::string::npos) {
+        continue;
+    }
+
         // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
-        std::istringstream iss(line);
-        std::string addr_part;
-        if (!(iss >> addr_part)) continue; // 获取地址部分
-        
+        std::istringstream iss(line);
+        std::string addr_part;
+        if (!(iss >> addr_part)) continue; // 获取地址部分
+
         // 移除冒号
-        if (addr_part.back() == ':') {
-            addr_part.pop_back();
-        }
-        
-        uint32_t base_addr = std::stoul(addr_part, nullptr, 16) * 4; // 地址是按字计数的
-        
-        std::string inst_hex;
-        uint32_t offset = 0;
-        
-        while (iss >> inst_hex) {
+        if (addr_part.back() == ':') {
+            addr_part.pop_back();
+        }
+
+        uint32_t base_addr = std::stoul(addr_part, nullptr, 16) * 4; // 地址是按字计数的
+
+        std::string inst_hex;
+        uint32_t offset = 0;
+
+        while (iss >> inst_hex) {
             // 清理字符串，移除非十六进制字符
-            inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
-                         [](char c) { return !std::isxdigit(c); }), inst_hex.end());
-            
-            if (inst_hex.empty()) continue;
-            
-            try {
-                uint32_t inst = std::stoul(inst_hex, nullptr, 16);
-                
-                uint32_t current_addr = base_addr + offset * 4;
-                
-                if (current_addr + 3 >= MEM_SIZE) {
-                    printf("Error: Memory overflow at address 0x%08x\n", current_addr);
-                    break;
-                }
-                
+        inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
+                        [](char c) { return !std::isxdigit(c); }), inst_hex.end());
+
+            if (inst_hex.empty()) continue;
+
+             try {
+                uint32_t inst = std::stoul(inst_hex, nullptr, 16);
+
+                uint32_t current_addr = base_addr + offset * 4;
+
+                if (current_addr + 3 >= MEM_SIZE) {
+                    printf("Error: Memory overflow at address 0x%08x\n", current_addr);
+                    break;
+                }
+
                 // 小端序存储
-                mem[current_addr]     = inst & 0xFF;
-                mem[current_addr + 1] = (inst >> 8) & 0xFF;
-                mem[current_addr + 2] = (inst >> 16) & 0xFF;
-                mem[current_addr + 3] = (inst >> 24) & 0xFF;
-                
+                mem[current_addr]     = inst & 0xFF;
+                mem[current_addr + 1] = (inst >> 8) & 0xFF;
+                mem[current_addr + 2] = (inst >> 16) & 0xFF;
+                mem[current_addr + 3] = (inst >> 24) & 0xFF;
+
                 // 输出前几条指令用于调试
-                if (total_instructions < 10) {
-                    printf("Loaded instruction at 0x%08x: 0x%08x\n", current_addr, inst);
-                }
-                
-                offset++;
-                total_instructions++;
-            } catch (...) {
-                printf("Warning: Could not parse hex string: %s\n", inst_hex.c_str());
-                continue;
-            }
-        }
-    } 
-      
-    uint32_t halt_addr = 0x224;
-    uint32_t ebreak_inst = 0x00100073;
+                if (total_instructions < 10) {
+                    printf("Loaded instruction at 0x%08x: 0x%08x\n", current_addr, inst);
+                }
 
-    mem[halt_addr]     = ebreak_inst & 0xFF;
-    mem[halt_addr + 1] = (ebreak_inst >> 8) & 0xFF;
-    mem[halt_addr + 2] = (ebreak_inst >> 16) & 0xFF;
-    mem[halt_addr + 3] = (ebreak_inst >> 24) & 0xFF;
+                offset++;
+                total_instructions++;
+            } catch (...) {
+                printf("Warning: Could not parse hex string: %s\n", inst_hex.c_str());
+                continue;
+            }
+        }
+    }
 
-    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst); 
-    printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
-} 
-**/
+    uint32_t halt_addr = 0x224;
+    uint32_t ebreak_inst = 0x00100073;
+
+    mem[halt_addr]     = ebreak_inst & 0xFF;
+    mem[halt_addr + 1] = (ebreak_inst >> 8) & 0xFF;
+    mem[halt_addr + 2] = (ebreak_inst >> 16) & 0xFF;
+    mem[halt_addr + 3] = (ebreak_inst >> 24) & 0xFF;
+
+    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst);
+    printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
+}
+
+/* 
 void load_img(const char *img_file) {
     if (img_file == NULL) return;
 
@@ -139,12 +140,12 @@ void load_img(const char *img_file) {
 
     fclose(fp);
 }
-
+**/
 
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
-    //load_hex(argv[1]);
-    load_img(argv[1]);
+    load_hex(argv[1]);
+    //load_img(argv[1]);
 
     Verilated::commandArgs(argc,argv);
 
