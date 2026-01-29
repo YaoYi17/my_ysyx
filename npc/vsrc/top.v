@@ -31,7 +31,7 @@ module top(
 
     always @(posedge clk) begin
         if (rst) begin
-            pc_reg <= 32'b80000000;
+        pc_reg <= 32'h0x80000000;
         end else begin
             pc_reg <= next_pc;
         end
