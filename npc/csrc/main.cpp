@@ -10,8 +10,8 @@
 #include <algorithm>
 #include <time.h>
 
-#define UART_BASE 0x10000000ULL
-#define RTC_BASE 0x2000BFF8ULL
+#define RTC_BASE_LOW 0x200BFF8ULL
+#define RTC_BASE_HIGH 0x200BFFCULL
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
 
@@ -44,7 +44,7 @@ extern "C" int pmem_read(uint32_t raddr) {
     }
 
     // RTC（统一用 MONOTONIC）
-    if (paddr >= RTC_BASE && paddr < (RTC_BASE + 8)) {
+    if (paddr == RTC_BASE_LOW && paddr == RTC_BASE_HIGH || paddr == 0x200BFF8 || paddr == 0x200BFFC) {
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
         uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
