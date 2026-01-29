@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <sys/time.h>
 #include "/home/yao/ysyx-workbench/abstract-machine/am/include/am.h"
+#define ARCH_H "arch/riscv.h"
 
 #define RTC_BASE_LOW 0x200BFF8ULL
 #define RTC_BASE_HIGH 0x200BFFCULL
