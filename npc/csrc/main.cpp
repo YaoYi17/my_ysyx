@@ -48,9 +48,9 @@ void load_hex(const char *hex_file) {
 
     while (std::getline(file, line)) {
         // 忽略标题行
-    if (line.find("v3.0 hex words addressed") != std::string::npos) {
-        continue;
-    }
+        if (line.find("v3.0 hex words addressed") != std::string::npos) {
+            continue;
+        }
 
         // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
         std::istringstream iss(line);
@@ -166,7 +166,7 @@ int main(int argc,char** argv) {
     top->rst = 0;
     cycles_count++;
 
-    int max_cycles = 80000000;
+    int max_cycles = 8000;
 
     while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
 
@@ -186,7 +186,7 @@ int main(int argc,char** argv) {
     cycles_count++;
 
 
-    if (cycles_count % 10000 == 0) {
+    if (cycles_count % 1000 == 0) {
         printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         }
     }
