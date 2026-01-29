@@ -69,8 +69,7 @@ void load_hex(const char *hex_file) {
 
         while (iss >> inst_hex) {
         // 清理字符串，移除非十六进制字符
-        inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
-                        [](char c) { return !std::isxdigit(c); }), inst_hex.end());
+        inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),[](char c) { return !std::isxdigit(c); }), inst_hex.end());
 
             if (inst_hex.empty()) continue;
 
@@ -84,7 +83,7 @@ void load_hex(const char *hex_file) {
                     break;
                 }
                 // 小端序存储
-                mem[current_addr]     = inst & 0xFF;
+                mem[current_addr]     = inst & 0xFF;
                 mem[current_addr + 1] = (inst >> 8) & 0xFF;
                 mem[current_addr + 2] = (inst >> 16) & 0xFF;
                 mem[current_addr + 3] = (inst >> 24) & 0xFF;
