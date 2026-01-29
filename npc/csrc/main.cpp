@@ -54,9 +54,11 @@ extern "C" int pmem_read(uint32_t raddr) {
         printf("[RTC] read 0x%08x, now_us = %llu (delta = %lld us)\n", paddr, now_us, (int64_t)now_us - last_us);
         last_us = now_us;
 
-        if (paddr == RTC_BASE) return (uint32_t)now_us;
-        if (paddr == RTC_BASE + 4) return (uint32_t)(now_us >> 32);
-        return 0;
+        if (paddr == RTC_BASE_LOW || paddr == RTC_BASE_HIGH) {
+            return (uint32_t)now_us;
+        } else {
+            return (uint32_t)(now_us >> 32);
+        }
     }
 
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
