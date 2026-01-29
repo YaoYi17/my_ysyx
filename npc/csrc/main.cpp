@@ -11,7 +11,7 @@
 #include <time.h>
 #include <errno.h>
 #include <sys/time.h>
-#include <am.h>
+#include "/home/yao/ysyx-workbench/abstract-machine/am/include/am.h"
 
 #define RTC_BASE_LOW 0x200BFF8ULL
 #define RTC_BASE_HIGH 0x200BFFCULL
