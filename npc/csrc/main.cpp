@@ -237,8 +237,9 @@ int main(int argc,char** argv) {
     if (cycles_count % 1000 == 0) {
         printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         }
+        */
     }
-    */
+    
     printf("\n========== Simulation Summary ==========\n");
 
     if (is_ebreak_hit) {
