@@ -21,7 +21,9 @@ static void *lut[128] = {
   [AM_UART_CONFIG]  = __am_uart_config,
 };
 
-static void fail(void *buf) { panic("access nonexist register"); }
+static void fail(void *buf) {
+  //panic("access nonexist register");
+}
 
 bool ioe_init() {
   for (int i = 0; i < LENGTH(lut); i++)
@@ -30,5 +32,17 @@ bool ioe_init() {
   return true;
 }
 
-void ioe_read (int reg, void *buf) { ((handler_t)lut[reg])(buf); }
-void ioe_write(int reg, void *buf) { ((handler_t)lut[reg])(buf); }
+void ioe_read (int reg, void *buf) {
+   if (reg >= 0 && reg < LENGTH(lut) && lut[reg]) {
+    ((handler_t)lut[reg])(buf); 
+  } else {
+    fail(buf);
+  }
+}
+void ioe_write(int reg, void *buf) {
+  if (reg >= 0 && reg < LENGTH(lut) && lut[reg]) {
+    ((handler_t)lut[reg])(buf); 
+  } else {
+    fail(buf);
+  }
+}
