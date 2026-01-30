@@ -8,33 +8,98 @@
 #include <string>
 #include <sstream>
 #include <algorithm>
+#include <time.h>
+#include <errno.h>
+#include <sys/time.h>
 
-#define MEM_SIZE 0x90000
+#define RTC_ADDR_LOW  0xa0000048
+#define RTC_ADDR_HIGH 0xa000004c
+#define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
+
+static uint64_t boot_us = 0;
+
+void init_time(){
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0){
+        printf("[ERROR] clock_gettime failed! errno=%d\n", errno);
+        boot_us = 0;
+        return;
+    }
+    boot_us = ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
+    printf("[INFO] boot time: %lu us\n", (unsigned long)boot_us);
+}
+
 
 // 读取内存的函数，供Verilog模块调用
 extern "C" int pmem_read(uint32_t raddr) {
-  uint32_t addr = ((uint32_t)raddr - 0x80000000) &~0x3u;
-  if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
-  return 0;
-}
-
-// 写入内存的函数，供Verilog模块调用
-extern "C" void pmem_write(int waddr, int wdata, char wmask){
-  uint32_t addr = ((uint32_t)waddr - 0x80000000) &~0x3u;
-  if(addr >= MEM_SIZE)return;
-  for(int i = 0; i < 4; i++){
-    if ((wmask >> i) & 1) {
-    mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
+    uint32_t paddr = raddr;
+    if (paddr >= 0x10000000 && paddr < 0x10000100) {
+        switch (paddr) {
+            case 0x10000005:  // Line Status Register (LSR) TX ready
+                return 0x60;  // bit5=1 (THRE empty), bit6=1 (TEMT empty) — 更保险，很多驱动看这两个位
+            case 0x10000000:  // 数据寄存器读（有些驱动读它清空或检查）
+                return 0;     // 或返回 0xff 表示 no data
+            default:
+                // printf("[UART] read unknown offset 0x%08x\n", paddr);  // debug 用
+                return 0;
+        }
     }
-  }
+    
+    // RTC（统一用 MONOTONIC）
+    if (paddr == RTC_ADDR_LOW || paddr == RTC_ADDR_HIGH) {
+        
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
+        uint64_t uptime_us = now_us - boot_us;
+
+        //printf("[RTC] paddr: 0x%08x, uptime: %lu us\n", paddr, (unsigned long)uptime_us);
+
+        if (paddr == RTC_ADDR_LOW) {
+            return (uint32_t)uptime_us;
+        } else {
+            return (uint32_t)(uptime_us >> 32);
+        }
+        
+    }
+    
+
+    uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
+    if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
+    return 0;
+}
+    // 写入内存的函数，供Verilog模块调用
+extern "C" void pmem_write(int waddr, int wdata, char wmask){
+    uint32_t paddr = (uint32_t) waddr;
+    if (paddr >= 0x10000000 && paddr < 0x10000100) {
+        if (paddr == 0x10000000) {
+            if (wmask & 0x1) {
+                char ch = (char)(wdata & 0xff);
+                putchar(ch);
+                fflush(stdout);
+                // printf("[UART OUT] %c (0x%02x)\n", ch, (unsigned char)ch);  // debug: 每次输出一个字符都打印
+            }
+        } else {
+            // printf("[UART] ignored write to status/ctrl 0x%08x = 0x%08x\n", paddr, wdata);  // debug
+        }
+        return;
+    }
+
+    uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
+    if(addr >= MEM_SIZE)return;
+    for(int i = 0; i < 4; i++){
+        if ((wmask >> i) & 1) {
+        mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
+        }
+    }
 }
 
 bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
-  }
-/** 
+}
+/*
 void load_hex(const char *hex_file) {
     std::ifstream file(hex_file);
     if (!file) {
@@ -44,58 +109,56 @@ void load_hex(const char *hex_file) {
 
     std::string line;
     uint32_t total_instructions = 0;
-    
+
     printf("Loading HEX file: %s\n", hex_file);
-    
+
     while (std::getline(file, line)) {
         // 忽略标题行
         if (line.find("v3.0 hex words addressed") != std::string::npos) {
             continue;
         }
-        
+
         // 解析地址:指令行，例如 "00000: 00000413 00052137 00010113 ..."
         std::istringstream iss(line);
         std::string addr_part;
         if (!(iss >> addr_part)) continue; // 获取地址部分
-        
+
         // 移除冒号
         if (addr_part.back() == ':') {
             addr_part.pop_back();
         }
-        
+
         uint32_t base_addr = std::stoul(addr_part, nullptr, 16) * 4; // 地址是按字计数的
-        
+
         std::string inst_hex;
         uint32_t offset = 0;
-        
+
         while (iss >> inst_hex) {
-            // 清理字符串，移除非十六进制字符
-            inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),
-                         [](char c) { return !std::isxdigit(c); }), inst_hex.end());
-            
+        // 清理字符串，移除非十六进制字符
+        inst_hex.erase(std::remove_if(inst_hex.begin(), inst_hex.end(),[](char c) { return !std::isxdigit(c); }), inst_hex.end());
+
             if (inst_hex.empty()) continue;
-            
-            try {
+
+             try {
                 uint32_t inst = std::stoul(inst_hex, nullptr, 16);
-                
+
                 uint32_t current_addr = base_addr + offset * 4;
-                
+
                 if (current_addr + 3 >= MEM_SIZE) {
                     printf("Error: Memory overflow at address 0x%08x\n", current_addr);
                     break;
                 }
-                
                 // 小端序存储
                 mem[current_addr]     = inst & 0xFF;
                 mem[current_addr + 1] = (inst >> 8) & 0xFF;
                 mem[current_addr + 2] = (inst >> 16) & 0xFF;
                 mem[current_addr + 3] = (inst >> 24) & 0xFF;
-                
+
                 // 输出前几条指令用于调试
                 if (total_instructions < 10) {
                     printf("Loaded instruction at 0x%08x: 0x%08x\n", current_addr, inst);
                 }
-                
+
                 offset++;
                 total_instructions++;
             } catch (...) {
@@ -103,9 +166,9 @@ void load_hex(const char *hex_file) {
                 continue;
             }
         }
-    } 
-      
-    uint32_t halt_addr = 0x224;
+    }
+
+    uint32_t halt_addr = 0x1218;
     uint32_t ebreak_inst = 0x00100073;
 
     mem[halt_addr]     = ebreak_inst & 0xFF;
@@ -113,10 +176,11 @@ void load_hex(const char *hex_file) {
     mem[halt_addr + 2] = (ebreak_inst >> 16) & 0xFF;
     mem[halt_addr + 3] = (ebreak_inst >> 24) & 0xFF;
 
-    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst); 
+    printf("Replaced instruction at 0x%08x with ebreak (0x%08x)\n", halt_addr, ebreak_inst);
     printf("HEX loaded: %s. Total instructions: %d\n", hex_file, total_instructions);
-} 
-**/
+}
+*/
+
 void load_img(const char *img_file) {
     if (img_file == NULL) return;
 
@@ -139,89 +203,91 @@ void load_img(const char *img_file) {
 
     fclose(fp);
 }
-    
+
 
 int main(int argc,char** argv) {
-  printf("Hello, ysyx!\n");
-  //load_hex(argv[1]);
+    printf("Hello, ysyx!\n");
+    //load_hex(argv[1]);
     load_img(argv[1]);
+    init_time();
 
-  Verilated::commandArgs(argc,argv);
-  
-  Vtop *top = new Vtop;
-  bool dump_wave = false;
-  VerilatedVcdC* tfp = nullptr;
+    Verilated::commandArgs(argc,argv);
 
-  if (dump_wave) {
+    Vtop *top = new Vtop;
+    bool dump_wave = false;
+    VerilatedVcdC* tfp = nullptr;
+
+    if (dump_wave) {
     Verilated::traceEverOn(true);
     tfp = new VerilatedVcdC;
     top->trace(tfp,99);
     tfp->open("waveform.vcd");
-  }
+    }
 
-  int main_time = 0;
-  int cycles_count = 0;
+    int main_time = 0;
+    int cycles_count = 0;
 
-  top->rst = 1; 
-  top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
-  top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
-  top->rst = 0; 
-  cycles_count++;
+    top->rst = 1;
+    top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
+    top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
+    top->rst = 0;
+    cycles_count++;
 
-  int max_cycles = 80000000;
+    int max_cycles = 100000000;
 
-  while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
+    while (!is_ebreak_hit && !Verilated::gotFinish() ) {
 
-    // --- 时钟下沿 (Falling Edge) ---
-    top->clk = 0; 
+
+    top->clk = 0;
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
-    // 如果需要调试，可以开启下面这一行，但注意 string 测试会产生巨大的日志
-    // printf("pc: 0x%08x inst: 0x%08x\n", top->pc, pmem_read(top->pc));
-
-    // --- 时钟上沿 (Rising Edge) ---
     top->clk = 1;
     top->eval();
     if(dump_wave) tfp->dump(main_time++);
 
     cycles_count++;
 
-    // 每 10000 个周期打印一次进度，防止仿真看起来像卡死了
-    if (cycles_count % 10000 == 0) {
-        printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
+    
+    //if (cycles_count % 20000000== 0) {
+    //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
+    //    }
+    
     }
-  }
+    
+    printf("\n========== Simulation Summary ==========\n");
 
-  // --- 仿真结束判定 ---
-  printf("\n========== Simulation Summary ==========\n");
+    if (is_ebreak_hit) {
+        uint32_t a0_val = top->a0_debug;
+        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", top->pc);
 
-  if (is_ebreak_hit) {
-      uint32_t a0_val = top->a0_debug;
-      printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", top->pc);
-      
-      if (a0_val == 0) {
-          printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
-      } else {
-          printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
-      }
-  } 
-  else if (cycles_count >= max_cycles) {
-      printf("\33[1;33mABORT: Simulation Timeout\33[0m (Max cycles %d reached)\n", max_cycles);
-  } 
-  else if (Verilated::gotFinish()) {
-      printf("[NPC Info] Simulation finished by $finish\n");
-  }
+        if (a0_val == 0) {
+            printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
+        } else {
+            printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
+        }
+    }
+    else if (cycles_count >= max_cycles) {
+        printf("\33[1;33mABORT: Simulation Timeout\33[0m (Max cycles %d reached)\n", max_cycles);
+    }
+    else if (Verilated::gotFinish()) {
+        printf("[NPC Info] Simulation finished by $finish\n");
+    }
 
-  printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
-  printf("========================================\n");
+    printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
+    printf("========================================\n");
 
-  // --- 资源清理 ---
-  if(dump_wave){
-    tfp->close();
-    delete tfp;
-  }
-  delete top;
-  return 0;
+    //if (top->pc == 0x80000018) {
+    //    printf("\n[NPC] ENTERED MAIN!\n");
+    //}
+    //if (top->pc == 0x80006220) {
+    //    printf("\n[NPC] WARNING: Jumped to 0x80006220 (Something is wrong!)\n");
+    //}
+
+    if(dump_wave){
+        tfp->close();
+        delete tfp;
+    }
+    delete top;
+    return 0;
 }
-

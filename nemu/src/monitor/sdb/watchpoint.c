@@ -153,7 +153,7 @@ bool check_watchpoints(void)
 }
 void wp_difftest()
 {
-  printf("Debug: wp_difftest called, head=%p\n", head); // 调试输出
+  //printf("Debug: wp_difftest called, head=%p\n", head); // 调试输出
   bool has_triggered = false;
   WP *h = head;
 

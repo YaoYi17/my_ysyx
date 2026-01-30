@@ -6,7 +6,7 @@ module idu(
     output [4:0]  rs2_addr,
     output [4:0]  rd_addr,
     output reg [31:0] imm,
-    output reg [3:0] alu_op,
+    //output reg [3:0] alu_op,
     output reg reg_write_en,
     output reg [31:0] alu_in1,
     output reg [31:0] alu_in2,
@@ -31,7 +31,7 @@ module idu(
     always @* begin
         imm = 32'b0;
         reg_write_en = 1'b0;
-        alu_op = 4'd0;      // 0: ADD
+        //alu_op = 4'd0;      // 0: ADD
         alu_in1 = rs1_data;
         alu_in2 = 32'b0;
         pc_src = 1'b0;
@@ -45,7 +45,7 @@ module idu(
             7'b0010011 :begin 
                 if (funct3 == 3'b000)begin
                     imm = {{20{inst[31]}},inst[31:20]};
-                    alu_op = 4'd0;
+                    //alu_op = 4'd0;
                     reg_write_en = 1'b1;
                     alu_in1 = rs1_data;
                     alu_in2 = imm;
@@ -73,7 +73,7 @@ module idu(
             7'b0110011:begin
                 if(funct3 == 3'b000 && funct7 == 7'b0000000)begin
                     reg_write_en = 1'b1;
-                    alu_op = 4'd0;
+                    //alu_op = 4'd0;
                     alu_in1 = rs1_data;
                     alu_in2 = rs2_data;
                     wb_src = 2'b0;

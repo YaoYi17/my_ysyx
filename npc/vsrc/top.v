@@ -6,32 +6,32 @@ module top(
     input rst,
     output [31:0] pc,
 
-    output  pc_src_debug,
+    output pc_src_debug,
     output [31:0] rs1_data_debug,
-    output [31:0] a0_debug  // 添加 a0 调试输出
-); 
+    output [31:0] a0_debug // 添加 a0 调试输出
+);
     reg  [31:0] pc_reg;
     wire [4:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data, imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
-    wire [3:0]  alu_op;
+    //wire [3:0]  alu_op;
     wire        reg_write_en;
     wire        pc_src; //1 跳转 , 0 PC+4
     wire [1:0]  wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
 
-    wire [31:0] mem_addr;
-    wire [31:0] mem_wdata;
+    //wire [31:0] mem_addr;
+    //wire [31:0] mem_wdata;
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
-    
+
     wire [31:0] pc_plus4    = pc_reg + 4;
     wire [31:0] jalr_target = (rs1_data + imm) & 32'hfffffffe;
     wire [31:0] next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
-            pc_reg <= 32'h80000000;
+        pc_reg <= 32'h80000000;
         end else begin
             pc_reg <= next_pc;
         end
@@ -49,7 +49,7 @@ module top(
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
         .imm(imm),
-        .alu_op(alu_op),
+        //.alu_op(alu_op),
         .reg_write_en(reg_write_en),
         .alu_in1(alu_in1),
         .alu_in2(alu_in2),
@@ -61,8 +61,7 @@ module top(
     );
 
     assign alu_res = alu_in1 + alu_in2;
-
-    // 内存访问 
+    // 内存访问 
     wire [31:0] raw_rdata = mem_re ? pmem_read(alu_res) : 32'b0;
     reg [31:0] mem_rdata;
 
@@ -71,10 +70,10 @@ module top(
             3'd0: mem_rdata = raw_rdata;
             3'd1: begin
                 if (alu_res[1:0] == 2'b00)
-                    mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
+                mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
                 else
                     mem_rdata = {{16{raw_rdata[31]}}, raw_rdata[31:16]};
-            end
+                end
             3'd2: begin
                 case(alu_res[1:0])
                     2'b00: mem_rdata = {24'b0, raw_rdata[7:0]};
@@ -119,9 +118,9 @@ module top(
 
     always @(posedge clk) begin
         if (!rst && mem_we) begin
-            pmem_write({alu_res[31:2], 2'b00}, wdata, wmask);
-        end
+        pmem_write({alu_res[31:2], 2'b00}, wdata, {4'b0,wmask});
     end
+end
 
     reg [31:0] final_wb_data;
 
@@ -155,8 +154,8 @@ module top(
 
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
-   
 
-    assign a0_debug = my_rf.rf[5'd10];  // a0 对应寄存器 x10
+
+    assign a0_debug = my_rf.rf[5'd10]; // a0 对应寄存器 x10
 
 endmodule

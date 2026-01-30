@@ -1,5 +1,6 @@
 #include <am.h>
 #include <klib-macros.h>
+#include <stdio.h>
 
 void __am_timer_init();
 void __am_gpu_init();
@@ -52,8 +53,15 @@ bool ioe_init() {
   __am_gpu_init();
   __am_timer_init();
   __am_audio_init();
+  printf("AM_GPU_FBDRAW ID is: %d\n", AM_GPU_FBDRAW);
   return true;
 }
 
-void ioe_read (int reg, void *buf) { ((handler_t)lut[reg])(buf); }
-void ioe_write(int reg, void *buf) { ((handler_t)lut[reg])(buf); }
+void ioe_read (int reg, void *buf) {
+  if(lut[reg] == fail){printf("[Error] Attempt to read non-exist register %d]\n", reg);}  
+  ((handler_t)lut[reg])(buf); 
+}
+void ioe_write(int reg, void *buf) { 
+  if(lut[reg] == fail){printf("[Error] Attempt to write non-exist register %d]\n", reg);}   
+  ((handler_t)lut[reg])(buf); 
+}
