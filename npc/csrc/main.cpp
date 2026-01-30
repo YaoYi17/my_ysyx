@@ -277,6 +277,13 @@ int main(int argc,char** argv) {
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
     printf("========================================\n");
 
+    if (top->pc == 0x80000018) {
+        printf("\n[NPC] ENTERED MAIN!\n");
+    }
+    if (top->pc == 0x80006220) {
+        printf("\n[NPC] WARNING: Jumped to 0x80006220 (Something is wrong!)\n");
+    }
+
     if(dump_wave){
         tfp->close();
         delete tfp;
