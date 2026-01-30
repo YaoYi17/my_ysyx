@@ -235,7 +235,7 @@ int main(int argc,char** argv) {
 
     int max_cycles = 100000000;
 
-    while (!is_ebreak_hit && !Verilated::gotFinish() && cycles_count < max_cycles) {
+    while (!is_ebreak_hit && !Verilated::gotFinish() ) {
 
 
     top->clk = 0;
