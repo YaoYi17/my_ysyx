@@ -59,7 +59,7 @@ extern "C" int pmem_read(uint32_t raddr) {
         if (paddr == RTC_ADDR_LOW) {
             return (uint32_t)uptime_us;
         } else {
-            return (uint32_t)(now_us >> 32);
+            return (uint32_t)(uptime_us >> 32);
         }
         
     }
