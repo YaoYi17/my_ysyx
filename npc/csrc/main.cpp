@@ -27,7 +27,7 @@ void init_time(){
         return;
     }
     boot_us = ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
-    printf("[INFO] boot time: %llu us\n", boot_us);
+    printf("[INFO] boot time: %lu us\n", (unsigned long)boot_us);
 }
 
 
