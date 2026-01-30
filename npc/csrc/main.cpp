@@ -249,7 +249,7 @@ int main(int argc,char** argv) {
     cycles_count++;
 
     
-    if (cycles_count % 10000000 == 0) {
+    if (cycles_count % 100000000 == 0) {
         printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         }
     
