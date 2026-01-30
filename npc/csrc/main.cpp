@@ -48,6 +48,7 @@ extern "C" int pmem_read(uint32_t raddr) {
     
     // RTC（统一用 MONOTONIC）
     if (paddr == RTC_ADDR_LOW && paddr == RTC_ADDR_HIGH) {
+        printf("[RTC] CPU is reading RTC at 0x%08x\n", paddr);
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
         uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
