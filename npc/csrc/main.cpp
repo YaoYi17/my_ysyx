@@ -253,7 +253,7 @@ int main(int argc,char** argv) {
     //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
     //    }
     
-    //}
+    }
     
     printf("\n========== Simulation Summary ==========\n");
 
