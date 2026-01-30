@@ -21,7 +21,7 @@ static uint64_t boot_us = 0;
 
 void init_time(){
     struct timespec ts;
-    if (clock_gettime(CLOCK_REALTIME, &ts) != 0){
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0){
         printf("[ERROR] clock_gettime failed! errno=%d\n", errno);
         boot_us = 0;
         return;
