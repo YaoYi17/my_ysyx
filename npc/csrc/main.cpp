@@ -12,9 +12,8 @@
 #include <errno.h>
 #include <sys/time.h>
 
-
-#define RTC_BASE_LOW 0x200BFF8ULL
-#define RTC_BASE_HIGH 0x200BFFCULL
+#define RTC_ADDR_LOW  0xa0000048
+#define RTC_ADDR_HIGH 0xa000004c
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
 
@@ -46,26 +45,22 @@ extern "C" int pmem_read(uint32_t raddr) {
                 return 0;
         }
     }
-    /*
+    
     // RTC（统一用 MONOTONIC）
-    if (paddr == RTC_BASE_LOW && paddr == RTC_BASE_HIGH || paddr == 0x200BFF8 || paddr == 0x200BFFC) {
+    if (paddr == RTC_BASE_LOW && paddr == RTC_BASE_HIGH) {
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
         uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
-        now_us -= boot_us;
+        uint64_t uptime_us = now_us - boot_us;
 
-        static uint32_t last_us = 0;
-        printf("[RTC] read 0x%08x, now_us = %llu (delta = %lld us)\n", paddr, now_us, (int64_t)now_us - last_us);
-        last_us = now_us;
-
-        if (paddr == RTC_BASE_LOW || paddr == RTC_BASE_HIGH) {
-            return (uint32_t)now_us;
+        if (paddr == RTC_BASE_LOW) {
+            return (uint32_t)uptime_us;
         } else {
             return (uint32_t)(now_us >> 32);
         }
         
     }
-    */
+    
 
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
