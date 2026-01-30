@@ -152,7 +152,7 @@ void cpu_exec(uint64_t n) {
     case NEMU_RUNNING: nemu_state.state = NEMU_STOP; break;
 
     case NEMU_END: case NEMU_ABORT:
-      if (nemu_state.state == NEMU_ABORT) {
+      if (nemu_state.state == NEMU_ABORT || nemu_state.state == NEMU_END) {
         assert_fail_msg();
       }
 
