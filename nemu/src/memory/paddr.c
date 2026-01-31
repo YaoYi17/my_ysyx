@@ -39,7 +39,7 @@ static word_t pmem_read(paddr_t addr, int len) {
 
 #ifdef CONFIG_MTRACE
   if (mtrace_should_log(addr)){
-    printf(ANSI_FMT("[mtrace] READ ", ANSI_FG_BLUE) " at " FMT_PADDR ", data: " FMT_WORD "\n", addr, ret);
+    printf(ANSI_FMT("[mtrace] READ ", ANSI_FG_YELLOW) " at " FMT_PADDR ", data: " FMT_WORD "\n", addr, ret);
   }
 #endif
   return ret;
