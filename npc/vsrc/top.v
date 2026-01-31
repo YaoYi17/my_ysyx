@@ -8,7 +8,8 @@ module top(
 
     output pc_src_debug,
     output [31:0] rs1_data_debug,
-    output [31:0] a0_debug // 添加 a0 调试输出
+    output [31:0] a0_debug, // 添加 a0 调试输出
+    output [31:0] rf_debug [31:0]
 );
     reg  [31:0] pc_reg;
     wire [4:0]  rs1_addr, rs2_addr, rd_addr;
@@ -149,7 +150,8 @@ end
         .raddr1(rs1_addr),
         .raddr2(rs2_addr),
         .rdata1(rs1_data),
-        .rdata2(rs2_data)
+        .rdata2(rs2_data),
+        .rf_debug(rf_debug)
     );
 
     assign pc_src_debug = pc_src;
