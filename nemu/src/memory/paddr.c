@@ -39,7 +39,7 @@ static word_t pmem_read(paddr_t addr, int len) {
 
 #ifdef CONFIG_MTRACE
   if (mtrace_should_log(addr)){
-    printf("\e[1;34m[mtrace]\e[0m READ  at " FMT_PADDR ", data: " FMT_WORD "\n", addr, ret);
+    printf(ANSI_FMT("[mtrace]", ANSI_FG_BLUE) " READ  at " FMT_PADDR ", data: " FMT_WORD "\n", addr, ret);
   }
 #endif
   return ret;
@@ -48,7 +48,7 @@ static word_t pmem_read(paddr_t addr, int len) {
 static void pmem_write(paddr_t addr, int len, word_t data) {
 #ifdef CONFIG_MTRACE
   if (mtrace_should_log(addr)){
-    printf("\e[1;32m[mtrace]\e[0m WRITE at " FMT_PADDR ", data: " FMT_WORD "\n", addr, data);
+    printf(ANSI_FMT("[mtrace]", ANSI_FG_GREEN) " WRITE at " FMT_PADDR ", data: " FMT_WORD "\n", addr, data);
   }
 #endif
   host_write(guest_to_host(addr), len, data);
