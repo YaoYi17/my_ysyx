@@ -114,3 +114,23 @@ void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes){
     }
     printf("----------------------------------------------------\n");
 }
+
+void sdb_step(int steps){
+    if(top == NULL){
+        fprintf(stderr, "[Error]: top is NULL\n");
+        return;
+    }
+    if(steps <= 0){
+        fprintf(stderr, "[Error]: steps must be greater than 0\n");
+        return;
+    }
+
+    for (int i = 0; i < steps; i++){
+        top->clk = 0;
+        top->eval();
+        top->clk = 1;
+        top->eval();
+        uint32_t curr_pc = sdb_read_pc();
+        printf("Step %d: PC = 0x%08x\n", i + 1, curr_pc);
+    }
+}

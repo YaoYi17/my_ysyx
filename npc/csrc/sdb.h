@@ -12,10 +12,10 @@ extern bool is_sdb_running;
 void sdb_mainloop(void);
 void sdb_step(void);
 void sdb_print_reg(void);
-void sdb_scan_mem(void);
+void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes);
 uint32_t sdb_read_gpr(int reg_idx);
 uint32_t sdb_read_pc(void);
-void sdb_read_mem(void);
+uint32_t sdb_read_mem(uint32_t addr, int byte_count);
 
 
 #endif
