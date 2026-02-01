@@ -171,7 +171,7 @@ void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes) {
 
     while (addr < end_addr) {
         // 1. 打印当前行起始地址
-        printf(COLOR_ADDR "0x%08x:  " RESET, addr);
+        printf(BLUE "0x%08x:  " RESET, addr);
 
         // 2. 打印十六进制字节（每行固定显示 16 字节，增强对齐感）
         for (int i = 0; i < 16; i++) {
