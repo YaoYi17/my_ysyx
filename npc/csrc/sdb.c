@@ -289,7 +289,8 @@ void sdb_mainloop() {
         int i;
         for (i = 0; i < NR_CMD; i++) {
             if (strcmp(cmd, cmd_table[i].name) == 0) {
-                if (cmd_table[i].handler(args) < 0) return;
+                int status = cmd_table[i].handler(args);
+                if (status < 0) return -1;
 
                 if (strcmp(cmd, "c") == 0) return;
                 break;

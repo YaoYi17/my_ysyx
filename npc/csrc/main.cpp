@@ -238,7 +238,15 @@ int main(int argc,char** argv) {
     cycles_count++;
 
     init_sdb(top);
-    sdb_mainloop();
+    
+    if (sdb_mainloop() == -1) {
+        if (dump_wave && tfp) {
+            tfp->close();
+            delete tfp;
+        }
+        delete top;
+        return 0;
+    }
 
     int max_cycles = 100000000;
 
