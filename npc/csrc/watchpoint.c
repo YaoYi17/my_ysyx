@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <string.h>
 #include <stdio.h>
+#include <cinttypes>
 
 #define NR_WP 32
 
