@@ -17,6 +17,7 @@ uint32_t sdb_read_gpr(int reg_idx);
 uint32_t sdb_read_pc(void);
 uint32_t sdb_read_mem(uint32_t addr, int byte_count);
 void init_sdb(struct Vtop *top);
+int sdb_mainloop();
 
 
 #endif

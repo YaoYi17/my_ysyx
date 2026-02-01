@@ -266,7 +266,7 @@ struct Vtop* get_top_module(void){
     return top_module;
 }
 
-void sdb_mainloop() {
+int sdb_mainloop() {
     if (is_batch_mode) {
         cmd_c(NULL); // 批量模式下直接运行程序
         return;
