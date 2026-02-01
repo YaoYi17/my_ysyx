@@ -234,7 +234,7 @@ int main(int argc,char** argv) {
     top->rst = 1;
     top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
     top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
-    top->rst = 0;
+    top->rst = 0; top->eval();
     cycles_count++;
 
     init_sdb(top);
