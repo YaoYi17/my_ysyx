@@ -19,7 +19,7 @@ uint32_t sdb_read_mem(uint32_t addr, int byte_count);
 void init_sdb(struct Vtop *top);
 int sdb_mainloop();
 word_t expr(char *e, bool *success);
-
+void cpu_exec(uint64_t n);
 void init_wp_pool(void);
 void wp_watch(const char *expr_str);
 void wp_remove(int no);

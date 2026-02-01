@@ -208,18 +208,49 @@ void load_img(const char *img_file) {
 
 Vtop *top = nullptr;
 
+Vtop* top;
+VerilatedVcdC* tfp = nullptr;
+bool dump_wave = false;
+int main_time = 0;
+int cycles_count = 0;
+bool is_ebreak_hit = false; // 确保你有这个全局变量
+
+// --- 执行函数：由 sdb.c 调用 ---
+extern "C" void cpu_exec(uint64_t n) {
+    for (; n > 0; n--) {
+        top->clk = 0; top->eval();
+        if (dump_wave && tfp) tfp->dump(main_time++);
+        
+        top->clk = 1; top->eval();
+        if (dump_wave && tfp) tfp->dump(main_time++);
+
+        cycles_count++;
+
+        // 检查 ebreak
+        if (is_ebreak_hit) {
+            // 注意：具体的 Summary 打印可以放在这里或者 main 退出前
+            return; 
+        }
+
+        // 检查监视点
+        if (check_watchpoints()) {
+            printf("[NPC] Execution halted due to watchpoint.\n");
+            return; // 发现变化，立即返回 sdb_mainloop
+        }
+    }
+}
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
     //load_hex(argv[1]);
     load_img(argv[1]);
     init_time();
-
+    
     Verilated::commandArgs(argc,argv);
 
     top = new Vtop;
-    bool dump_wave = false;
-    VerilatedVcdC* tfp = nullptr;
 
+    bool dump_wave = false;
+    //VerilatedVcdC* tfp = nullptr;
 
     if (dump_wave) {
         Verilated::traceEverOn(true);
@@ -228,8 +259,8 @@ int main(int argc,char** argv) {
         tfp->open("waveform.vcd");
     }
 
-    int main_time = 0;
-    int cycles_count = 0;
+    //int main_time = 0;
+    //int cycles_count = 0;
 
     top->rst = 1;
     top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
@@ -239,17 +270,18 @@ int main(int argc,char** argv) {
 
     init_sdb(top);
     
-    if (sdb_mainloop() == -1) {
-        if (dump_wave && tfp) {
-            tfp->close();
-            delete tfp;
-        }
-        delete top;
-        return 0;
-    }
+    //if (sdb_mainloop() == -1) {
+    //    if (dump_wave && tfp) {
+    //        tfp->close();
+    //        delete tfp;
+    //    }
+    //    delete top;
+    //    return 0;
+    //}
+    sdb_mainloop();
+    //int max_cycles = 100000000;
 
-    int max_cycles = 100000000;
-
+    /*
     while (!is_ebreak_hit && !Verilated::gotFinish() ) {
         if(is_paused){
             continue;
@@ -274,7 +306,7 @@ int main(int argc,char** argv) {
         //    }
     
     }
-    
+    */
     printf("\n========== Simulation Summary ==========\n");
 
     if (is_ebreak_hit) {

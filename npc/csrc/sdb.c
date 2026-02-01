@@ -225,7 +225,7 @@ static int cmd_d(char *args) {
 
 static int cmd_c(char *args) {
     printf("Continuing execution...\n");
-    is_paused = false;
+    cpu_exec(-1);
     return 0;
 }
 
@@ -245,15 +245,7 @@ static int cmd_si(char *args){
     if(args != NULL){
         steps = atoi(args);
     }
-
-    for (int i = 0; i < steps; i++){
-        top->clk = 0;
-        top->eval();
-        top->clk = 1;
-        top->eval();
-        uint32_t curr_pc = sdb_read_pc();
-        printf("Step %d: PC = 0x%08x\n", i + 1, curr_pc);
-    }
+    cpu_exec(steps);
     return 0;
 }
 
