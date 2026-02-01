@@ -207,7 +207,7 @@ void load_img(const char *img_file) {
 }
 
 Vtop *top = nullptr;
-bool is_paused = false;
+
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
     //load_hex(argv[1]);

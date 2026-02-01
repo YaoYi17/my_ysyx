@@ -12,6 +12,7 @@
 
 extern  Vtop *top;
 bool is_sdb_running = false;
+static Vtop *top_module = NULL;
 
 #define GPR_ARRAY
 #define PC_REG top->pc
