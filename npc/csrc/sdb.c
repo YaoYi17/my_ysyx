@@ -59,7 +59,7 @@ static struct {
     {"si", "Single step execution", cmd_si},
     {"info", "Print program status", cmd_info},
     {"x", "Scan memory", cmd_x}
-    //{"p", "Calculate the expression", cmd_p},
+    {"p", "Calculate the expression", cmd_p},
     //{"w", "Set watchpoint", cmd_w},
     //{"d", "Delete watchpoint", cmd_d}
 };
@@ -206,6 +206,17 @@ static int cmd_q(char *args) {
 static int cmd_c(char *args) {
     printf("Continuing execution...\n");
     is_paused = false;
+    return 0;
+}
+
+static int cmd_p(char *args) { 
+    bool success;
+    word_t expr_result = expr(args, &success);
+    if (!success){
+        puts("invalid expression");
+    } else {
+        printf("%u\n",expr_result);
+    }
     return 0;
 }
 
