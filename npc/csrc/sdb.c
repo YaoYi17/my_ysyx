@@ -114,7 +114,7 @@ uint32_t sdb_read_pc(void){
         fprintf(stderr, "[Error]: top is NULL\n");
         return 0;
     }
-    return top->pc;
+    return top->pc_reg;
 }
 
 void sdb_print_reg(void){ 
