@@ -1,10 +1,10 @@
-#include <isa.h>
+#include "isa.h"
 
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
  */
 #include <regex.h>
-#include <memory/vaddr.h>
+
 
 enum {
   TK_NOTYPE = 256, TK_EQ,
