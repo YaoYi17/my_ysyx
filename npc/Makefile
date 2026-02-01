@@ -22,7 +22,7 @@ all:sim
 sim:$(VERILOG_SOURCES) $(SOURCES)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 
-	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(CPP_SOURCES) --top-module $(TOPNAME)
+	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)
 
 run: sim
 		$(abspath ./obj_dir/V$(TOPNAME)) $(IMG)
