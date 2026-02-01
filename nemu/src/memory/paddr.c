@@ -27,12 +27,30 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 uint8_t* guest_to_host(paddr_t paddr) { return pmem + paddr - CONFIG_MBASE; }
 paddr_t host_to_guest(uint8_t *haddr) { return haddr - pmem + CONFIG_MBASE; }
 
+static inline bool mtrace_should_log(paddr_t addr){
+#ifdef CONFIG_MTRACE_COND
+  return (addr >= CONFIG_MTRACE_START_ADDR && addr <= CONFIG_MTRACE_END_ADDR);
+#else
+  return true;
+#endif
+}
 static word_t pmem_read(paddr_t addr, int len) {
   word_t ret = host_read(guest_to_host(addr), len);
+
+#ifdef CONFIG_MTRACE
+  if (mtrace_should_log(addr)){
+    printf(ANSI_FMT("[mtrace] READ ", ANSI_FG_YELLOW) " at " FMT_PADDR ", data: " FMT_WORD "\n", addr, ret);
+  }
+#endif
   return ret;
 }
 
 static void pmem_write(paddr_t addr, int len, word_t data) {
+#ifdef CONFIG_MTRACE
+  if (mtrace_should_log(addr)){
+    printf(ANSI_FMT("[mtrace] WRITE", ANSI_FG_YELLOW) " at " FMT_PADDR ", data: " FMT_WORD "\n", addr, data);
+  }
+#endif
   host_write(guest_to_host(addr), len, data);
 }
 

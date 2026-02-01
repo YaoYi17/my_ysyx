@@ -31,4 +31,27 @@ config MEM_RANDOM
   help
     This may help to find undefined behaviors.
 
+config MTRACE
+  bool "Enable Memory Trace (mtrace)"
+  default n
+  help  
+    Log all memory read/write operations to the console.
+
+config MTRACE_COND
+  bool "Enable mtrace condition"
+  depends on MTRACE
+  default n
+  help
+    Only log memory scan within a specific range.
+
+config MTRACE_START_ADDR
+  hex "mtrace start address"
+  depends on MTRACE_COND
+  default 0x80000000
+
+config MTRACE_END_ADDR
+  hex "mtrace end address"
+  depends on MTRACE_COND
+  default 0x80001000
+
 endmenu #MEMORY

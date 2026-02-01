@@ -25,6 +25,17 @@
  */
 #define MAX_INST_TO_PRINT 10
 
+#ifdef CONFIG_ITRACE
+#define IRINGBUF_MAX 16
+typedef struct{
+  char log[128];
+} ItraceNode;
+
+ItraceNode iringbuf[IRINGBUF_MAX];
+int p_ringbuf = 0;
+bool ringbuf_full = false;
+#endif
+
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
 static uint64_t g_timer = 0; // unit: us
@@ -53,6 +64,7 @@ static void exec_once(Decode *s, vaddr_t pc) {
   int ilen = s->snpc - s->pc;
   int i;
   uint8_t *inst = (uint8_t *)&s->isa.inst;
+
 #ifdef CONFIG_ISA_x86
   for (i = 0; i < ilen; i ++) {
 #else
@@ -70,6 +82,10 @@ static void exec_once(Decode *s, vaddr_t pc) {
   void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte);
   disassemble(p, s->logbuf + sizeof(s->logbuf) - p,
       MUXDEF(CONFIG_ISA_x86, s->snpc, s->pc), (uint8_t *)&s->isa.inst, ilen);
+
+  snprintf(iringbuf[p_ringbuf].log, sizeof(iringbuf[p_ringbuf].log), "%s", s->logbuf);
+  p_ringbuf = (p_ringbuf + 1) % IRINGBUF_MAX;
+  if (p_ringbuf == 0) ringbuf_full = true;
 #endif
 }
 
@@ -94,6 +110,23 @@ static void statistic() {
 }
 
 void assert_fail_msg() {
+#ifdef CONFIG_ITRACE
+  printf(ANSI_FMT("--- Instruction Ring Buffer ---\n", ANSI_FG_YELLOW));
+  int i = 0;
+  int end = p_ringbuf;
+
+  if (ringbuf_full) i = p_ringbuf;
+
+  for(int count = 0; count < IRINGBUF_MAX; count++){
+    if(!ringbuf_full && i >= end) break;
+
+    const char *prefix = (i == (end + IRINGBUF_MAX - 1) % IRINGBUF_MAX)? " --> " : "     ";
+    printf("%s%s\n", prefix, iringbuf[i].log);
+
+    i = (i + 1) % IRINGBUF_MAX;
+  }
+#endif
+
   isa_reg_display();
   statistic();
 }
@@ -119,6 +152,10 @@ void cpu_exec(uint64_t n) {
     case NEMU_RUNNING: nemu_state.state = NEMU_STOP; break;
 
     case NEMU_END: case NEMU_ABORT:
+      if (nemu_state.state == NEMU_ABORT) {
+        assert_fail_msg();
+      }
+
       Log("nemu: %s at pc = " FMT_WORD,
           (nemu_state.state == NEMU_ABORT ? ANSI_FMT("ABORT", ANSI_FG_RED) :
            (nemu_state.halt_ret == 0 ? ANSI_FMT("HIT GOOD TRAP", ANSI_FG_GREEN) :

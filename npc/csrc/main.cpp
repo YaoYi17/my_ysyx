@@ -11,6 +11,10 @@
 #include <time.h>
 #include <errno.h>
 #include <sys/time.h>
+#include "sdb.h"
+#include <capstone/capstone.h>
+#include <map>
+#include <vector>
 
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
@@ -18,6 +22,92 @@
 uint8_t mem[MEM_SIZE];
 
 static uint64_t boot_us = 0;
+bool is_paused = false;
+
+csh capstone_handle;
+
+#define MAX_IRINGBUF 16
+typedef struct {
+    uint32_t pc;
+    uint32_t inst;
+} ItraceNode;
+ItraceNode iringbuf[MAX_IRINGBUF];
+int p_iringbuf = 0;
+
+void display_iringbuf() {
+    printf("\n--- Instruction Ring Buffer (Last %d instructions) ---\n", MAX_IRINGBUF);
+    cs_insn *insn;
+    for (int i = 0; i < MAX_IRINGBUF; i++) {
+        // 找到最老的指令开始打印
+        int idx = (p_iringbuf + i) % MAX_IRINGBUF;
+        if (iringbuf[idx].pc == 0) continue; // 过滤掉还没填满的部分
+
+        size_t count = cs_disasm(handle, (uint8_t *)&iringbuf[idx].inst, 4, iringbuf[idx].pc, 0, &insn);
+        if (count > 0) {
+            printf("%s 0x%08x: %08x  %s %s\n", 
+                (i == MAX_IRINGBUF - 1) ? "-->" : "   ", // 最后一项加箭头
+                iringbuf[idx].pc, iringbuf[idx].inst, insn[0].mnemonic, insn[0].op_str);
+            cs_free(insn, count);
+        }
+    }
+}
+
+typedef struct {
+    char name[128];
+    uint32_t addr;
+    uint32_t size;
+} Symbol;
+
+std::vector<Symbol> symbol_table;
+
+// 查找函数名
+const char* get_func_name(uint32_t addr) {
+    for (auto &sym : symbol_table) {
+        if (addr >= sym.addr && addr < sym.addr + sym.size) {
+            return sym.name;
+        }
+    }
+    return "???";
+}
+int ftrace_depth = 0;
+void handle_ftrace(uint32_t pc, uint32_t inst, const char* mnem, uint32_t target_addr) {
+    if (strcmp(mnem, "jal") == 0 || strcmp(mnem, "jalr") == 0) {
+        const char* func = get_func_name(target_addr);
+        // 如果跳转目标正好是函数起始地址，判定为 Call
+        if (target_addr != pc + 4 && strcmp(func, "???") != 0) {
+            printf("[Ftrace] %*sCall  [%s@0x%08x]\n", ftrace_depth * 2, "", func, target_addr);
+            ftrace_depth++;
+        }
+    }
+
+    if (inst == 0x00008067) { 
+        ftrace_depth--;
+        printf("[Ftrace] %*sRet   [%s]\n", ftrace_depth * 2, "", get_func_name(pc));
+    }
+}
+extern "C" void trace_inst(int pc, int inst) {
+    // 记录到环形缓冲区
+    iringbuf[p_iringbuf].pc = pc;
+    iringbuf[p_iringbuf].inst = inst;
+    p_iringbuf = (p_iringbuf + 1) % MAX_IRINGBUF;
+    
+    cs_insn *insn;
+    size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, pc, 0, &insn);
+    if(count > 0){
+        uint32_t target = 0;
+        handle_ftrace(pc, inst, insn[0].mnemonic, insn[0].address);
+
+        cs_free(insn, count);
+    }
+}
+
+extern "C" void trace_mem(bool is_write, int addr, int data, int len) {
+    // len 通常对应你 Verilog 里的 mem_type (0:w, 1:h, 2:b)
+    const char *type = (len == 0) ? "word" : (len == 1 ? "half" : "byte");
+    printf("[Mtrace] %s %s at 0x%08x, data: 0x%08x\n", 
+           is_write ? "\033[1;31mWrite\033[0m" : "\033[1;32mRead \033[0m", 
+           type, addr, data);
+}
 
 void init_time(){
     struct timespec ts;
@@ -204,57 +294,100 @@ void load_img(const char *img_file) {
     fclose(fp);
 }
 
+Vtop *top = nullptr;
 
+VerilatedVcdC* tfp = nullptr;
+bool dump_wave = false;
+int main_time = 0;
+int cycles_count = 0;
+//bool is_ebreak_hit = false;
+int max_cycles = 1000000;
+
+// --- 执行函数：由 sdb.c 调用 ---
+extern "C" void cpu_exec(uint64_t n) {
+    for (; n > 0; n--) {
+        top->clk = 0; top->eval();
+        if (dump_wave && tfp) tfp->dump(main_time++);
+        
+        top->clk = 1; top->eval();
+        if (dump_wave && tfp) tfp->dump(main_time++);
+
+        cycles_count++;
+
+        // 检查 ebreak
+        if (is_ebreak_hit) {
+            // 注意：具体的 Summary 打印可以放在这里或者 main 退出前
+            return; 
+        }
+
+        // 检查监视点
+        if (check_watchpoints()) {
+            printf("[NPC] Execution halted due to watchpoint.\n");
+            return; // 发现变化，立即返回 sdb_mainloop
+        }
+    }
+}
 int main(int argc,char** argv) {
+    
     printf("Hello, ysyx!\n");
+    if(cs_open(CS_ARCH_RISC, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
+        printf("[Error]: Failed to initialize Capstone.\n");
+        return -1;
+    }
+    cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
     //load_hex(argv[1]);
     load_img(argv[1]);
     init_time();
-
+    
     Verilated::commandArgs(argc,argv);
 
-    Vtop *top = new Vtop;
-    bool dump_wave = false;
-    VerilatedVcdC* tfp = nullptr;
+    top = new Vtop;
+
 
     if (dump_wave) {
-    Verilated::traceEverOn(true);
-    tfp = new VerilatedVcdC;
-    top->trace(tfp,99);
-    tfp->open("waveform.vcd");
+        Verilated::traceEverOn(true);
+        tfp = new VerilatedVcdC;
+        top->trace(tfp,99);
+        tfp->open("waveform.vcd");
     }
-
-    int main_time = 0;
-    int cycles_count = 0;
 
     top->rst = 1;
     top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
     top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
-    top->rst = 0;
+    top->rst = 0; top->eval();
     cycles_count++;
 
-    int max_cycles = 100000000;
-
-    while (!is_ebreak_hit && !Verilated::gotFinish() ) {
-
-
-    top->clk = 0;
-    top->eval();
-    if(dump_wave) tfp->dump(main_time++);
-
-    top->clk = 1;
-    top->eval();
-    if(dump_wave) tfp->dump(main_time++);
-
-    cycles_count++;
-
+    init_sdb(top);
     
-    //if (cycles_count % 20000000== 0) {
-    //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
-    //    }
+    sdb_mainloop();
+
+
+    /*
+    while (!is_ebreak_hit && !Verilated::gotFinish() ) {
+        if(is_paused){
+            continue;
+        }
+
+
+        top->clk = 0;
+        top->eval();
+        if(dump_wave) tfp->dump(main_time++);
+
+        top->clk = 1;
+        top->eval();
+        if(dump_wave) tfp->dump(main_time++);
+
+        cycles_count++;
+
+        if (check_watchpoints()) {
+            is_paused = true; 
+        }
+        //if (cycles_count % 20000000== 0) {
+        //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
+        //    }
     
     }
-    
+    */
     printf("\n========== Simulation Summary ==========\n");
 
     if (is_ebreak_hit) {
@@ -265,6 +398,7 @@ int main(int argc,char** argv) {
             printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
         } else {
             printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
+            display_iringbuf();
         }
     }
     else if (cycles_count >= max_cycles) {
@@ -277,17 +411,11 @@ int main(int argc,char** argv) {
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
     printf("========================================\n");
 
-    //if (top->pc == 0x80000018) {
-    //    printf("\n[NPC] ENTERED MAIN!\n");
-    //}
-    //if (top->pc == 0x80006220) {
-    //    printf("\n[NPC] WARNING: Jumped to 0x80006220 (Something is wrong!)\n");
-    //}
-
     if(dump_wave){
         tfp->close();
         delete tfp;
     }
     delete top;
+    cs_close(&capstone_handle);
     return 0;
 }
