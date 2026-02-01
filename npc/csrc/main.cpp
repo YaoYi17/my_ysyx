@@ -18,6 +18,7 @@
 uint8_t mem[MEM_SIZE];
 
 static uint64_t boot_us = 0;
+bool is_paused = false;
 
 void init_time(){
     struct timespec ts;
@@ -217,6 +218,9 @@ int main(int argc,char** argv) {
     bool dump_wave = false;
     VerilatedVcdC* tfp = nullptr;
 
+    init_sdb(top);
+    sdb_mainloop();
+
     if (dump_wave) {
     Verilated::traceEverOn(true);
     tfp = new VerilatedVcdC;
@@ -236,22 +240,25 @@ int main(int argc,char** argv) {
     int max_cycles = 100000000;
 
     while (!is_ebreak_hit && !Verilated::gotFinish() ) {
+        if(is_paused){
+            continue;
+        }
 
 
-    top->clk = 0;
-    top->eval();
-    if(dump_wave) tfp->dump(main_time++);
+        top->clk = 0;
+        top->eval();
+        if(dump_wave) tfp->dump(main_time++);
 
-    top->clk = 1;
-    top->eval();
-    if(dump_wave) tfp->dump(main_time++);
+        top->clk = 1;
+        top->eval();
+        if(dump_wave) tfp->dump(main_time++);
 
-    cycles_count++;
+        cycles_count++;
 
     
-    //if (cycles_count % 20000000== 0) {
-    //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
-    //    }
+        //if (cycles_count % 20000000== 0) {
+        //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
+        //    }
     
     }
     
