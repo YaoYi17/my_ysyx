@@ -46,8 +46,8 @@ static int cmd_si   (char *args);
 static int cmd_info (char *args);
 static int cmd_x    (char *args);
 static int cmd_p    (char *args);
-//static int cmd_w    (char *args);
-//static int cmd_d    (char *args);
+static int cmd_w    (char *args);
+static int cmd_d    (char *args);
 
 // 命令表
 static struct {
@@ -62,8 +62,8 @@ static struct {
     {"info", "Print program status", cmd_info},
     {"x", "Scan memory", cmd_x},
     {"p", "Calculate the expression", cmd_p}
-    //{"w", "Set watchpoint", cmd_w},
-    //{"d", "Delete watchpoint", cmd_d}
+    {"w", "Set watchpoint", cmd_w},
+    {"d", "Delete watchpoint", cmd_d}
 };
 
 #define NR_CMD ARRLEN(cmd_table)
@@ -204,6 +204,24 @@ static int cmd_q(char *args) {
     return -1;
 }
 
+static int cmd_w(char *args) {
+    if (args == NULL) {
+        printf("Usage: w EXPRESSION\n");
+        return 0;
+    }
+    wp_watch(args);
+    return 0;
+}
+
+static int cmd_d(char *args) {
+    if (args == NULL) {
+        printf("Usage: d NUMBER\n");
+        return 0;
+    }
+    int no = atoi(args);
+    wp_remove(no);
+    return 0;
+}
 
 static int cmd_c(char *args) {
     printf("Continuing execution...\n");

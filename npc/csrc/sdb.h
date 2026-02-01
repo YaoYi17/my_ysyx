@@ -20,4 +20,10 @@ void init_sdb(struct Vtop *top);
 int sdb_mainloop();
 word_t expr(char *e, bool *success);
 
+void init_wp_pool(void);
+void wp_watch(const char *expr_str);
+void wp_remove(int no);
+void wp_display(void);
+bool check_watchpoints(void);
+
 #endif

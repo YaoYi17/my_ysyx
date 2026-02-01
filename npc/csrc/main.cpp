@@ -266,7 +266,9 @@ int main(int argc,char** argv) {
 
         cycles_count++;
 
-    
+        if (check_watchpoints()) {
+            is_paused = true; 
+        }
         //if (cycles_count % 20000000== 0) {
         //    printf("Running... Cycle %d, Current PC: 0x%08x\n", cycles_count, top->pc);
         //    }
