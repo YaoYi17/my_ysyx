@@ -5,13 +5,40 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <stdint.h>
 
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
  */
 #include <regex.h>
 
+#define panic(format, ...) do { \
+    printf("\33[1;31m" format "\33[0m\n", ##__VA_ARGS__); \
+    exit(1); \
+} while(0)
 #define ARRLEN(arr) (sizeof(arr) / sizeof((arr)[0]))
+
+extern const char *reg_names[];
+extern uint32_t sdb_read_reg(int reg_idx);
+extern uint32_t sdb_read_pc();
+
+uint32_t isa_reg_str2val(const char *s, bool *success) {
+    if (strcmp(s, "pc") == 0) {
+        *success = true;
+        return sdb_read_pc();
+    }
+    for (int i = 0; i < 16; i++) { // RV32E 只有 16 个
+        if (strcmp(reg_names[i], s) == 0) {
+            *success = true;
+            return sdb_read_reg(i);
+        }
+    }
+    *success = false;
+    return 0;
+}
+
+extern uint32_t pmem_read(uint32_t raddr);
+
 enum {
   TK_NOTYPE = 256, TK_EQ,
 
@@ -309,7 +336,7 @@ word_t eval(int p, int q, bool *success)//采用递归下降解析法，根据�
 				case TK_POS:
 					return val_right;
 				case TK_DEREF: 
-					return vaddr_read(val_right, 4);
+					return pmem_read(val_right, 4);
 				default:
 				 *success = false;
 				 return 0;
