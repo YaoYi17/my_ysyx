@@ -269,7 +269,7 @@ struct Vtop* get_top_module(void){
 int sdb_mainloop() {
     if (is_batch_mode) {
         cmd_c(NULL); // 批量模式下直接运行程序
-        return;
+        return 0;
     }
 
     for (char *str; (str = rl_gets()) != NULL;) {
