@@ -232,7 +232,7 @@ static int cmd_info(char *args) {
     //    wp_display(); // 显示监视点（需实现）
     //}
      else {
-        printf("Invalid argument for 'info': '%s'\n", arg);
+        printf("Invalid argument for 'info': '%s'\n", args);
     }
     return 0;
 }
