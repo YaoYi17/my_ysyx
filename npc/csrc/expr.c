@@ -134,14 +134,23 @@ static bool make_token(char *e) {
   regmatch_t pmatch;
 
   nr_token = 0;
+
+  printf("[make_token] start, input='%s'\n", e);
+  fflush(stdout);
+
 // 遍历表达式字符串，直到结束符'\0'
   while (e[position] != '\0') {
+
+	printf("[make_token] pos=%d, char='%c' (0x%02x)\n", position, e[position] ? e[position] : ' ', (unsigned char)e[position]);
+    fflush(stdout);
+
 	if (nr_token >= MAX_TOKENS){
 		printf("Error: Too many tokens\n");
 		return false;
 	}
     /* Try all rules one by one. */
     for (i = 0; i < NR_REGEX; i ++) {
+		
       if (regexec(&re[i], e + position, 1, &pmatch, 0) == 0 && pmatch.rm_so == 0) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
