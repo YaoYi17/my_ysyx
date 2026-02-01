@@ -39,9 +39,9 @@ static int cmd_q    (char *args);
 static int cmd_si   (char *args);
 static int cmd_info (char *args);
 static int cmd_x    (char *args);
-static int cmd_p    (char *args);
-static int cmd_w    (char *args);
-static int cmd_d    (char *args);
+//static int cmd_p    (char *args);
+//static int cmd_w    (char *args);
+//static int cmd_d    (char *args);
 
 // 命令表
 static struct {
@@ -54,10 +54,10 @@ static struct {
     {"q", "Exit NPC", cmd_q},
     {"si", "Single step execution", cmd_si},
     {"info", "Print program status", cmd_info},
-    {"x", "Scan memory", cmd_x},
-    {"p", "Calculate the expression", cmd_p},
-    {"w", "Set watchpoint", cmd_w},
-    {"d", "Delete watchpoint", cmd_d}
+    {"x", "Scan memory", cmd_x}
+    //{"p", "Calculate the expression", cmd_p},
+    //{"w", "Set watchpoint", cmd_w},
+    //{"d", "Delete watchpoint", cmd_d}
 };
 
 #define NR_CMD ARRLEN(cmd_table)
