@@ -225,7 +225,7 @@ static int cmd_si(char *args){
 static int cmd_info(char *args) {
     if (args == NULL) {
         printf("Usage: info r/w\n");
-    } else if (strcmp(arg, "r") == 0) {
+    } else if (strcmp(args, "r") == 0) {
         sdb_print_reg(); // 打印寄存器
     } 
     //else if (strcmp(arg, "w") == 0) {
