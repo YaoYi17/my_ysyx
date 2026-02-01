@@ -8,11 +8,19 @@
 #include <string.h>
 #include "sdb.h"
 
-struct Vtop *top = NULL;
+extern struct Vtop *top;
 bool is_sdb_running = false;
 
-#define GPR_ARRAY;
-#define PC_REG top->pc;
+#define GPR_ARRAY
+#define PC_REG top->pc
+
+#ifndef ARRLEN
+#define ARRLEN(arr) (int)(sizeof(arr) / sizeof(arr[0]))
+#endif
+
+extern "C" uint32_t pmem_read(uint32_t raddr);
+
+extern bool is_paused;
 
 const char *reg_names[] = {
     "zero", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
@@ -190,7 +198,7 @@ static int cmd_q(char *args) {
     return -1;
 }
 
-extern bool is_paused();
+
 static int cmd_c(char *args) {
     printf("Continuing execution...\n");
     is_paused = false;
@@ -215,7 +223,6 @@ static int cmd_si(char *args){
 }
 
 static int cmd_info(char *args) {
-    char *arg = strtok(NULL, " ");
     if (arg == NULL) {
         printf("Usage: info r/w\n");
     } else if (strcmp(arg, "r") == 0) {
