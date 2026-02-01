@@ -4,6 +4,8 @@ INC_PATH = $(abspath ./vsrc)
 
 VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
+C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
+SOURCES = $(C_SOURCES) $(CPP_SOURCES)
 
 VERILATOR = verilator
 VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace\
@@ -17,7 +19,7 @@ IMG ?= sum.hex
 all:sim
 #@echo "Write this Makefile by your self."
 
-sim:$(VERILOG_SOURCES) $(CPP_SOURCES)
+sim:$(VERILOG_SOURCES) $(SOURCES)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 
 	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(CPP_SOURCES) --top-module $(TOPNAME)
