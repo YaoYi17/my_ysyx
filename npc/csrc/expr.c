@@ -1,11 +1,17 @@
 #include "sdb.h"
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+#include <stdlib.h>
+#include <stdarg.h>
 
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
  */
 #include <regex.h>
 
-
+#define ARRLEN(arr) (sizeof(arr) / sizeof((arr)[0]))
 enum {
   TK_NOTYPE = 256, TK_EQ,
 
