@@ -170,40 +170,22 @@ void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes) {
     uint32_t end_addr = start_addr + num_bytes;
 
     while (addr < end_addr) {
-        // 1. 打印当前行起始地址
         printf(BLUE "0x%08x:  " RESET, addr);
 
-        // 2. 打印十六进制字节（每行固定显示 16 字节，增强对齐感）
         for (int i = 0; i < 16; i++) {
             uint32_t cur_addr = addr + i;
             if (cur_addr < end_addr) {
-                // 直接通过 pmem_read 读取包含该字节的整个字
                 uint32_t word = pmem_read(cur_addr & ~0x3u);
-                // 精确提取该地址对应的字节 (位移取决于地址最后两位)
                 uint8_t byte = (word >> ((cur_addr & 0x3u) * 8)) & 0xff;
                 
                 printf("%02x ", byte);
             } else {
-                printf("   "); // 越界补白
+                printf("   "); 
             }
             
-            // 每 4 字节（一个字）加一个额外的空格，方便看清指令
             if (i % 4 == 3) printf(" ");
         }
 
-        // 3. 打印 ASCII 预览栏（可选，用于看字符串）
-        printf(" | ");
-        for (int i = 0; i < 16; i++) {
-            uint32_t cur_addr = addr + i;
-            if (cur_addr < end_addr) {
-                uint32_t word = pmem_read(cur_addr & ~0x3u);
-                uint8_t c = (word >> ((cur_addr & 0x3u) * 8)) & 0xff;
-                printf("%c", (c >= 32 && c <= 126) ? c : '.');
-            } else {
-                printf(" ");
-            }
-        }
-        printf(" |\n");
 
         addr += 16; // 换行，地址增加 16
     }
