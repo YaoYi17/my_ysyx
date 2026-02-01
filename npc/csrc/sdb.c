@@ -7,8 +7,10 @@
 #include <readline/history.h>
 #include <string.h>
 #include "sdb.h"
+#include <readline/readline.h>
+#include <readline/history.h>
 
-extern struct Vtop *top;
+extern  Vtop *top;
 bool is_sdb_running = false;
 
 #define GPR_ARRAY
@@ -255,7 +257,6 @@ static int cmd_x(char *args) {
     return 0;
 }
 
-static struct Vtop *top_module = NULL;
 void init_sdb(struct Vtop *top){
     top_module = top;
     is_sdb_running = true ; 

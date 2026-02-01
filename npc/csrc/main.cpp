@@ -206,7 +206,8 @@ void load_img(const char *img_file) {
     fclose(fp);
 }
 
-
+Vtop *top = nullptr;
+bool is_paused = false;
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
     //load_hex(argv[1]);
@@ -215,7 +216,7 @@ int main(int argc,char** argv) {
 
     Verilated::commandArgs(argc,argv);
 
-    Vtop *top = new Vtop;
+    top = new Vtop;
     bool dump_wave = false;
     VerilatedVcdC* tfp = nullptr;
 

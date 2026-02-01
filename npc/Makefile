@@ -12,7 +12,7 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace\
 	-I$(INC_PATH) --build -j 4\
 	--x-assign fast --x-initial fast \
 	--Mdir $(abspath ./obj_dir)\
-
+	-LDFLAGS "-lreadline"
 
 IMG ?= sum.hex
 
