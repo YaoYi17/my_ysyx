@@ -58,8 +58,8 @@ static struct {
     {"q", "Exit NPC", cmd_q},
     {"si", "Single step execution", cmd_si},
     {"info", "Print program status", cmd_info},
-    {"x", "Scan memory", cmd_x}
-    {"p", "Calculate the expression", cmd_p},
+    {"x", "Scan memory", cmd_x},
+    {"p", "Calculate the expression", cmd_p}
     //{"w", "Set watchpoint", cmd_w},
     //{"d", "Delete watchpoint", cmd_d}
 };

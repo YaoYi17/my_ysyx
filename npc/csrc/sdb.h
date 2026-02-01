@@ -8,7 +8,7 @@ struct  Vtop;
 
 extern struct Vtop *top;
 extern bool is_sdb_running;
-
+typedef uint32_t word_t;
 
 void sdb_step(void);
 void sdb_print_reg(void);
