@@ -209,7 +209,7 @@ void load_img(const char *img_file) {
 Vtop *top = nullptr;
 
 VerilatedVcdC* tfp = nullptr;
-
+bool dump_wave = false;
 int main_time = 0;
 int cycles_count = 0;
 bool is_ebreak_hit = false; // 确保你有这个全局变量
@@ -249,7 +249,7 @@ int main(int argc,char** argv) {
 
     top = new Vtop;
 
-    bool dump_wave = false;
+    //bool dump_wave = false;
     //VerilatedVcdC* tfp = nullptr;
 
     if (dump_wave) {
