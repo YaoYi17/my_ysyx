@@ -9,7 +9,7 @@ struct  Vtop;
 extern struct Vtop *top;
 extern bool is_sdb_running;
 
-void sdb_mainloop(void);
+
 void sdb_step(void);
 void sdb_print_reg(void);
 void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes);
