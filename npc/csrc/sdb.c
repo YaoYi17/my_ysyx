@@ -294,6 +294,7 @@ void init_sdb(struct Vtop *top){
     top_module = top;
     is_sdb_running = true ; 
     init_regex();
+    init_wp_pool();
 }
 struct Vtop* get_top_module(void){
     return top_module;
