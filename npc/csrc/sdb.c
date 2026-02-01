@@ -255,7 +255,7 @@ static int cmd_info(char *args) {
     } else if (strcmp(args, "r") == 0) {
         sdb_print_reg(); // 打印寄存器
     } 
-    else if (strcmp(arg, "w") == 0) {
+    else if (strcmp(args, "w") == 0) {
         wp_display(); // 显示监视点（需实现）
     }
      else {
