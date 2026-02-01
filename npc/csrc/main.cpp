@@ -11,6 +11,7 @@
 #include <time.h>
 #include <errno.h>
 #include <sys/time.h>
+#include "sdb.h"
 
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
