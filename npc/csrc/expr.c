@@ -23,6 +23,7 @@ extern uint32_t sdb_read_reg(int reg_idx);
 extern uint32_t sdb_read_pc();
 
 uint32_t isa_reg_str2val(const char *s, bool *success) {
+	if (s[0] == '$') s++;
     if (strcmp(s, "pc") == 0) {
         *success = true;
         return sdb_read_pc();
