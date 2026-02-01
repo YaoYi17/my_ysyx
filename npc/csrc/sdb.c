@@ -159,37 +159,41 @@ uint32_t sdb_read_mem(uint32_t addr, int byte_count ){
     }
 }
 
-void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes) {
-    if (top == NULL) return;
-    if (num_bytes <= 0) return;
+void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes){
+    if(top == NULL){
+        fprintf(stderr, "[Error]: top is NULL\n");
+        return;
+    } 
+    if(num_bytes <= 0){
+        fprintf(stderr, "[Error]: num_bytes must be greater than 0\n");
+        return;
+    }
 
-    printf("\nMemory dump at " BLUE "0x%08x" RESET " (%d bytes):\n", start_addr, num_bytes);
-    printf("------------------------------------------------------------------\n");
+    printf("Scanning Memory (Start Address: 0x%08x, Bytes: %d):\n", start_addr, num_bytes);
+    printf("----------------------------------------------------\n");
 
     uint32_t addr = start_addr;
-    uint32_t end_addr = start_addr + num_bytes;
+    int bytes_scanned = 0;
 
-    while (addr < end_addr) {
-        printf(BLUE "0x%08x:  " RESET, addr);
+    while (bytes_scanned < num_bytes){
+        int bytes_to_scan = (num_bytes - bytes_scanned) > 4 ? 4 : (num_bytes - bytes_scanned);
 
-        for (int i = 0; i < 16; i++) {
-            uint32_t cur_addr = addr + i;
-            if (cur_addr < end_addr) {
-                uint32_t word = pmem_read(cur_addr & ~0x3u);
-                uint8_t byte = (word >> ((cur_addr & 0x3u) * 8)) & 0xff;
-                
-                printf("%02x ", byte);
-            } else {
-                printf("   "); 
-            }
-            
-            if (i % 4 == 3) printf(" ");
+        uint32_t data = sdb_read_mem(addr, bytes_to_scan);
+
+        printf("0x%08x:", addr);
+
+        for (int i = 0; i < bytes_to_scan; i++){
+            uint8_t byte = (data >> (i * 8)) & 0xff;
+            printf(" %02x", byte);
+            bytes_scanned++;
         }
-
-
-        addr += 16; // 换行，地址增加 16
+        for (int i = bytes_to_scan; i < 4; i++){
+            printf("   ");
+        }
+        printf("\n");
+        addr += 4;
     }
-    printf("------------------------------------------------------------------\n");
+    printf("----------------------------------------------------\n");
 }
 
 static int cmd_q(char *args) {
