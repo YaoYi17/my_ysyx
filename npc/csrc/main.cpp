@@ -97,7 +97,7 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
     }
 }
 
-bool is_ebreak_hit = false;
+//bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
 }
@@ -212,7 +212,7 @@ VerilatedVcdC* tfp = nullptr;
 bool dump_wave = false;
 int main_time = 0;
 int cycles_count = 0;
-bool is_ebreak_hit = false; // 确保你有这个全局变量
+bool is_ebreak_hit = false;
 int max_cycles = 1000000;
 
 // --- 执行函数：由 sdb.c 调用 ---
