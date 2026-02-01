@@ -336,7 +336,7 @@ word_t eval(int p, int q, bool *success)//采用递归下降解析法，根据�
 				case TK_POS:
 					return val_right;
 				case TK_DEREF: 
-					return pmem_read(val_right, 4);
+					return pmem_read(val_right);
 				default:
 				 *success = false;
 				 return 0;
