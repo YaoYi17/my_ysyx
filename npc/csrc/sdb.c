@@ -292,7 +292,7 @@ int sdb_mainloop() {
                 int status = cmd_table[i].handler(args);
                 if (status < 0) return -1;
 
-                if (strcmp(cmd, "c") == 0) return;
+                if (strcmp(cmd, "c") == 0) return 0;
                 break;
             }
         }
@@ -301,4 +301,5 @@ int sdb_mainloop() {
             printf("Unknown command '%s'\n", cmd);
         }
     }
+    return 0;
 }
