@@ -208,12 +208,12 @@ void load_img(const char *img_file) {
 
 Vtop *top = nullptr;
 
-Vtop* top;
 VerilatedVcdC* tfp = nullptr;
-bool dump_wave = false;
+
 int main_time = 0;
 int cycles_count = 0;
 bool is_ebreak_hit = false; // 确保你有这个全局变量
+int max_cycles = 1000000;
 
 // --- 执行函数：由 sdb.c 调用 ---
 extern "C" void cpu_exec(uint64_t n) {
