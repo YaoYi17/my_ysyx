@@ -220,14 +220,12 @@ int main(int argc,char** argv) {
     bool dump_wave = false;
     VerilatedVcdC* tfp = nullptr;
 
-    init_sdb(top);
-    sdb_mainloop();
 
     if (dump_wave) {
-    Verilated::traceEverOn(true);
-    tfp = new VerilatedVcdC;
-    top->trace(tfp,99);
-    tfp->open("waveform.vcd");
+        Verilated::traceEverOn(true);
+        tfp = new VerilatedVcdC;
+        top->trace(tfp,99);
+        tfp->open("waveform.vcd");
     }
 
     int main_time = 0;
@@ -238,6 +236,9 @@ int main(int argc,char** argv) {
     top->clk = 1; top->eval(); if(dump_wave) tfp->dump(main_time++);
     top->rst = 0;
     cycles_count++;
+
+    init_sdb(top);
+    sdb_mainloop();
 
     int max_cycles = 100000000;
 
