@@ -135,14 +135,14 @@ static bool make_token(char *e) {
 
   nr_token = 0;
 
-  printf("[make_token] start, input='%s'\n", e);
-  fflush(stdout);
+  //printf("[make_token] start, input='%s'\n", e);
+  //fflush(stdout);
 
 // 遍历表达式字符串，直到结束符'\0'
   while (e[position] != '\0') {
 
-	printf("[make_token] pos=%d, char='%c' (0x%02x)\n", position, e[position] ? e[position] : ' ', (unsigned char)e[position]);
-    fflush(stdout);
+	//printf("[make_token] pos=%d, char='%c' (0x%02x)\n", position, e[position] ? e[position] : ' ', (unsigned char)e[position]);
+    //fflush(stdout);
 
 	if (nr_token >= MAX_TOKENS){
 		printf("Error: Too many tokens\n");
@@ -403,27 +403,9 @@ word_t eval(int p, int q, bool *success)//采用递归下降解析法，根据�
 
 
 word_t expr(char *e, bool *success) {
-	printf("[EXPR DEBUG] input='%s'\n", e ? e : "(null)");
-    fflush(stdout);
-
-    if (e == NULL || *e == '\0') {
-        *success = false;
-        return 0;
+	if (!make_token(e)) {
+		*success = false;
+		return 0;
 	}
-  	if (!make_token(e)) {
-		printf("[EXPR] make_token failed\n");
-		fflush(stdout);
-   	 	*success = false;
-    	return 0;
-  	}
-
-	printf("[EXPR] nr_token = %d\n", nr_token);
-    fflush(stdout);
-    for (int i = 0; i < nr_token; i++) {
-        printf("  token %2d: type=%3d '%s'\n", i, tokens[i].type, tokens[i].str);
-    }
-    fflush(stdout);
-
-  	return eval(0,nr_token-1,success);
-  
+	return eval(0,nr_token-1,success);
 }

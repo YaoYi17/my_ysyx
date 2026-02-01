@@ -25,6 +25,8 @@ extern "C" uint32_t pmem_read(uint32_t raddr);
 
 extern bool is_paused;
 
+void init_regex();
+
 const char *reg_names[] = {
     "zero", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
     "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5"
@@ -273,6 +275,7 @@ static int cmd_x(char *args) {
 void init_sdb(struct Vtop *top){
     top_module = top;
     is_sdb_running = true ; 
+    init_regex();
 }
 struct Vtop* get_top_module(void){
     return top_module;
