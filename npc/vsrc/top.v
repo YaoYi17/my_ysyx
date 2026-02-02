@@ -1,6 +1,6 @@
 import "DPI-C" function int pmem_read(input int raddr);
 import "DPI-C" function void pmem_write(input int waddr, input int wdata, input byte wmask);
-import "DPI-C" function void trace_inst(input int pc, input int inst);
+
 import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input bit len);
 import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
 
@@ -40,7 +40,7 @@ module top(
             pc_reg <= next_pc;
         end
     end
-    
+
     always @(posedge clk) begin
         if (!rst) begin
             trace_inst(pc_reg, inst, pc_plus4);
