@@ -1,11 +1,12 @@
 TOPNAME = top
 NXDC_FILES = constr/${TOPNAME}.nxdc
-INC_PATH = $(abspath ./vsrc)
+INC_PATH = $(abspath ./csrc/build)
 
 VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
 SOURCES = $(C_SOURCES) $(CPP_SOURCES)
+
 
 VERILATOR = verilator
 VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace\
