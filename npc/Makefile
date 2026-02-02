@@ -20,7 +20,7 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 
 IMG ?= sum.hex
 
-ARGS ?= -b
+ARGS ?= 
 
 all:sim
 #@echo "Write this Makefile by your self."

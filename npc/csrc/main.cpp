@@ -81,6 +81,7 @@ int main(int argc,char** argv) {
 
     reset_npc();
     init_sdb(top);
+    
     if(is_batch_mode){
         extern void cpu_exec(uint64_t n);
         cpu_exec(-1);
