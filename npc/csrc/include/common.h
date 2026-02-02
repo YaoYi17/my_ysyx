@@ -1,0 +1,64 @@
+#ifndef __COMMON_H__
+#define __COMMON_H__
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string>
+#include <vector>
+#include <capstone/capstone.h>
+#include "Vtop.h"
+#include "verilated_vcd_c.h"
+
+
+#define panic(format, ...) \
+    do { \
+        fprintf(stderr, "\033[1;31m[PANIC] " format " at %s:%d\033[0m\n", \
+                ##__VA_ARGS__, __FILE__, __LINE__); \
+        exit(1); \
+    } while (0)
+    
+// 1. 仿真控制变量 (Engine/Main)
+extern Vtop *top;
+extern VerilatedVcdC* tfp;
+extern bool dump_wave;
+extern int cycles_count;
+extern bool trace_on;
+extern bool is_ebreak_hit;
+extern csh capstone_handle;
+extern int main_time;
+
+// 2. 符号表支持
+typedef struct {
+    char name[128];
+    uint32_t addr;
+    uint32_t size;
+} Symbol;
+
+extern std::vector<Symbol> symbols;
+
+// 3. 内存与 IO (Memory)
+void load_img(const char *img_file);
+void init_mem();
+void init_time();
+
+// 4. 指令追踪与符号 (Trace/Ftrace)
+void load_symbols(const char *elf_file);
+void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr);
+void display_iringbuf();
+
+// 5. 仿真引擎接口 (Engine)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void cpu_exec(uint64_t n);
+
+#ifdef __cplusplus
+}
+#endif
+
+void print_summary();
+
+#endif
