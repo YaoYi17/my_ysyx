@@ -390,6 +390,22 @@ int cycles_count = 0;
 int max_cycles = 1000000;
 
 // --- 执行函数：由 sdb.c 调用 ---
+void print_summary() {
+    printf("\n========== Simulation Summary ==========\n");
+    if (is_ebreak_hit) {
+        uint32_t a0_val = top->a0_debug;
+        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", top->pc);
+
+        if (a0_val == 0) {
+            printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
+        } else {
+            printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
+            display_iringbuf(); // 失败时显示指令序列
+        }
+    }
+    printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
+    printf("========================================\n");
+}
 extern "C" void cpu_exec(uint64_t n) {
     for (; n > 0; n--) {
         top->clk = 0; top->eval();
@@ -402,8 +418,11 @@ extern "C" void cpu_exec(uint64_t n) {
 
         // 检查 ebreak
         if (is_ebreak_hit) {
-            // 注意：具体的 Summary 打印可以放在这里或者 main 退出前
-            return; 
+            printf_summary();
+            if(dump_wave && tfp) { tfp->close(); }
+            cs_close(&capstone_handle);
+            exit(0);
+            
         }
 
         // 检查监视点
@@ -481,6 +500,7 @@ int main(int argc,char** argv) {
     
     }
     */
+   /*
     printf("\n========== Simulation Summary ==========\n");
 
     if (is_ebreak_hit) {
@@ -503,7 +523,7 @@ int main(int argc,char** argv) {
 
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
     printf("========================================\n");
-
+    */
     if(dump_wave){
         tfp->close();
         delete tfp;
