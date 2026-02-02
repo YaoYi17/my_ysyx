@@ -1,6 +1,6 @@
 TOPNAME = top
 NXDC_FILES = constr/${TOPNAME}.nxdc
-INC_PATH = $(abspath ./csrc/build)
+INC_PATH = $(abspath ./csrc/include)
 
 VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
