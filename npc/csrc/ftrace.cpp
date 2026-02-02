@@ -78,12 +78,16 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
 
     bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
     bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
+    bool is_ret  = (strcmp(insn->mnemonic, "jr") == 0 && strstr(insn->op_str, "ra")) || 
+                   (strcmp(insn->mnemonic, "jalr") == 0 && strstr(insn->op_str, "ra") && inst == 0x00008067);
 
     if (is_jal || is_jalr) {
         const char* func = get_func_name(target_addr);
         
+        bool is_call = (target_addr != 0 && strcmp(func, "???") != 0);
+
         // 判定：只有跳转到函数起始地址时才视为 Call
-        if (target_addr != 0 && strcmp(func, "???") != 0) {
+        if (is_call) {
             bool is_entry = false;
             for (auto &sym : symbol_table) {
                 if (sym.addr == target_addr) { is_entry = true; break; }
@@ -96,7 +100,7 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
         }
     }
 
-    if (inst == 0x00008067) { 
+    if (is_ret) { 
         if(ftrace_depth > 0) ftrace_depth--;
         printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
     }
