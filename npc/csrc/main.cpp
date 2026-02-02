@@ -151,11 +151,15 @@ extern "C" void trace_inst(int pc, int inst, int next_pc) {
     cs_insn *insn;
     size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, (uint32_t)pc, 0, &insn);
     if(count > 0){
+        printf("\033[1;36m[Itrace]\033[0m  0x%08x: %08x  %s %s\n", (uint32_t)pc, (uint32_t)inst, insn[0].mnemonic, insn[0].op_str);
+        
         uint32_t target = (uint32_t)next_pc;
 
         handle_ftrace((uint32_t)pc, (uint32_t)inst, &insn[0], target);
 
         cs_free(insn, count);
+    }else{
+        printf("\033[1;31m[Itrace]\033[0m  0x%08x: %08x  unknown instruction\n", (uint32_t)pc, (uint32_t)inst);
     }
 }
 void display_iringbuf() {
