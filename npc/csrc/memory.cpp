@@ -20,6 +20,10 @@ void init_time(){
     printf("[INFO] boot time: %lu us\n", (unsigned long)boot_us);
 }
 
+void init_mem() {
+    memset(mem, 0, MEM_SIZE);
+}
+
 void load_img(const char *img_file) {
     if (img_file == NULL) return;
 
