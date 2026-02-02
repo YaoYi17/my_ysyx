@@ -1,5 +1,7 @@
 #include "common.h"
 #include "sdb.h"
+#include <dlfcn.h>
+
 
 bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
@@ -22,6 +24,29 @@ void print_summary() {
     printf("========================================\n");
 }
 
+void checkregs(diff_context_t *ref_regs, uint32_t pc){
+    if(top->pc != ref_regs->pc){
+        printf("\33[1;31m[DiffTest] PC mismatch NPC: 0x%08x | REF: 0x%08x \33[0m\n",top->pc, ref_regs->pc);
+        is_ebreak_hit = true;
+    }
+    for (int i = 0; i < 16; i++){
+        uint32_t dut_val = top->gpr[i];
+        if(dut_val != ref_regs->gpr[i]){
+            printf("\33[1;31m[DiffTest] GPR[%d] mismatch at PC 0x%08x !\n", i, top->pc);
+            printf("Expected 0x%08x, got 0x%08x\33[0m\n", ref_regs->gpr[i], dut_val);
+            is_ebreak_hit = true;
+        }
+    }
+}
+
+void difftest_step(){
+    diff_context_t ref_regs;
+
+    ref_difftest_exec(1);
+    ref_difftest_regcpy(&ref_regs, false);
+    checkregs(&ref_regs, top->pc);
+}
+
 extern "C" void cpu_exec(uint64_t n) {
     for (; n > 0; n--) {
         top->clk = 0; top->eval();
@@ -31,6 +56,10 @@ extern "C" void cpu_exec(uint64_t n) {
         if (dump_wave && tfp) tfp->dump(main_time++);
 
         cycles_count++;
+        
+        if(difftest_enabled && !is_ebreak_hit){
+            difftest_step();
+        }
 
         // 检查 ebreak
         if (is_ebreak_hit) {

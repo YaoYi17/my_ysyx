@@ -9,6 +9,8 @@ uint8_t mem[MEM_SIZE];
 
 static uint64_t boot_us = 0;
 
+uint8_t* guest_mem = mem;
+
 void init_time(){
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0){
@@ -24,8 +26,8 @@ void init_mem() {
     memset(mem, 0, MEM_SIZE);
 }
 
-void load_img(const char *img_file) {
-    if (img_file == NULL) return;
+long load_img(const char *img_file) {
+    if (img_file == NULL) return 0;
 
     FILE *fp = fopen(img_file, "rb");
     if (fp == NULL) {
@@ -45,6 +47,7 @@ void load_img(const char *img_file) {
     }
 
     fclose(fp);
+    return size;
 }
 
 extern "C" int pmem_read(uint32_t raddr) {
@@ -87,6 +90,7 @@ extern "C" int pmem_read(uint32_t raddr) {
   
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
     uint32_t paddr = (uint32_t) waddr;
+
     if (paddr >= 0x10000000 && paddr < 0x10000100) {
         if (paddr == 0x10000000) {
             if (wmask & 0x1) {
@@ -95,17 +99,20 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
                 fflush(stdout);
                 // printf("[UART OUT] %c (0x%02x)\n", ch, (unsigned char)ch);  // debug: 每次输出一个字符都打印
             }
-        } else {
-            // printf("[UART] ignored write to status/ctrl 0x%08x = 0x%08x\n", paddr, wdata);  // debug
-        }
+        } 
         return;
     }
 
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;
+
     for(int i = 0; i < 4; i++){
         if ((wmask >> i) & 1) {
         mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
         }
+    }
+
+    if (difftest_enabled){
+        ref_difftest_memcpy(paddr, &wdata, 4, true);
     }
 }

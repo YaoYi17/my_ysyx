@@ -17,7 +17,10 @@
                 ##__VA_ARGS__, __FILE__, __LINE__); \
         exit(1); \
     } while (0)
+   
     
+
+
 // 1. 仿真控制变量 (Engine/Main)
 extern Vtop *top;
 extern VerilatedVcdC* tfp;
@@ -61,4 +64,19 @@ void cpu_exec(uint64_t n);
 
 void print_summary();
 
+// 6. Difftest
+struct diff_context_t {
+  uint32_t gpr[16]; 
+  uint32_t pc;
+};
+
+extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
+extern void (*ref_difftest_regcpy)(void *dut, bool direction);
+extern void (*ref_difftest_exec)(uint64_t n);
+extern void (*ref_difftest_init)(int port);
+extern bool difftest_enabled;
+
+extern void init_difftest(char *so_file, long img_size, void *img);
+extern uint8_t* guest_mem; 
+extern long get_img_size();
 #endif

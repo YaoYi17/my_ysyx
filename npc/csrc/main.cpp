@@ -14,12 +14,17 @@ int main_time = 0;
 int cycles_count = 0;
 int max_cycles = 1000000;
 
+char *diff_so_file = NULL;
+
 void init_all(int argc, char **argv){
     int opt;
     while((opt = getopt(argc, argv, "b")) != -1){
         switch(opt){
             case 'b':
                 is_batch_mode = true;
+                break;
+            case 'd':
+                diff_so_file = optarg;
                 break;
             default:
                 fprintf(stderr,"Usage: %s [-b] <img_file>\n", argv[0]);
@@ -40,6 +45,7 @@ void init_all(int argc, char **argv){
         panic("No image is given!\n");
     }
     char *img_file = argv[optind];
+    long img_size = load_img(img_file);
 
     // 3. 自动匹配并加载 ELF 符号 
     load_img(argv[optind]);
@@ -58,6 +64,11 @@ void init_all(int argc, char **argv){
         tfp = new VerilatedVcdC;
         top->trace(tfp, 99);
         tfp->open("waveform.vcd");
+    }
+    
+    if (diff_so_file != NULL) {
+        init_difftest(diff_so_file, img_size, guest_mem);
+        printf("[NPC] DiffTest enabled using: %s\n", diff_so_file);
     }
 }
 
