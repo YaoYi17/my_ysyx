@@ -18,12 +18,6 @@
 #include <elf.h>
 #include <cstring>
 
-#ifndef CS_ARCH_RISCV
-#define CS_ARCH_RISCV 9
-#endif
-#ifndef CS_MODE_RISCV32
-#define CS_MODE_RISCV32 1
-#endif
 
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
@@ -409,8 +403,8 @@ extern "C" void cpu_exec(uint64_t n) {
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
 
-    if(cs_open((cs_arch)CS_ARCH_RISCV, CS_MODE_LITTLE_ENDIAN, &capstone_handle) != CS_ERR_OK){
-        printf("[Error]: Failed to initialize Capstone. Error code: %d\n", cs_errno(capstone_handle));
+    if(cs_open((cs_arch)CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
+        printf("[Error]: Failed to initialize Capstone.\n");
         return -1;
     }
     cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
