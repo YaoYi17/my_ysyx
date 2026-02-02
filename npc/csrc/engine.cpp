@@ -1,4 +1,5 @@
 #include "common.h"
+#include "sdb.h"
 
 bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){

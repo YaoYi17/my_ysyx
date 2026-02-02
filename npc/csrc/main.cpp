@@ -7,13 +7,13 @@
 uint8_t mem[MEM_SIZE];
 */
 bool trace_on = false;
-
+/*
 typedef struct {
     char name[128];
     uint32_t addr;
     uint32_t size;
 } Symbol;
-
+*/
 //std::vector<Symbol> symbol_table;
 
 //static uint64_t boot_us = 0;

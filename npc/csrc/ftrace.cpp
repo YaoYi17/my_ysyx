@@ -1,5 +1,6 @@
 #include "common.h"
 #include <elf.h>
+#include <iterator>
 
 std::vector<Symbol> symbol_table;
 int ftrace_depth = 0;
