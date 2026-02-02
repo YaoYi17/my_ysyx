@@ -7,6 +7,9 @@ CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
 SOURCES = $(C_SOURCES) $(CPP_SOURCES)
 
+NEMU_HOME ?= $(abspath ../nemu)
+NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
+
 
 VERILATOR = verilator
 
@@ -21,6 +24,8 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 IMG ?= 
 
 ARGS ?= 
+
+override ARGS += -d $(NEMU_SO)
 
 all:sim
 #@echo "Write this Makefile by your self."

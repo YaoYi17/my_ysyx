@@ -18,6 +18,7 @@ char *diff_so_file = NULL;
 
 void init_all(int argc, char **argv){
     int opt;
+    
     while((opt = getopt(argc, argv, "bd:")) != -1){
         switch(opt){
             case 'b':
