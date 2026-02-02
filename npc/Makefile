@@ -16,7 +16,7 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 	--Mdir $(abspath ./obj_dir) \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "-I$(INC_PATH)" \
-	-LDFLAGS "-lreadline -lcapstone"
+	-LDFLAGS "-lreadline -lcapstone -ldl"
 
 IMG ?= 
 

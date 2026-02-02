@@ -18,7 +18,7 @@ char *diff_so_file = NULL;
 
 void init_all(int argc, char **argv){
     int opt;
-    while((opt = getopt(argc, argv, "b")) != -1){
+    while((opt = getopt(argc, argv, "bd:")) != -1){
         switch(opt){
             case 'b':
                 is_batch_mode = true;
@@ -48,7 +48,7 @@ void init_all(int argc, char **argv){
     long img_size = load_img(img_file);
 
     // 3. 自动匹配并加载 ELF 符号 
-    load_img(argv[optind]);
+    //load_img(argv[optind]);
 
     std::string img_path = argv[optind];
     if (img_path.find(".bin") != std::string::npos) {
@@ -83,10 +83,10 @@ void reset_npc() {
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
 
-    if(argc < 2){
-        printf("Usage: %s <img_file>\n", argv[0]);
-        return -1;
-    }
+//    if(argc < 2){
+//        printf("Usage: %s <img_file>\n", argv[0]);
+//        return -1;
+//    }
 
     init_all(argc, argv);
 
