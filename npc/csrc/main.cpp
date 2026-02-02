@@ -21,7 +21,7 @@
 #define CS_ARCH_RISCV ((cs_arch)9)
 #endif
 #ifndef CS_MODE_RISCV32
-#define CS_MODE_RISCV32 ((cs_arch)1)
+#define CS_MODE_RISCV32 ((cs_mode)1)
 #endif
 
 #define RTC_ADDR_LOW  0xa0000048
