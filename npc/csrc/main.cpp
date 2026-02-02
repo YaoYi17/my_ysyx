@@ -12,14 +12,180 @@
 #include <errno.h>
 #include <sys/time.h>
 #include "sdb.h"
+#include <capstone/capstone.h>
+#include <map>
+#include <vector>
+#include <elf.h>
 
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
 
+typedef struct {
+    char name[128];
+    uint32_t addr;
+    uint32_t size;
+} Symbol;
+
+std::vector<Symbol> symbol_table;
+
 static uint64_t boot_us = 0;
 bool is_paused = false;
+
+csh capstone_handle;
+
+#define MAX_IRINGBUF 16
+typedef struct {
+    uint32_t pc;
+    uint32_t inst;
+} ItraceNode;
+ItraceNode iringbuf[MAX_IRINGBUF];
+int p_iringbuf = 0;
+
+void load_symbols(const char *elf_file) {
+    if (elf_file == NULL) {
+        printf("[Ftrace] No ELF file provided, skipping symbol load.\n");
+        return;
+    }
+
+    FILE *fp = fopen(elf_file, "rb");
+    if (!fp) {
+        printf("[Ftrace] Cannot open ELF file: %s\n", elf_file);
+        return;
+    }
+
+    Elf32_Ehdr ehdr;
+    if (fread(&ehdr, 1, sizeof(Elf32_Ehdr), fp) <= 0) { fclose(fp); return; }
+
+    // 检查 ELF 魔数
+    if (memcmp(ehdr.e_ident, ELFMAG, SELFMAG) != 0) {
+        printf("[Ftrace] Not a valid ELF file.\n");
+        fclose(fp);
+        return;
+    }
+
+    fseek(fp, ehdr.e_shoff, SEEK_SET);
+    std::vector<Elf32_Shdr> shdrs(ehdr.e_shnum);
+    fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp);
+
+    Elf32_Shdr *symtab_sh = NULL;
+    Elf32_Shdr *strtab_sh = NULL;
+
+    // 遍历 Section Header 找到符号表
+    for (int i = 0; i < ehdr.e_shnum; i++) {
+        if (shdrs[i].sh_type == SHT_SYMTAB) symtab_sh = &shdrs[i];
+        else if (shdrs[i].sh_type == SHT_STRTAB && i != ehdr.e_shstrndx) strtab_sh = &shdrs[i];
+    }
+
+    if (symtab_sh && strtab_sh) {
+        int sym_count = symtab_sh->sh_size / sizeof(Elf32_Sym);
+        std::vector<Elf32_Sym> syms(sym_count);
+        std::vector<char> strtab(strtab_sh->sh_size);
+
+        fseek(fp, symtab_sh->sh_offset, SEEK_SET);
+        fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp);
+        fseek(fp, strtab_sh->sh_offset, SEEK_SET);
+        fread(strtab.data(), 1, strtab_sh->sh_size, fp);
+
+        for (int i = 0; i < sym_count; i++) {
+            // STT_FUNC 表示该符号是一个函数
+            if (ELF32_ST_TYPE(syms[i].st_info) == STT_FUNC && syms[i].st_value != 0) {
+                Symbol s;
+                s.addr = syms[i].st_value;
+                s.size = syms[i].st_size;
+                strncpy(s.name, strtab.data() + syms[i].st_name, 127);
+                symbol_table.push_back(s);
+            }
+        }
+    }
+    fclose(fp);
+    printf("[Ftrace] Successfully loaded %zu symbols.\n", symbol_table.size());
+}
+
+// 查找函数名
+const char* get_func_name(uint32_t addr) {
+    for (auto &sym : symbol_table) {
+        if (addr >= sym.addr && addr < sym.addr + sym.size) {
+            return sym.name;
+        }
+    }
+    return "???";
+}
+int ftrace_depth = 0;
+void handle_ftrace(uint32_t pc, uint32_t inst, const char* mnem, uint32_t target_addr) {
+
+    bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
+    bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
+
+    if (is_jal || is_jalr) {
+        const char* func = get_func_name(target_addr);
+        
+        // 判定：只有跳转到函数起始地址时才视为 Call
+        if (target_addr != 0 && strcmp(func, "???") != 0) {
+            bool is_entry = false;
+            for (auto &sym : symbol_table) {
+                if (sym.addr == s.addr) { is_entry = true; break; }
+            }
+
+            if (is_entry) {
+                printf("[Ftrace] %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
+                ftrace_depth++;
+            }
+        }
+    }
+
+    if (inst == 0x00008067) { 
+        if(ftrace_depth > 0) ftrace_depth--;
+        printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
+    }
+}
+extern "C" void trace_inst(int pc, int inst) {
+    // 记录到环形缓冲区
+    iringbuf[p_iringbuf].pc = (uint32_t)pc;
+    iringbuf[p_iringbuf].inst = (uint32_t)inst;
+    p_iringbuf = (p_iringbuf + 1) % MAX_IRINGBUF;
+    
+    cs_insn *insn;
+    size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, (uint32_t)pc, 0, &insn);
+    if(count > 0){
+        uint32_t target = (uint32_t)next_pc;
+
+        if(insn[0].detail->riscv.op_count > 0){
+            for(int i = 0; i < insn[0].detail->riscv.op_count; i++){
+                if(insn[0].detail->riscv.operands[i].type == RISCV_OP_IMM){
+                    target = (uint32_t)insn[0].detail->riscv.operands[i].imm;
+                }
+            }
+        }
+
+        handle_ftrace((uint32_t)pc, (uint32_t)inst, &insn[0], target);
+        cs_free(insn, count);
+    }
+}
+void display_iringbuf() {
+    printf("\n--- Instruction Ring Buffer (Last %d instructions) ---\n", MAX_IRINGBUF);
+    cs_insn *insn;
+    for (int i = 0; i < MAX_IRINGBUF; i++) {
+        int idx = (p_iringbuf + i) % MAX_IRINGBUF;
+        if (iringbuf[idx].pc == 0) continue;
+
+        size_t count = cs_disasm(capstone_handle, (uint8_t *)&iringbuf[idx].inst, 4, iringbuf[idx].pc, 0, &insn);
+        if (count > 0) {
+            printf("%s 0x%08x: %08x  %s %s\n", 
+                (i == MAX_IRINGBUF - 1) ? "-->" : "   ", 
+                iringbuf[idx].pc, iringbuf[idx].inst, insn[0].mnemonic, insn[0].op_str);
+            cs_free(insn, count);
+        }
+    }
+}
+extern "C" void trace_mem(bool is_write, int addr, int data, int len) {
+    // len 通常对应你 Verilog 里的 mem_type (0:w, 1:h, 2:b)
+    const char *type = (len == 0) ? "word" : (len == 1 ? "half" : "byte");
+    printf("[Mtrace] %s %s at 0x%08x, data: 0x%08x\n", 
+           is_write ? "\033[1;31mWrite\033[0m" : "\033[1;32mRead \033[0m", 
+           type, addr, data);
+}
 
 void init_time(){
     struct timespec ts;
@@ -241,16 +407,21 @@ extern "C" void cpu_exec(uint64_t n) {
 }
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
+
+    if(cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
+        printf("[Error]: Failed to initialize Capstone.\n");
+        return -1;
+    }
+    cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
     //load_hex(argv[1]);
     load_img(argv[1]);
+    load_symbols(argv[1]);
     init_time();
     
     Verilated::commandArgs(argc,argv);
 
     top = new Vtop;
 
-    //bool dump_wave = false;
-    //VerilatedVcdC* tfp = nullptr;
 
     if (dump_wave) {
         Verilated::traceEverOn(true);
@@ -258,9 +429,6 @@ int main(int argc,char** argv) {
         top->trace(tfp,99);
         tfp->open("waveform.vcd");
     }
-
-    //int main_time = 0;
-    //int cycles_count = 0;
 
     top->rst = 1;
     top->clk = 0; top->eval(); if(dump_wave) tfp->dump(main_time++);
@@ -270,16 +438,8 @@ int main(int argc,char** argv) {
 
     init_sdb(top);
     
-    //if (sdb_mainloop() == -1) {
-    //    if (dump_wave && tfp) {
-    //        tfp->close();
-    //        delete tfp;
-    //    }
-    //    delete top;
-    //    return 0;
-    //}
     sdb_mainloop();
-    //int max_cycles = 100000000;
+
 
     /*
     while (!is_ebreak_hit && !Verilated::gotFinish() ) {
@@ -317,6 +477,7 @@ int main(int argc,char** argv) {
             printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
         } else {
             printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
+            display_iringbuf();
         }
     }
     else if (cycles_count >= max_cycles) {
@@ -329,17 +490,11 @@ int main(int argc,char** argv) {
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
     printf("========================================\n");
 
-    //if (top->pc == 0x80000018) {
-    //    printf("\n[NPC] ENTERED MAIN!\n");
-    //}
-    //if (top->pc == 0x80006220) {
-    //    printf("\n[NPC] WARNING: Jumped to 0x80006220 (Something is wrong!)\n");
-    //}
-
     if(dump_wave){
         tfp->close();
         delete tfp;
     }
     delete top;
+    cs_close(&capstone_handle);
     return 0;
 }
