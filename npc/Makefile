@@ -9,10 +9,12 @@ SOURCES = $(C_SOURCES) $(CPP_SOURCES)
 
 
 VERILATOR = verilator
-VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace\
-	-I$(INC_PATH) --build -j 4\
+VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
+	--build -j 4 \
 	--x-assign fast --x-initial fast \
-	--Mdir $(abspath ./obj_dir)\
+	--Mdir $(abspath ./obj_dir) \
+	$(addprefix -I, $(INC_PATH)) \
+	-CFLAGS "-I$(INC_PATH)" \
 	-LDFLAGS "-lreadline -lcapstone"
 
 IMG ?= sum.hex
@@ -32,4 +34,5 @@ run: sim
 clean:
 	rm -rf obj_dir
 	rm -f  *.vcd 
+	
 include ../Makefile
