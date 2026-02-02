@@ -1,0 +1,102 @@
+#include "common.h"
+#include <elf.h>
+
+std::vector<Symbol> symbol_table;
+int ftrace_depth = 0;
+
+void load_symbols(const char *elf_file) {
+    if (elf_file == NULL) {
+        printf("[Ftrace] No ELF file provided, skipping symbol load.\n");
+        return;
+    }
+
+    FILE *fp = fopen(elf_file, "rb");
+    if (!fp) {
+        printf("[Ftrace] Cannot open ELF file: %s\n", elf_file);
+        return;
+    }
+
+    Elf32_Ehdr ehdr;
+    if (fread(&ehdr, 1, sizeof(Elf32_Ehdr), fp) <= 0) { fclose(fp); return; }
+
+    // 检查 ELF 魔数
+    if (memcmp(ehdr.e_ident, ELFMAG, SELFMAG) != 0) {
+        printf("[Ftrace] Not a valid ELF file.\n");
+        fclose(fp);
+        return;
+    }
+
+    fseek(fp, ehdr.e_shoff, SEEK_SET);
+    std::vector<Elf32_Shdr> shdrs(ehdr.e_shnum);
+    fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp);
+
+    Elf32_Shdr *symtab_sh = NULL;
+    Elf32_Shdr *strtab_sh = NULL;
+
+    // 遍历 Section Header 找到符号表
+    for (int i = 0; i < ehdr.e_shnum; i++) {
+        if (shdrs[i].sh_type == SHT_SYMTAB) symtab_sh = &shdrs[i];
+        else if (shdrs[i].sh_type == SHT_STRTAB && i != ehdr.e_shstrndx) strtab_sh = &shdrs[i];
+    }
+
+    if (symtab_sh && strtab_sh) {
+        int sym_count = symtab_sh->sh_size / sizeof(Elf32_Sym);
+        std::vector<Elf32_Sym> syms(sym_count);
+        std::vector<char> strtab(strtab_sh->sh_size);
+
+        fseek(fp, symtab_sh->sh_offset, SEEK_SET);
+        fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp);
+        fseek(fp, strtab_sh->sh_offset, SEEK_SET);
+        fread(strtab.data(), 1, strtab_sh->sh_size, fp);
+
+        for (int i = 0; i < sym_count; i++) {
+            // STT_FUNC 表示该符号是一个函数
+            if (ELF32_ST_TYPE(syms[i].st_info) == STT_FUNC && syms[i].st_value != 0) {
+                Symbol s;
+                s.addr = syms[i].st_value;
+                s.size = syms[i].st_size;
+                strncpy(s.name, strtab.data() + syms[i].st_name, 127);
+                symbol_table.push_back(s);
+            }
+        }
+    }
+    fclose(fp);
+    printf("\033[1;32m[Ftrace]\033[0m Successfully loaded %zu symbols.\n", symbol_table.size());
+}
+
+const char* get_func_name(uint32_t addr) {
+    for (auto &sym : symbol_table) {
+        if (addr >= sym.addr && addr < sym.addr + sym.size) {
+            return sym.name;
+        }
+    }
+    return "???";
+}
+
+void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
+
+    bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
+    bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
+
+    if (is_jal || is_jalr) {
+        const char* func = get_func_name(target_addr);
+        
+        // 判定：只有跳转到函数起始地址时才视为 Call
+        if (target_addr != 0 && strcmp(func, "???") != 0) {
+            bool is_entry = false;
+            for (auto &sym : symbol_table) {
+                if (sym.addr == target_addr) { is_entry = true; break; }
+            }
+
+            if (is_entry) {
+                printf("[Ftrace] %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
+                ftrace_depth++;
+            }
+        }
+    }
+
+    if (inst == 0x00008067) { 
+        if(ftrace_depth > 0) ftrace_depth--;
+        printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
+    }
+}

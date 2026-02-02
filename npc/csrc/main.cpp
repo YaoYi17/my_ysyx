@@ -1,29 +1,11 @@
-#include <stdio.h>
-#include <iostream>
-#include <verilated.h>
-#include "Vtop.h"
-#include "verilated_vcd_c.h"
-#include "svdpi.h"
-#include <fstream>
-#include <string>
-#include <sstream>
-#include <algorithm>
-#include <time.h>
-#include <errno.h>
-#include <sys/time.h>
+#include "common.h"
 #include "sdb.h"
-#include <capstone/capstone.h>
-#include <map>
-#include <vector>
-#include <elf.h>
-#include <cstring>
-
-
+/*
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
-
+*/
 bool trace_on = false;
 
 typedef struct {
@@ -32,13 +14,13 @@ typedef struct {
     uint32_t size;
 } Symbol;
 
-std::vector<Symbol> symbol_table;
+//std::vector<Symbol> symbol_table;
 
-static uint64_t boot_us = 0;
+//static uint64_t boot_us = 0;
 bool is_paused = false;
 
 csh capstone_handle;
-
+/*
 #define MAX_IRINGBUF 16
 typedef struct {
     uint32_t pc;
@@ -46,7 +28,8 @@ typedef struct {
 } ItraceNode;
 ItraceNode iringbuf[MAX_IRINGBUF];
 int p_iringbuf = 0;
-
+*/
+/*
 void load_symbols(const char *elf_file) {
     if (elf_file == NULL) {
         printf("[Ftrace] No ELF file provided, skipping symbol load.\n");
@@ -106,8 +89,9 @@ void load_symbols(const char *elf_file) {
     fclose(fp);
     printf("[Ftrace] Successfully loaded %zu symbols.\n", symbol_table.size());
 }
-
+*/
 // 查找函数名
+/*
 const char* get_func_name(uint32_t addr) {
     for (auto &sym : symbol_table) {
         if (addr >= sym.addr && addr < sym.addr + sym.size) {
@@ -116,7 +100,9 @@ const char* get_func_name(uint32_t addr) {
     }
     return "???";
 }
-int ftrace_depth = 0;
+*/
+//int ftrace_depth = 0;
+/*
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
 
     bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
@@ -144,6 +130,8 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
         printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
     }
 }
+*/
+/*
 extern "C" void trace_inst(int pc, int inst, int next_pc) {
     // 记录到环形缓冲区
     iringbuf[p_iringbuf].pc = (uint32_t)pc;
@@ -171,6 +159,8 @@ extern "C" void trace_inst(int pc, int inst, int next_pc) {
         }
     }
 }
+    */
+   /*
 void display_iringbuf() {
     printf("\n--- Instruction Ring Buffer (Last %d instructions) ---\n", MAX_IRINGBUF);
     cs_insn *insn;
@@ -187,6 +177,8 @@ void display_iringbuf() {
         }
     }
 }
+    */
+/*
 extern "C" void trace_mem(bool is_write, int addr, int data, int len) {
     // len 通常对应你 Verilog 里的 mem_type (0:w, 1:h, 2:b)
     const char *type = (len == 0) ? "word" : (len == 1 ? "half" : "byte");
@@ -194,7 +186,8 @@ extern "C" void trace_mem(bool is_write, int addr, int data, int len) {
            is_write ? "\033[1;31mWrite\033[0m" : "\033[1;32mRead \033[0m", 
            type, addr, data);
 }
-
+*/
+/*
 void init_time(){
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0){
@@ -205,9 +198,9 @@ void init_time(){
     boot_us = ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
     printf("[INFO] boot time: %lu us\n", (unsigned long)boot_us);
 }
+*/
 
-
-// 读取内存的函数，供Verilog模块调用
+/*
 extern "C" int pmem_read(uint32_t raddr) {
     uint32_t paddr = raddr;
     if (paddr >= 0x10000000 && paddr < 0x10000100) {
@@ -245,7 +238,7 @@ extern "C" int pmem_read(uint32_t raddr) {
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
 }
-    // 写入内存的函数，供Verilog模块调用
+  
 extern "C" void pmem_write(int waddr, int wdata, char wmask){
     uint32_t paddr = (uint32_t) waddr;
     if (paddr >= 0x10000000 && paddr < 0x10000100) {
@@ -270,11 +263,11 @@ extern "C" void pmem_write(int waddr, int wdata, char wmask){
         }
     }
 }
-
-bool is_ebreak_hit = false;
-extern "C" void set_npc_state(int state){
-    is_ebreak_hit = true;
-}
+*/
+//bool is_ebreak_hit = false;
+//extern "C" void set_npc_state(int state){
+//    is_ebreak_hit = true;
+//}
 /*
 void load_hex(const char *hex_file) {
     std::ifstream file(hex_file);
@@ -357,6 +350,7 @@ void load_hex(const char *hex_file) {
 }
 */
 
+/*
 void load_img(const char *img_file) {
     if (img_file == NULL) return;
 
@@ -379,7 +373,7 @@ void load_img(const char *img_file) {
 
     fclose(fp);
 }
-
+*/
 Vtop *top = nullptr;
 
 VerilatedVcdC* tfp = nullptr;
@@ -390,6 +384,7 @@ int cycles_count = 0;
 int max_cycles = 1000000;
 
 // --- 执行函数：由 sdb.c 调用 ---
+/*
 void print_summary() {
     printf("\n========== Simulation Summary ==========\n");
     if (is_ebreak_hit) {
@@ -432,6 +427,7 @@ extern "C" void cpu_exec(uint64_t n) {
         }
     }
 }
+    */
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
 
