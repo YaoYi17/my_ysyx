@@ -41,7 +41,7 @@ typedef struct {
 extern std::vector<Symbol> symbols;
 
 // 3. 内存与 IO (Memory)
-void load_img(const char *img_file);
+long load_img(const char *img_file);
 void init_mem();
 void init_time();
 

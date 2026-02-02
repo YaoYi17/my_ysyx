@@ -112,7 +112,7 @@ uint32_t sdb_read_reg(int reg_idx){
         fprintf(stderr, "[Error]: reg_idx out of range\n");
         return 0;
     }    
-    return top->rf_debug[reg_idx];
+    return top->gpr[reg_idx];
 }
 uint32_t sdb_read_pc(void){
     if(top == NULL){
