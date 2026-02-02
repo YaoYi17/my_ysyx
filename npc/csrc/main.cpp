@@ -409,14 +409,20 @@ extern "C" void cpu_exec(uint64_t n) {
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
 
-    if(cs_open((cs_arch)CS_ARCH_RISCV, (cs_mode)CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
-        printf("[Error]: Failed to initialize Capstone.\n");
+    if(cs_open((cs_arch)CS_ARCH_RISCV, CS_MODE_LITTLE_ENDIAN, &capstone_handle) != CS_ERR_OK){
+        printf("[Error]: Failed to initialize Capstone. Error code: %d\n", cs_errno(capstone_handle));
         return -1;
     }
     cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
     //load_hex(argv[1]);
     load_img(argv[1]);
-    load_symbols(argv[1]);
+
+    if (strstr(argv[1], ".elf")) {
+        load_symbols(argv[1]);
+    } else {
+        printf("[Ftrace] Warning: Input file is not an ELF, ftrace symbols will not be loaded.\n");
+    }
+
     init_time();
     
     Verilated::commandArgs(argc,argv);
