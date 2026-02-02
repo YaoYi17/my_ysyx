@@ -441,12 +441,33 @@ int main(int argc,char** argv) {
     }
     cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
     //load_hex(argv[1]);
+    if(argc < 2){
+        printf("Usage: %s <img_file>\n", argv[0]);
+        return -1;
+    }
+
     load_img(argv[1]);
 
-    if (strstr(argv[1], ".elf")) {
-        load_symbols(argv[1]);
-    } else {
-        printf("[Ftrace] Warning: Input file is not an ELF, ftrace symbols will not be loaded.\n");
+    std::string img_path = argv[1];
+    std::string elf_path;
+
+    if(img_path.find(".elf") != std::string::npos){
+        elf_path = img_path;
+    }else{
+        size_t last_dot = img_path.find_last_of(".");
+        if(last_dot != std::string::npos){
+            elf_path = img_path.substr(0, last_dot) + ".elf";
+        }
+    }
+
+    if(!elf_path.empty()){
+        FILE *fp = fopen(elf_path.c_str(), "rb");
+        if(fp){
+            fclose(fp);
+            load_symbols(elf_path.c_str());
+        }else{
+            printf("[Ftrace] Warning: Failed to open ELF file: %s\n", elf_path.c_str());
+        }
     }
 
     init_time();
