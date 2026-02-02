@@ -18,7 +18,7 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 	-CFLAGS "-I$(INC_PATH)" \
 	-LDFLAGS "-lreadline -lcapstone"
 
-IMG ?= sum.hex
+IMG ?= 
 
 ARGS ?= 
 
