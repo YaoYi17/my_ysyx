@@ -1,5 +1,8 @@
 #include "common.h"
 #include "sdb.h"
+#include <getopt.h>
+
+bool is_batch_mode = false;
 
 bool trace_on = false;
 bool is_paused = false;
@@ -12,6 +15,17 @@ int cycles_count = 0;
 int max_cycles = 1000000;
 
 void init_all(int argc, char **argv){
+    int opt;
+    while((opt = getopt(argc, argv, "b")) != -1){
+        switch(opt){
+            case 'b':
+                is_batch_mode = true;
+                break;
+            default:
+                fprintf("Usage: %s -b <img_file>\n", argv[0]);
+                exit(-1);
+        }
+    }
     // 1. Capstone 初始化
     if(cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK) {
         panic("Failed to initialize Capstone");
@@ -22,9 +36,15 @@ void init_all(int argc, char **argv){
     init_mem();
     init_time();
 
-    // 3. 自动匹配并加载 ELF 符号 (从 main 移出来的逻辑)
-    load_img(argv[1]);
-    std::string img_path = argv[1];
+    if(optind >= argc){
+        panic("No image is given!\n");
+    }
+    char *img_file = argv[optind];
+
+    // 3. 自动匹配并加载 ELF 符号 
+    load_img(argv[optind]);
+
+    std::string img_path = argv[optind];
     if (img_path.find(".bin") != std::string::npos) {
         std::string elf_path = img_path.substr(0, img_path.find_last_of(".")) + ".elf";
         load_symbols(elf_path.c_str());
