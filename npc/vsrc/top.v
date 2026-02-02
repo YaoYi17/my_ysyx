@@ -1,8 +1,8 @@
 import "DPI-C" function int pmem_read(input int raddr);
 import "DPI-C" function void pmem_write(input int waddr, input int wdata, input byte wmask);
-import "DPI-C" function void trace_inst(input int pc, input int inst);
-import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input bit len);
 
+import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input int len);
+import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
 
 module top(
     input clk,
@@ -38,6 +38,12 @@ module top(
         pc_reg <= 32'h80000000;
         end else begin
             pc_reg <= next_pc;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst) begin
+            trace_inst(pc_reg, inst, pc_plus4);
         end
     end
 
@@ -163,16 +169,10 @@ end
 
     assign a0_debug = my_rf.rf[5'd10]; // a0 对应寄存器 x10
 
-    always @(posedge clk) begin
-        if(!rst) begin
-            trace_inst(pc_reg, inst);
-        end
-    end
-
     wire mem_en = (mem_we || mem_re) && !rst;
     always @(posedge clk) begin
         if(mem_en) begin
-            trace_mem(mem_we, alu_res, wdata, mem_type);
+            trace_mem(mem_we, alu_res, wdata, {29'b0,mem_type});
         end
     end
 
