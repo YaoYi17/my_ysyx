@@ -20,13 +20,13 @@ void init_difftest(char *so_file, long img_size, void *img) {
     ref_difftest_memcpy = (void (*)(uint32_t, void *, size_t, bool))dlsym(handle, "difftest_memcpy");
     ref_difftest_regcpy = (void (*)(void *, bool))dlsym(handle, "difftest_regcpy");
     ref_difftest_exec = (void (*)(uint64_t))dlsym(handle, "difftest_exec");
-    ref_difftest_init = (void (*)(void))dlsym(handle, "difftest_init");
+    ref_difftest_init = (void (*)(int))dlsym(handle, "difftest_init");
 
     assert(ref_difftest_memcpy && ref_difftest_regcpy && ref_difftest_exec && ref_difftest_init);
 
     ref_difftest_init(1234);
 
-    reg_difftest_memcpy(0x80000000, img, img_size, true);
+    ref_difftest_memcpy(0x80000000, img, img_size, true);
 
     diff_context_t ctx;
     for (int i = 0; i < 16; i++) {
