@@ -418,7 +418,7 @@ extern "C" void cpu_exec(uint64_t n) {
 
         // 检查 ebreak
         if (is_ebreak_hit) {
-            printf_summary();
+            print_summary();
             if(dump_wave && tfp) { tfp->close(); }
             cs_close(&capstone_handle);
             exit(0);
