@@ -94,7 +94,7 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
             }
 
             if (is_entry) {
-                printf("[Ftrace] %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
+                printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
                 ftrace_depth++;
             }
         }
@@ -102,6 +102,6 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
 
     if (is_ret) { 
         if(ftrace_depth > 0) ftrace_depth--;
-        printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
+        printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
     }
 }
