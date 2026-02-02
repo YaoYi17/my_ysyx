@@ -24,6 +24,8 @@
 #define MEM_SIZE 0x9000000
 uint8_t mem[MEM_SIZE];
 
+bool trace_on = false;
+
 typedef struct {
     char name[128];
     uint32_t addr;
@@ -148,18 +150,25 @@ extern "C" void trace_inst(int pc, int inst, int next_pc) {
     iringbuf[p_iringbuf].inst = (uint32_t)inst;
     p_iringbuf = (p_iringbuf + 1) % MAX_IRINGBUF;
     
-    cs_insn *insn;
-    size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, (uint32_t)pc, 0, &insn);
-    if(count > 0){
-        printf("\033[1;36m[Itrace]\033[0m  0x%08x: %08x  %s %s\n", (uint32_t)pc, (uint32_t)inst, insn[0].mnemonic, insn[0].op_str);
-        
-        uint32_t target = (uint32_t)next_pc;
+    if(trace_on){
+        cs_insn *insn;
+        size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, (uint32_t)pc, 0, &insn);
+        if(count > 0){
+            printf("\033[1;36m[Itrace]\033[0m  0x%08x: %08x  %s %s\n", (uint32_t)pc, (uint32_t)inst, insn[0].mnemonic, insn[0].op_str);
+            cs_free(insn, count);
 
-        handle_ftrace((uint32_t)pc, (uint32_t)inst, &insn[0], target);
-
-        cs_free(insn, count);
-    }else{
-        printf("\033[1;31m[Itrace]\033[0m  0x%08x: %08x  unknown instruction\n", (uint32_t)pc, (uint32_t)inst);
+            handle_ftrace((uint32_t)pc, (uint32_t)inst, &insn[0], (uint32_t)next_pc);
+            
+            return;
+        }
+    }
+    uint32_t opcode = inst & 0x7f;
+    if(opcode == 0x6f || opcode == 0x67){
+        static cs_insn f_insn;
+        cs_insn *p_insn = &f_insn;
+       if (cs_disasm(capstone_handle, (uint8_t *)&inst, 4, pc, 1, &p_insn) > 0) {
+            handle_ftrace(pc, inst, p_insn, next_pc);
+        }
     }
 }
 void display_iringbuf() {

@@ -14,6 +14,8 @@ extern  Vtop *top;
 bool is_sdb_running = false;
 static Vtop *top_module = NULL;
 
+extern bool trace_on;
+
 #define GPR_ARRAY
 #define PC_REG top->pc
 
@@ -225,6 +227,7 @@ static int cmd_d(char *args) {
 
 static int cmd_c(char *args) {
     printf("Continuing execution...\n");
+    trace_on = false;
     cpu_exec(-1);
     return 0;
 }
@@ -245,6 +248,7 @@ static int cmd_si(char *args){
     if(args != NULL){
         steps = atoi(args);
     }
+    trace_on = true;
     cpu_exec(steps);
     return 0;
 }
