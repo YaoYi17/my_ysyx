@@ -22,7 +22,7 @@ void init_all(int argc, char **argv){
                 is_batch_mode = true;
                 break;
             default:
-                fprintf("Usage: %s -b <img_file>\n", argv[0]);
+                fprintf(stderr,"Usage: %s [-b] <img_file>\n", argv[0]);
                 exit(-1);
         }
     }

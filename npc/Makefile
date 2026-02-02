@@ -9,6 +9,7 @@ SOURCES = $(C_SOURCES) $(CPP_SOURCES)
 
 
 VERILATOR = verilator
+
 VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
@@ -19,6 +20,8 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 
 IMG ?= sum.hex
 
+ARGS ?= -b
+
 all:sim
 #@echo "Write this Makefile by your self."
 
@@ -28,7 +31,7 @@ sim:$(VERILOG_SOURCES) $(SOURCES)
 	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)
 
 run: sim
-		$(abspath ./obj_dir/V$(TOPNAME)) $(IMG)
+		$(abspath ./obj_dir/V$(TOPNAME)) $(ARGS) $(IMG)
 #@echo "Write this Makefile by your self."
 
 clean:
