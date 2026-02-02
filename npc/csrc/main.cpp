@@ -17,6 +17,13 @@
 #include <vector>
 #include <elf.h>
 
+#ifndef CS_ARCH_RISCV
+#define CS_ARCH_RISCV 9
+#endif
+#ifndef CS_MODE_RISCV32
+#define CS_MODE_RISCV32 1
+#endif
+
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
 #define MEM_SIZE 0x9000000
@@ -113,7 +120,7 @@ const char* get_func_name(uint32_t addr) {
     return "???";
 }
 int ftrace_depth = 0;
-void handle_ftrace(uint32_t pc, uint32_t inst, const char* mnem, uint32_t target_addr) {
+void handle_ftrace(uint32_t pc, uint32_t inst, const char* insn, uint32_t target_addr) {
 
     bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
     bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
@@ -140,7 +147,7 @@ void handle_ftrace(uint32_t pc, uint32_t inst, const char* mnem, uint32_t target
         printf("[Ftrace] %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
     }
 }
-extern "C" void trace_inst(int pc, int inst) {
+extern "C" void trace_inst(int pc, int inst, int next_pc) {
     // 记录到环形缓冲区
     iringbuf[p_iringbuf].pc = (uint32_t)pc;
     iringbuf[p_iringbuf].inst = (uint32_t)inst;
@@ -151,15 +158,8 @@ extern "C" void trace_inst(int pc, int inst) {
     if(count > 0){
         uint32_t target = (uint32_t)next_pc;
 
-        if(insn[0].detail->riscv.op_count > 0){
-            for(int i = 0; i < insn[0].detail->riscv.op_count; i++){
-                if(insn[0].detail->riscv.operands[i].type == RISCV_OP_IMM){
-                    target = (uint32_t)insn[0].detail->riscv.operands[i].imm;
-                }
-            }
-        }
-
         handle_ftrace((uint32_t)pc, (uint32_t)inst, &insn[0], target);
+
         cs_free(insn, count);
     }
 }

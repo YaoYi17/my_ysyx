@@ -172,7 +172,7 @@ end
     wire mem_en = (mem_we || mem_re) && !rst;
     always @(posedge clk) begin
         if(mem_en) begin
-            trace_mem(mem_we, alu_res, wdata, mem_type);
+            trace_mem(mem_we, alu_res, wdata, {29'b0,mem_type});
         end
     end
 
