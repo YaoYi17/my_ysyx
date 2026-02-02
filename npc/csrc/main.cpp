@@ -16,6 +16,7 @@
 #include <map>
 #include <vector>
 #include <elf.h>
+#include <cstring>
 
 #ifndef CS_ARCH_RISCV
 #define CS_ARCH_RISCV ((cs_arch)9)
@@ -408,7 +409,7 @@ extern "C" void cpu_exec(uint64_t n) {
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
 
-    if(cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
+    if(cs_open((cs_arch)CS_ARCH_RISCV, (cs_mode)CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK){
         printf("[Error]: Failed to initialize Capstone.\n");
         return -1;
     }
