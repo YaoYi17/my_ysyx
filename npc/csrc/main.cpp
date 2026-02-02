@@ -18,10 +18,10 @@
 #include <elf.h>
 
 #ifndef CS_ARCH_RISCV
-#define CS_ARCH_RISCV 9
+#define CS_ARCH_RISCV ((cs_arch)9)
 #endif
 #ifndef CS_MODE_RISCV32
-#define CS_MODE_RISCV32 1
+#define CS_MODE_RISCV32 ((cs_arch)1)
 #endif
 
 #define RTC_ADDR_LOW  0xa0000048
@@ -120,7 +120,7 @@ const char* get_func_name(uint32_t addr) {
     return "???";
 }
 int ftrace_depth = 0;
-void handle_ftrace(uint32_t pc, uint32_t inst, const char* insn, uint32_t target_addr) {
+void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
 
     bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
     bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
@@ -132,7 +132,7 @@ void handle_ftrace(uint32_t pc, uint32_t inst, const char* insn, uint32_t target
         if (target_addr != 0 && strcmp(func, "???") != 0) {
             bool is_entry = false;
             for (auto &sym : symbol_table) {
-                if (sym.addr == s.addr) { is_entry = true; break; }
+                if (sym.addr == target_addr) { is_entry = true; break; }
             }
 
             if (is_entry) {
