@@ -19,10 +19,10 @@
 #include <cstring>
 
 #ifndef CS_ARCH_RISCV
-#define CS_ARCH_RISCV ((cs_arch)9)
+#define CS_ARCH_RISCV 9
 #endif
 #ifndef CS_MODE_RISCV32
-#define CS_MODE_RISCV32 ((cs_mode)1)
+#define CS_MODE_RISCV32 1
 #endif
 
 #define RTC_ADDR_LOW  0xa0000048
