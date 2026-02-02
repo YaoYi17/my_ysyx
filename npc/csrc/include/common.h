@@ -11,7 +11,13 @@
 #include "verilated_vcd_c.h"
 
 
-
+#define panic(format, ...) \
+    do { \
+        fprintf(stderr, "\033[1;31m[PANIC] " format " at %s:%d\033[0m\n", \
+                ##__VA_ARGS__, __FILE__, __LINE__); \
+        exit(1); \
+    } while (0)
+    
 // 1. 仿真控制变量 (Engine/Main)
 extern Vtop *top;
 extern VerilatedVcdC* tfp;
