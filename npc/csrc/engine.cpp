@@ -39,9 +39,7 @@ void checkregs(diff_context_t *ref_regs, uint32_t pc){
             mismatch = true;
         }
     }
-    if (pc == 0x80000000) { 
-        printf("DEBUG: NPC x8 = 0x%08x, NEMU x8 = 0x%08x\n", top->gpr[8], ref_regs->gpr[8]);
-    }
+    
     if(mismatch){
         printf("\33[1;31m[DiffTest] Error detected! Dumping trace before exit...\33[0m\n");
         display_iringbuf();

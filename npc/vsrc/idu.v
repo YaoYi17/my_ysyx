@@ -48,7 +48,7 @@ module idu(
                     //alu_op = 4'd0;
                     reg_write_en = 1'b1;
                     alu_in1 = rs1_data;
-                    alu_in2 = imm + 32'd1;
+                    alu_in2 = imm ;
                     wb_src = 2'b0;
                 end
             end
