@@ -55,6 +55,8 @@ module top(
 
     always @(posedge clk) begin
         if (!rst) begin
+            $display("[verilog trace] time=%t  pc_exec=%h  inst_exec=%h  next_pc=%h",
+                 $time, pc_exec, inst_exec, pc_plus4);
             trace_inst(pc_exec, inst, pc_plus4);
         end
     end
