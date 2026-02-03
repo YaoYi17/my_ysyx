@@ -46,6 +46,7 @@ void init_all(int argc, char **argv){
         panic("No image is given!\n");
     }
     char *img_file = argv[optind];
+    
     long img_size = load_img(img_file);
 
     // 3. 自动匹配并加载 ELF 符号 
@@ -83,11 +84,6 @@ void reset_npc() {
 
 int main(int argc,char** argv) {
     printf("Hello, ysyx!\n");
-
-//    if(argc < 2){
-//        printf("Usage: %s <img_file>\n", argv[0]);
-//        return -1;
-//    }
 
     init_all(argc, argv);
 

@@ -25,17 +25,25 @@ void print_summary() {
 }
 
 void checkregs(diff_context_t *ref_regs, uint32_t pc){
+    bool mismatch = false;
+
     if(top->pc != ref_regs->pc){
         printf("\33[1;31m[DiffTest] PC mismatch NPC: 0x%08x | REF: 0x%08x \33[0m\n",top->pc, ref_regs->pc);
-        is_ebreak_hit = true;
+        mismatch = true;
     }
     for (int i = 0; i < 16; i++){
         uint32_t dut_val = top->gpr[i];
         if(dut_val != ref_regs->gpr[i]){
             printf("\33[1;31m[DiffTest] GPR[%d] mismatch at PC 0x%08x !\n", i, top->pc);
             printf("Expected 0x%08x, got 0x%08x\33[0m\n", ref_regs->gpr[i], dut_val);
-            is_ebreak_hit = true;
+            mismatch = true;
         }
+    }
+
+    if(mismatch){
+        fflush(stdout);
+        is_ebreak_hit = true;
+        assert(0);
     }
 }
 
