@@ -29,6 +29,6 @@ image: image-dep
 	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
 
 run: insert-arg
-	/home/yao/ysyx-workbench/npc/obj_dir/Vtop -d $(NEMU_SO) $(ARGS) $(IMAGE).bin
+	/home/yao/ysyx-workbench/npc/obj_dir/Vtop $(ARGS) $(IMAGE).bin
 
 .PHONY: insert-arg
