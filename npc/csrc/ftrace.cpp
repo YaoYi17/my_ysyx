@@ -29,7 +29,9 @@ void load_symbols(const char *elf_file) {
 
     fseek(fp, ehdr.e_shoff, SEEK_SET);
     std::vector<Elf32_Shdr> shdrs(ehdr.e_shnum);
-    fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp);
+    if (fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp) != ehdr.e_shnum) {
+        fclose(fp); return; 
+    }
 
     Elf32_Shdr *symtab_sh = NULL;
     Elf32_Shdr *strtab_sh = NULL;
@@ -46,9 +48,9 @@ void load_symbols(const char *elf_file) {
         std::vector<char> strtab(strtab_sh->sh_size);
 
         fseek(fp, symtab_sh->sh_offset, SEEK_SET);
-        fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp);
+        if (fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp) != (size_t)sym_count) { /* handle error */ }
         fseek(fp, strtab_sh->sh_offset, SEEK_SET);
-        fread(strtab.data(), 1, strtab_sh->sh_size, fp);
+        if (fread(strtab.data(), 1, strtab_sh->sh_size, fp) != strtab_sh->sh_size) { /* handle error */ }
 
         for (int i = 0; i < sym_count; i++) {
             // STT_FUNC 表示该符号是一个函数
