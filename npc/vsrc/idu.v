@@ -20,9 +20,9 @@ module idu(
     wire [6:0] funct7 = inst[31:25];
     wire [2:0] funct3 = inst[14:12];
 
-    assign rs1_addr = inst[19:15];
-    assign rs2_addr = inst[24:20];
-    assign rd_addr  = inst[11:7];
+    assign rs1_addr = inst[18:15];
+    assign rs2_addr = inst[23:20];
+    assign rd_addr  = inst[10:7];
 
 
     import "DPI-C" function void set_npc_state(input int state);
