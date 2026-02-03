@@ -54,16 +54,21 @@ void load_symbols(const char *elf_file) {
 
         for (int i = 0; i < sym_count; i++) {
             unsigned char type = ELF32_ST_TYPE(syms[i].st_info);
+            const char* name_ptr = strtab.data() + syms[i].st_name;
+
+            bool is_valid_func = (name_ptr && strlen(name_ptr) > 0 &&
+                     name_ptr[0] != '$' &&            // 过滤 $x, $d 等
+                     strcmp(name_ptr, "etext") != 0 && // 过滤段结束符
+                     strcmp(name_ptr, "edata") != 0 &&
+                     strcmp(name_ptr, "end") != 0);
+
             // STT_FUNC 表示该符号是一个函数
-            if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && strlen(strtab.data() + syms[i].st_name) > 0) {
-                const char* name_ptr = strtab.data() + syms[i].st_name;
-                if(name_ptr && strlen(name_ptr) > 0 && name_ptr[0] != '_'){
-                    Symbol s;
-                    s.addr = syms[i].st_value;
-                    s.size = syms[i].st_size;
-                    strncpy(s.name, strtab.data() + syms[i].st_name, 127);
-                    symbol_table.push_back(s);
-                }
+            if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && is_valid_func) {
+                Symbol s;
+                s.addr = syms[i].st_value;
+                s.size = syms[i].st_size;
+                strncpy(s.name, strtab.data() + syms[i].st_name, 127);
+                symbol_table.push_back(s);
             }
         }
     }
