@@ -41,9 +41,21 @@ module top(
         end
     end
 
+    reg [31:0] pc_exec;
+    reg [31:0] inst_exec;
+    always @(posedge clk) begin
+        if (rst)begin
+        pc_exec <= 0;
+        inst_exec <= 0;
+        end else begin
+            pc_exec <= pc_reg;
+            inst_exec <= inst;
+        end
+    end
+
     always @(posedge clk) begin
         if (!rst) begin
-            trace_inst(pc_reg, inst, pc_plus4);
+            trace_inst(pc_exec, inst, pc_plus4);
         end
     end
 
