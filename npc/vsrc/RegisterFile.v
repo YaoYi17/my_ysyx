@@ -1,11 +1,11 @@
 module RegisterFile (
   input clk,
   input [31:0] wdata,
-  input [4:0] waddr,
+  input [3:0] waddr,
   input wen,
 
-  input  [4:0] raddr1,
-  input  [4:0] raddr2,
+  input  [3:0] raddr1,
+  input  [3:0] raddr2,
   output [31:0] rdata1,
   output [31:0] rdata2,
   output [31:0] gpr [15:0]
