@@ -15,7 +15,7 @@ module top(
     output [31:0] gpr [15:0]
 );
     reg  [31:0] pc_reg;
-    wire [4:0]  rs1_addr, rs2_addr, rd_addr;
+    wire [3:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data, imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
     //wire [3:0]  alu_op;
@@ -167,7 +167,7 @@ end
     assign rs1_data_debug = rs1_data;
 
 
-    assign a0_debug = my_rf.rf[5'd10]; // a0 对应寄存器 x10
+    assign a0_debug = my_rf.rf[4'd10]; // a0 对应寄存器 x10
 
     wire mem_en = (mem_we || mem_re) && !rst;
     always @(posedge clk) begin
