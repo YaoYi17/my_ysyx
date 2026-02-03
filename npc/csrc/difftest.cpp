@@ -35,4 +35,5 @@ void init_difftest(char *so_file, long img_size, void *img) {
     ctx.pc = 0x80000000;
 
     ref_difftest_regcpy(&ctx, true);
+    difftest_enabled = true; 
 }
