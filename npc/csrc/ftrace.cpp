@@ -53,8 +53,9 @@ void load_symbols(const char *elf_file) {
         if (fread(strtab.data(), 1, strtab_sh->sh_size, fp) != strtab_sh->sh_size) { /* handle error */ }
 
         for (int i = 0; i < sym_count; i++) {
+            unsigned char type = ELF32_ST_TYPE(syms[i].st_info);
             // STT_FUNC 表示该符号是一个函数
-            if (ELF32_ST_TYPE(syms[i].st_info) == STT_FUNC && syms[i].st_value != 0) {
+            if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && strlen(strtab.data() + syms[i].st_name) > 0) {
                 Symbol s;
                 s.addr = syms[i].st_value;
                 s.size = syms[i].st_size;
@@ -68,12 +69,21 @@ void load_symbols(const char *elf_file) {
 }
 
 const char* get_func_name(uint32_t addr) {
+    const char* best_match = "???";
+    uint32_t min_diff = 0xffffffff;
+
     for (auto &sym : symbol_table) {
-        if (addr >= sym.addr && addr < sym.addr + sym.size) {
-            return sym.name;
+        if (addr >= sym.addr) {
+            // 如果有精确的 size 且在范围内，直接返回
+            if (sym.size > 0 && addr < sym.addr + sym.size) return sym.name;
+            // 如果没有 size，记录离 addr 最近的那个上方标签
+            if (addr - sym.addr < min_diff) {
+                min_diff = addr - sym.addr;
+                best_match = sym.name;
+            }
         }
     }
-    return "???";
+    return best_match;
 }
 
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
