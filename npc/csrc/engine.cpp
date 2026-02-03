@@ -43,10 +43,13 @@ void checkregs(diff_context_t *ref_regs, uint32_t pc){
         printf("DEBUG: NPC x8 = 0x%08x, NEMU x8 = 0x%08x\n", top->gpr[8], ref_regs->gpr[8]);
     }
     if(mismatch){
+        printf("\33[1;31m[DiffTest] Error detected! Dumping trace before exit...\33[0m\n");
+        display_iringbuf();
 
         fflush(stdout);
-        is_ebreak_hit = true;
-        return;
+        if (dump_wave && tfp) tfp->close();
+        cs_close(&capstone_handle);
+        exit(1);
     }
 }
 
