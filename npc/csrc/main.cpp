@@ -19,16 +19,16 @@ char *diff_so_file = NULL;
 void init_all(int argc, char **argv){
     int opt;
     
-    while((opt = getopt(argc, argv, "bd:")) != -1){
+    while((opt = getopt(argc, argv, "bd")) != -1){
         switch(opt){
             case 'b':
                 is_batch_mode = true;
                 break;
             case 'd':
-                diff_so_file = optarg;
+                diff_so_file = (char *)NEMU_SO_PATH;
                 break;
             default:
-                fprintf(stderr,"Usage: %s [-b] <img_file>\n", argv[0]);
+                fprintf(stderr,"Usage: %s [-b][-d] <img_file>\n", argv[0]);
                 exit(-1);
         }
     }

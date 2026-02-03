@@ -18,14 +18,13 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 	--x-assign fast --x-initial fast \
 	--Mdir $(abspath ./obj_dir) \
 	$(addprefix -I, $(INC_PATH)) \
-	-CFLAGS "-I$(INC_PATH)" \
+	-CFLAGS "-I$(INC_PATH) -DNEMU_SO_PATH='\"$(NEMU_SO)\"'" \
 	-LDFLAGS "-lreadline -lcapstone -ldl"
 
 IMG ?= 
 
 ARGS ?= 
 
-override ARGS += -d $(NEMU_SO)
 
 all:sim
 #@echo "Write this Makefile by your self."
