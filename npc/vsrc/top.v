@@ -45,7 +45,7 @@ module top(
     reg [31:0] inst_exec;
     always @(posedge clk) begin
         if (rst)begin
-        pc_exec <= 0;
+        pc_exec <= 32'h80000000;
         inst_exec <= 0;
         end else begin
             pc_exec <= pc_reg;
@@ -53,10 +53,9 @@ module top(
         end
     end
 
-    always @(posedge clk) begin
-        if (!rst) begin
-            $display("[verilog trace] time=%t  pc_exec=%h  inst_exec=%h  next_pc=%h",
-                 $time, pc_exec, inst_exec, pc_plus4);
+    always @(*) begin
+        if (!rst && pc_exec != 32'h80000000 && pc_exec != 32'hffffffff) begin
+            
             trace_inst(pc_exec, inst, pc_plus4);
         end
     end
