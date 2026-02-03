@@ -56,11 +56,14 @@ void load_symbols(const char *elf_file) {
             unsigned char type = ELF32_ST_TYPE(syms[i].st_info);
             // STT_FUNC 表示该符号是一个函数
             if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && strlen(strtab.data() + syms[i].st_name) > 0) {
-                Symbol s;
-                s.addr = syms[i].st_value;
-                s.size = syms[i].st_size;
-                strncpy(s.name, strtab.data() + syms[i].st_name, 127);
-                symbol_table.push_back(s);
+                const char* name_ptr = strtab.data() + syms[i].st_name;
+                if(name_ptr && strlen(name_ptr) > 0 && name_ptr[0] != '_'){
+                    Symbol s;
+                    s.addr = syms[i].st_value;
+                    s.size = syms[i].st_size;
+                    strncpy(s.name, strtab.data() + syms[i].st_name, 127);
+                    symbol_table.push_back(s);
+                }
             }
         }
     }
@@ -96,22 +99,12 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
     if (is_jal || is_jalr) {
         const char* func = get_func_name(target_addr);
         
-        bool is_call = (target_addr != 0 && strcmp(func, "???") != 0);
-
-        // 判定：只有跳转到函数起始地址时才视为 Call
-        if (is_call) {
-            bool is_entry = false;
-            for (auto &sym : symbol_table) {
-                if (sym.addr == target_addr) { is_entry = true; break; }
-            }
-
-            if (is_entry) {
-                printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
-                ftrace_depth++;
-            }
+        if(strcmp(func, "???") != 0){
+            printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Call [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
+            ftrace_depth++;
         }
-    }
 
+    }
     if (is_ret) { 
         if(ftrace_depth > 0) ftrace_depth--;
         printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
