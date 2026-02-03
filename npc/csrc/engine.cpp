@@ -39,6 +39,8 @@ void checkregs(diff_context_t *ref_regs, uint32_t pc){
             mismatch = true;
         }
     }
+    if (pc == 0x80000000) { 
+        printf("DEBUG: NPC x8 = 0x%08x, NEMU x8 = 0x%08x\n", top->gpr[8], ref_regs->gpr[8]);
 
     if(mismatch){
         fflush(stdout);
@@ -74,7 +76,8 @@ extern "C" void cpu_exec(uint64_t n) {
             print_summary();
             if(dump_wave && tfp) { tfp->close(); }
             cs_close(&capstone_handle);
-            exit(0);
+            uint32_t a0_val = top->a0_debug;
+            exit(a0_val == 0 ? 0 : 1);
             
         }
 
