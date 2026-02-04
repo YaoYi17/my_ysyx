@@ -130,6 +130,7 @@ module top(
                     wmask = 4'b0001 << alu_res[1:0];
                     wdata = {4{rs2_data[7:0]}};
                 end
+                default:;
             endcase
         end
     end

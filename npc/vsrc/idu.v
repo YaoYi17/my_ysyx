@@ -134,6 +134,7 @@ module idu(
                     `F3_SB:mem_type = `MEM_TYPE_BYTE;
                     `F3_SH:mem_type = `MEM_TYPE_HALF;
                     `F3_SW:mem_type = `MEM_TYPE_WORD;
+                    default:;
                 endcase
             end
             `OP_U_LUI:begin
