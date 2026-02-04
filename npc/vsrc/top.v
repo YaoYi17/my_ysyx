@@ -75,7 +75,7 @@ module top(
         .alu_in1(alu_in1),
         .alu_in2(alu_in2),
         .alu_op(alu_op),
-        .alu_res(alu_res),
+        .alu_res(alu_res)
         //.alu_zero(alu_zero)
     );
     //assign alu_res = alu_in1 + alu_in2;

@@ -4,7 +4,7 @@ module alu(
     input  [3:0]   alu_op,
     input  [31:0]  alu_in1,
     input  [31:0]  alu_in2,
-    output reg [31:0]  alu_res,
+    output reg [31:0]  alu_res
     //output         alu_zero
 );
 
