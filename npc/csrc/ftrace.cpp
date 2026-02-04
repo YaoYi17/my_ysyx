@@ -94,7 +94,7 @@ const char* get_func_name(uint32_t addr) {
     }
     return best_match;
     */
-   const char* get_func_name(uint32_t addr) {
+   
     for (const auto &sym : symbol_table) {
         // 只有当符号有非零 size，并且 addr 严格落在 [addr, addr+size) 区间内，才认为是这个函数
         if (sym.size > 0 && addr >= sym.addr && addr < sym.addr + sym.size) {
@@ -103,7 +103,7 @@ const char* get_func_name(uint32_t addr) {
     }
     return "???";
 }
-}
+
 
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
 
