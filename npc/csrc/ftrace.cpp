@@ -95,15 +95,17 @@ const char* get_func_name(uint32_t addr) {
 }
 
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
-    
+
     bool is_ret = (strcmp(insn->mnemonic, "ret") == 0) || 
                   (inst == 0x00008067) || 
                   (strcmp(insn->mnemonic, "jr") == 0 && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"))); 
 
     bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
     bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0)  && !is_ret;
+    bool is_call_pseudo = (strcmp(insn->mnemonic, "call") == 0);
 
-    bool is_call = (is_jal || is_jalr) && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"));
+    bool is_call = is_call_pseudo || 
+                   (is_jal || is_jalr) && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"));
 
     if (is_call) {
         const char* func = get_func_name(target_addr);
