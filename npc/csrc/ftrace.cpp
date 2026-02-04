@@ -100,13 +100,17 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
                   (inst == 0x00008067) || 
                   (strcmp(insn->mnemonic, "jr") == 0 && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"))); 
 
-    bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
-    bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0)  && !is_ret;
-    bool is_call_pseudo = (strcmp(insn->mnemonic, "call") == 0);
+//    bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
+//    bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0)  && !is_ret;
+//    bool is_call_pseudo = (strcmp(insn->mnemonic, "call") == 0);
 
-    bool is_call = is_call_pseudo || 
-                   (is_jal || is_jalr) && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"));
+//    bool is_call = is_call_pseudo || 
+//                   (is_jal || is_jalr) && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"));
 
+    bool is_call = (strcmp(insn->mnemonic, "jal") == 0 && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"))) ||
+                  (strcmp(insn->mnemonic, "jalr") == 0 && (strstr(insn->op_str, "ra") || strstr(insn->op_str, "x1"))) ||
+                  (strcmp(insn->mnemonic, "call") == 0);
+                  
     if (is_call) {
         const char* func = get_func_name(target_addr);
         printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Call [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
