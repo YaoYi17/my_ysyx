@@ -109,20 +109,18 @@ module idu(
                     `F3_SLT :alu_op = `ALU_OP_SLT;
                     `F3_SLTU:alu_op = `ALU_OP_SLTU;
                     `F3_XOR :alu_op = `ALU_OP_XOR;
-                    `F3_ADD_SUB:begin
+                    `F3_ADD_SUB:
                         case(funct7)
                             `F7_ADD: alu_op = `ALU_OP_ADD;
                             `F7_SUB: alu_op = `ALU_OP_SUB;
                             default:;
                         endcase
-                    end 
-                    `F3_SRA_SRL:begin
+                    `F3_SRA_SRL:
                         case(funct7)
                             `F7_SRA: alu_op = `ALU_OP_SRA;
                             `F7_SRL: alu_op = `ALU_OP_SRL;
                             default:;
                         endcase
-                    end
                 endcase
             end
             `OP_S:begin
