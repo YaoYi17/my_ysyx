@@ -28,7 +28,7 @@ module top(
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
-    wire        alu_zero;
+    //wire        alu_zero;
 
     // ----PC logic----
     wire [31:0] pc_plus4    = pc_reg + 4;
@@ -76,7 +76,7 @@ module top(
         .alu_in2(alu_in2),
         .alu_op(alu_op),
         .alu_res(alu_res),
-        .alu_zero(alu_zero)
+        //.alu_zero(alu_zero)
     );
     //assign alu_res = alu_in1 + alu_in2;
 

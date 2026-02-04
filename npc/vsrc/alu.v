@@ -5,7 +5,7 @@ module alu(
     input  [31:0]  alu_in1,
     input  [31:0]  alu_in2,
     output reg [31:0]  alu_res,
-    output         alu_zero
+    //output         alu_zero
 );
 
     always@(*)begin
@@ -25,6 +25,6 @@ module alu(
         endcase
     end
 
-    assign alu_zero = (alu_res == 32'b0);
+    //assign alu_zero = (alu_res == 32'b0);
 
 endmodule
