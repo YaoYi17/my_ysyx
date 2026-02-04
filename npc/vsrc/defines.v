@@ -56,6 +56,8 @@
 `define F3_BNE       3'b001
 `define F3_BLT       3'b100
 `define F3_BGE       3'b101
+`define F3_BGEU      3'b111
+`define F3_BLTU      3'b110
 
 `define REG_ADDR_WIDTH 4
 `define REG_DATA_WIDTH 32
