@@ -29,7 +29,9 @@ void load_symbols(const char *elf_file) {
 
     fseek(fp, ehdr.e_shoff, SEEK_SET);
     std::vector<Elf32_Shdr> shdrs(ehdr.e_shnum);
-    fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp);
+    if (fread(shdrs.data(), sizeof(Elf32_Shdr), ehdr.e_shnum, fp) != ehdr.e_shnum) {
+        fclose(fp); return; 
+    }
 
     Elf32_Shdr *symtab_sh = NULL;
     Elf32_Shdr *strtab_sh = NULL;
@@ -46,13 +48,22 @@ void load_symbols(const char *elf_file) {
         std::vector<char> strtab(strtab_sh->sh_size);
 
         fseek(fp, symtab_sh->sh_offset, SEEK_SET);
-        fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp);
+        if (fread(syms.data(), sizeof(Elf32_Sym), sym_count, fp) != (size_t)sym_count) { /* handle error */ }
         fseek(fp, strtab_sh->sh_offset, SEEK_SET);
-        fread(strtab.data(), 1, strtab_sh->sh_size, fp);
+        if (fread(strtab.data(), 1, strtab_sh->sh_size, fp) != strtab_sh->sh_size) { /* handle error */ }
 
         for (int i = 0; i < sym_count; i++) {
+            unsigned char type = ELF32_ST_TYPE(syms[i].st_info);
+            const char* name_ptr = strtab.data() + syms[i].st_name;
+
+            bool is_valid_func = (name_ptr && strlen(name_ptr) > 0 &&
+                     name_ptr[0] != '$' &&            // 过滤 $x, $d 等
+                     strcmp(name_ptr, "etext") != 0 && // 过滤段结束符
+                     strcmp(name_ptr, "edata") != 0 &&
+                     strcmp(name_ptr, "end") != 0);
+
             // STT_FUNC 表示该符号是一个函数
-            if (ELF32_ST_TYPE(syms[i].st_info) == STT_FUNC && syms[i].st_value != 0) {
+            if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && is_valid_func) {
                 Symbol s;
                 s.addr = syms[i].st_value;
                 s.size = syms[i].st_size;
@@ -66,42 +77,49 @@ void load_symbols(const char *elf_file) {
 }
 
 const char* get_func_name(uint32_t addr) {
-    for (auto &sym : symbol_table) {
-        if (addr >= sym.addr && addr < sym.addr + sym.size) {
+    for (const auto &sym : symbol_table) {
+        if (sym.size > 0 && 
+            addr >= sym.addr && 
+            addr < sym.addr + sym.size) {
             return sym.name;
         }
     }
     return "???";
 }
 
+
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
 
-    bool is_jal = (strcmp(insn->mnemonic, "jal") == 0);
-    bool is_jalr = (strcmp(insn->mnemonic, "jalr") == 0);
-    bool is_ret  = (strcmp(insn->mnemonic, "jr") == 0 && strstr(insn->op_str, "ra")) || 
-                   (strcmp(insn->mnemonic, "jalr") == 0 && strstr(insn->op_str, "ra") && inst == 0x00008067);
+    bool is_call = false;
+    bool is_ret  = false;
+    uint32_t call_target = 0;
 
-    if (is_jal || is_jalr) {
-        const char* func = get_func_name(target_addr);
-        
-        bool is_call = (target_addr != 0 && strcmp(func, "???") != 0);
+    // jal / jalr 是调用
+    if (strcmp(insn->mnemonic, "jal") == 0 || strcmp(insn->mnemonic, "jalr") == 0) {
+        is_call = true;
+        call_target = target_addr;
+    }
 
-        // 判定：只有跳转到函数起始地址时才视为 Call
-        if (is_call) {
-            bool is_entry = false;
-            for (auto &sym : symbol_table) {
-                if (sym.addr == target_addr) { is_entry = true; break; }
-            }
+    // ret 判断：标准 riscv32 ret 是 jalr x0, ra, 0 → 机器码 0x00008067
+    if ((inst & 0x000fffff) == 0x00008067) {   // jalr x0, 0(ra)
+        is_ret = true;
+    }
 
-            if (is_entry) {
-                printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Call  [%s@0x%08x]\n", ftrace_depth * 2, "", pc, func, target_addr);
-                ftrace_depth++;
-            }
+    if (is_call) {
+        const char* func = get_func_name(call_target);
+        if (strcmp(func, "???") != 0) {
+            printf("0x%08x: %*scall [%s@0x%08x]\n", 
+                   pc, ftrace_depth * 2, "", func, call_target);
+            ftrace_depth++;
         }
     }
 
-    if (is_ret) { 
-        if(ftrace_depth > 0) ftrace_depth--;
-        printf("\033[1;33m[Ftrace]\033[0m %*s0x%08x: Ret  [%s]\n", ftrace_depth * 2, "", pc, get_func_name(pc));
-    }
+    if (is_ret) {
+        const char* func = get_func_name(pc);
+        if (ftrace_depth > 0) ftrace_depth--;
+        if (strcmp(func, "???") != 0) {
+            printf("0x%08x: %*sret  [%s]\n", 
+                   pc, ftrace_depth * 2, "", func);
+        }
+    } 
 }
