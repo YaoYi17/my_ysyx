@@ -24,6 +24,7 @@
 `define F3_SR        3'b101
 `define F3_SLLI      3'b001
 `define F3_ORI       3'b110
+`define F3_SLTI      3'b010
 `define F6_SRAI      6'b010000
 `define F6_SRLI      6'b000000
 `define F7_SLLI      7'b0000000
