@@ -1,6 +1,5 @@
 import "DPI-C" function int pmem_read(input int raddr);
 import "DPI-C" function void pmem_write(input int waddr, input int wdata, input byte wmask);
-
 import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input int len);
 import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
 
@@ -8,7 +7,6 @@ module top(
     input clk,
     input rst,
     output [31:0] pc,
-
     output pc_src_debug,
     output [31:0] rs1_data_debug,
     output [31:0] a0_debug, // 添加 a0 调试输出
@@ -18,7 +16,7 @@ module top(
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data, imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
-    //wire [3:0]  alu_op;
+    wire [3:0]  alu_op;
     wire        reg_write_en;
     wire        pc_src; //1 跳转 , 0 PC+4
     wire [1:0]  wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
@@ -28,9 +26,11 @@ module top(
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
+    wire        alu_zero;
 
+    // ----PC logic----
     wire [31:0] pc_plus4    = pc_reg + 4;
-    wire [31:0] jalr_target = (rs1_data + imm) & 32'hfffffffe;
+    wire [31:0] jalr_target = alu_res & 32'hfffffffe;
     wire [31:0] next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
@@ -41,25 +41,22 @@ module top(
         end
     end
 
-    always @(posedge clk) begin
-        if (!rst) begin
-            trace_inst(pc_reg, inst, pc_plus4);
-        end
-    end
-
+    // ---- 取指 ----
     assign pc = pc_reg;
     wire [31:0] inst;
     assign inst = pmem_read(pc_reg);
 
+    // ---- 译码 (IDU) ----
     idu my_idu(
         .inst(inst),
         .rs1_data(rs1_data),
         .rs2_data(rs2_data),
+        .pc(pc_reg),
         .rs1_addr(rs1_addr),
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
         .imm(imm),
-        //.alu_op(alu_op),
+        .alu_op(alu_op),
         .reg_write_en(reg_write_en),
         .alu_in1(alu_in1),
         .alu_in2(alu_in2),
@@ -70,59 +67,68 @@ module top(
         .mem_type(mem_type)
     );
 
-    assign alu_res = alu_in1 + alu_in2;
-    // 内存访问 
+
+    // ---- 执行 (ALU) ----
+    alu my_alu(
+        .alu_in1(alu_in1),
+        .alu_in2(alu_in2),
+        .alu_op(alu_op),
+        .alu_res(alu_res),
+        .alu_zero(alu_zero)
+    );
+    //assign alu_res = alu_in1 + alu_in2;
+
+
+    // ---- 内存访问 (MEM) ----
     wire [31:0] raw_rdata = mem_re ? pmem_read(alu_res) : 32'b0;
     reg [31:0] mem_rdata;
 
+    // 读内存：处理符号位扩展 (LB/LH/LW)
     always @(*) begin
         case(mem_type)
-            3'd0: mem_rdata = raw_rdata;
-            3'd1: begin
-                if (alu_res[1:0] == 2'b00)
-                mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
+            `MEM_TYPE_WORD: mem_rdata = raw_rdata;
+            `MEM_TYPE_HALF: begin
+                if (alu_res[1] == 1'b0)
+                    mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
                 else
                     mem_rdata = {{16{raw_rdata[31]}}, raw_rdata[31:16]};
-                end
-            3'd2: begin
+            end
+            `MEM_TYPE_BYTE: begin
                 case(alu_res[1:0])
-                    2'b00: mem_rdata = {24'b0, raw_rdata[7:0]};
-                    2'b01: mem_rdata = {24'b0, raw_rdata[15:8]};
-                    2'b10: mem_rdata = {24'b0, raw_rdata[23:16]};
-                    2'b11: mem_rdata = {24'b0, raw_rdata[31:24]};
+                    2'b00: mem_rdata = {{24{raw_rdata[7]}}, raw_rdata[7:0]};
+                    2'b01: mem_rdata = {{24{raw_rdata[15]}}, raw_rdata[15:8]};
+                    2'b10: mem_rdata = {{24{raw_rdata[23]}}, raw_rdata[23:16]};
+                    2'b11: mem_rdata = {{24{raw_rdata[31]}}, raw_rdata[31:24]};
                     default: mem_rdata = 32'b0;
                 endcase
             end
-            default: mem_rdata = 32'b0;
+            default: mem_rdata = raw_rdata;
         endcase
     end
 
+
+    // 写内存：生成掩码和数据
     reg [3:0] wmask;
     reg [31:0] wdata;
 
     always @(*)begin
+        wmask = 4'b0000;
+        wdata = 32'd0;
         if(mem_we) begin
             case(mem_type)
-                3'd0: begin
+                `MEM_TYPE_WORD: begin
                     wmask = 4'b1111;
                     wdata = rs2_data;
                 end
-                3'd1: begin
-                    wmask = 4'b0011 << alu_res[1:0];
-                    wdata = {2{rs2_data[15:0]}};
+                `MEM_TYPE_HALF: begin
+                    wmask = (alu_res[1] ? 4'b1100 : 4'b0011);
+                    wdata = {rs2_data[15:0],rs2_data[15:0]};
                 end
-                3'd2: begin
+                `MEM_TYPE_BYTE: begin
                     wmask = 4'b0001 << alu_res[1:0];
                     wdata = {4{rs2_data[7:0]}};
                 end
-                default: begin
-                    wmask = 4'b0000;
-                    wdata = 32'd0;
-                end
             endcase
-        end else begin
-            wmask = 4'b0000;
-            wdata = 32'd0;
         end
     end
 
@@ -132,22 +138,16 @@ module top(
     end
 end
 
+
+    // ---- 写回 (WB) ----
     reg [31:0] final_wb_data;
 
     always @(*) begin
         case(wb_src)
-            2'b00:begin
-                final_wb_data = alu_res;
-            end
-            2'b01:begin
-                final_wb_data = pc_plus4;
-            end
-            2'b10:begin
-                final_wb_data = mem_rdata;
-            end
-            default: begin
-                final_wb_data = alu_res;
-            end
+            `WB_ALU:final_wb_data = alu_res;
+            `WB_PC :final_wb_data = pc_plus4;
+            `WB_MEM:final_wb_data = mem_rdata;
+            default:final_wb_data = alu_res;
         endcase
     end
 
@@ -163,16 +163,17 @@ end
         .gpr(gpr)
     );
 
+    // ---- Debug 与 Trace ----
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
+    assign a0_debug = gpr[10]; // a0 对应寄存器 x10
 
-
-    assign a0_debug = my_rf.rf[4'd10]; // a0 对应寄存器 x10
-
-    wire mem_en = (mem_we || mem_re) && !rst;
     always @(posedge clk) begin
-        if(mem_en) begin
-            trace_mem(mem_we, alu_res, wdata, {29'b0,mem_type});
+        if(!rst) begin
+            trace_inst(pc_reg, inst, pc_plus4);
+            if(mem_we || mem_re) begin
+            trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
+            end
         end
     end
 
