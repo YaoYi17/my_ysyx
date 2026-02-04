@@ -1,6 +1,7 @@
 TOPNAME = top
 NXDC_FILES = constr/${TOPNAME}.nxdc
 INC_PATH = $(abspath ./csrc/include)
+VSRC_PATH = $(abspath ./vsrc)
 
 VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
@@ -17,6 +18,7 @@ VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(abspath ./obj_dir) \
+	-I$(VSRC_PATH) \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "-I$(INC_PATH) -DNEMU_SO_PATH='\"$(NEMU_SO)\"'" \
 	-LDFLAGS "-lreadline -lcapstone -ldl"
