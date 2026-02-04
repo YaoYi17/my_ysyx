@@ -89,21 +89,29 @@ module top(
     always @(*) begin
         case(mem_type)
             `MEM_TYPE_WORD: mem_rdata = raw_rdata;
-            `MEM_TYPE_HALF: begin
-                if (alu_res[1] == 1'b0)
-                    mem_rdata = {{16{raw_rdata[15]}}, raw_rdata[15:0]};
+            `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
+                reg [15:0] half_data;
+                half_data = alu_res[1] ? raw_rdata[31:16] : raw_rdata[15:0];
+                if (mem_type == `MEM_TYPE_HALF)
+                    mem_rdata = {{16{half_data[15]}}, half_data};
                 else
-                    mem_rdata = {{16{raw_rdata[31]}}, raw_rdata[31:16]};
+                    mem_rdata = {16'b0, half_data};
             end
-            `MEM_TYPE_BYTE: begin
+            `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
+                reg [7:0] byte_data;
                 case(alu_res[1:0])
-                    2'b00: mem_rdata = {{24{raw_rdata[7]}}, raw_rdata[7:0]};
-                    2'b01: mem_rdata = {{24{raw_rdata[15]}}, raw_rdata[15:8]};
-                    2'b10: mem_rdata = {{24{raw_rdata[23]}}, raw_rdata[23:16]};
-                    2'b11: mem_rdata = {{24{raw_rdata[31]}}, raw_rdata[31:24]};
+                    2'b00: byte_data = raw_rdata[7:0];
+                    2'b01: byte_data = raw_rdata[15:8];
+                    2'b10: byte_data = raw_rdata[23:16];
+                    2'b11: byte_data = raw_rdata[31:24];
                     default: mem_rdata = 32'b0;
                 endcase
+                if (mem_type == `MEM_TYPE_BYTE)
+                    mem_rdata = {{24{byte_data[7]}}, byte_data};
+                else
+                    mem_rdata = {24'b0, byte_data};
             end
+            
             default: mem_rdata = raw_rdata;
         endcase
     end

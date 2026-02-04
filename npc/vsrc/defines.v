@@ -1,6 +1,8 @@
-`define MEM_TYPE_WORD 3'd0
-`define MEM_TYPE_HALF 3'd1
-`define MEM_TYPE_BYTE 3'd2
+`define MEM_TYPE_WORD 3'b000
+`define MEM_TYPE_HALF 3'b001
+`define MEM_TYPE_BYTE 3'b010
+`define MEM_TYPE_BYTE_U 3'b011
+`define MEM_TYPE_HALF_U 3'b100
 
 `define WB_ALU 2'b00
 `define WB_PC  2'b01

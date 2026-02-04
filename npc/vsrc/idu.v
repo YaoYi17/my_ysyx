@@ -80,8 +80,8 @@ module idu(
                     `F3_LB : mem_type = `MEM_TYPE_BYTE;
                     `F3_LH : mem_type = `MEM_TYPE_HALF;
                     `F3_LW : mem_type = `MEM_TYPE_WORD;
-                    `F3_LBU: mem_type = `MEM_TYPE_BYTE;
-                    `F3_LHU: mem_type = `MEM_TYPE_HALF;
+                    `F3_LBU: mem_type = `MEM_TYPE_BYTE_U;
+                    `F3_LHU: mem_type = `MEM_TYPE_HALF_U;
                     default:;
                 endcase
             end
