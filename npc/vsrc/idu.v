@@ -54,16 +54,16 @@ module idu(
                 reg_write_en = 1'b1;
                 alu_in1 = rs1_data;
                 case(funct3)
-                    `F3_ADDI:  alu_in2 = imm;                alu_op = `ALU_OP_ADD;
-                    `F3_XORI:  alu_in2 = imm;                alu_op = `ALU_OP_XOR;
-                    `F3_ANDI:  alu_in2 = imm;                alu_op = `ALU_OP_AND;
-                    `F3_ORI :  alu_in2 = imm;                alu_op = `ALU_OP_OR ;
-                    `F3_SLLI:  alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SLL;
-                    `F3_SLTI:  alu_in2 = imm;                alu_op = `ALU_OP_SLT;
-                    `F3_SLTIU: alu_in2 = imm;                alu_op = `ALU_OP_SLTU;
+                    `F3_ADDI:begin alu_in2 = imm;                alu_op = `ALU_OP_ADD;end
+                    `F3_XORI:begin alu_in2 = imm;                alu_op = `ALU_OP_XOR;end
+                    `F3_ANDI:begin alu_in2 = imm;                alu_op = `ALU_OP_AND;end
+                    `F3_ORI :begin alu_in2 = imm;                alu_op = `ALU_OP_OR ;end
+                    `F3_SLLI:begin alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SLL;end
+                    `F3_SLTI:begin alu_in2 = imm;                alu_op = `ALU_OP_SLT;end
+                    `F3_SLTIU:begin alu_in2 = imm;               alu_op = `ALU_OP_SLTU;end
                     `F3_SR:case(funct6)
-                        `F6_SRAI:  alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SRA;
-                        `F6_SRLI:  alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SRL;
+                        `F6_SRAI:begin alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SRA;end
+                        `F6_SRLI:begin alu_in2 = {27'b0,inst[24:20]};alu_op = `ALU_OP_SRL;end
                         default:;
                         endcase
                     default:;
