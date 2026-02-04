@@ -82,18 +82,11 @@ extern "C" int pmem_read(uint32_t raddr) {
         
     }
     
-    /*
+
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
-    */
-   uint32_t offset = paddr - 0x80000000;
-    if (offset >= MEM_SIZE -3 ) return 0;
-
-    uint32_t aligned_offset = offset & ~0x3u;
-    uint32_t data = *(uint32_t *)(mem + aligned_offset);
-    uint32_t shift = (offset & 0x3u) * 8;
-    return (data >> shift);
+    
 }
   
 extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
@@ -110,7 +103,7 @@ extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
         } 
         return;
     }
-    /*
+    
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;
 
@@ -119,17 +112,5 @@ extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
         mem[addr + i] = (wdata >> (i * 8)) & 0xFF;
         }
     }
-    */
-   uint32_t offset = paddr - 0x80000000;
-    if (offset >= MEM_SIZE) return;
-
-    for (int i = 0; i < 4; i++) {
-        if (wmask & (1 << i)) {
-            mem[offset + i] = (wdata >> (i * 8)) & 0xff;
-        }
-    }
-
-    if (difftest_enabled){
-        ref_difftest_memcpy(paddr, &wdata, 4, true);
-    }
+    
 }
