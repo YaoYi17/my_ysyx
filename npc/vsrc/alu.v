@@ -12,15 +12,15 @@ module alu(
         case (alu_op)
             `ALU_OP_ADD : alu_res = alu_in1 +   alu_in2;
             `ALU_OP_SUB : alu_res = alu_in1 -   alu_in2;
-            `ALU_OP_SRL : alu_res = alu_in1 >> alu_in2;
-            `ALU_OP_SLL : alu_res = alu_in1 << alu_in2;
+            `ALU_OP_SRL : alu_res = alu_in1 >> alu_in2[4:0];
+            `ALU_OP_SLL : alu_res = alu_in1 << alu_in2[4:0];
             `ALU_OP_SLTU: alu_res = ($unsigned(alu_in1) < $unsigned(alu_in2)) ? 32'b1 : 32'b0;
             `ALU_OP_SLT : alu_res = ($signed  (alu_in1)   < $signed(alu_in2)) ? 32'b1 : 32'b0;
             `ALU_OP_XOR : alu_res = alu_in1 ^   alu_in2;
             `ALU_OP_OR  : alu_res = alu_in1 |   alu_in2;
             `ALU_OP_AND : alu_res = alu_in1 &   alu_in2;
             `ALU_OP_LUI : alu_res = alu_in2;
-            `ALU_OP_SRA : alu_res =$signed(alu_in1) >>> alu_in2;
+            `ALU_OP_SRA : alu_res =$signed(alu_in1) >>> alu_in2[4:0];
             default     : alu_res = 32'b0;
         endcase
     end
