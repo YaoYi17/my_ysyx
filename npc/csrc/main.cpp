@@ -13,19 +13,23 @@ bool dump_wave = false;
 int main_time = 0;
 int cycles_count = 0;
 int max_cycles = 1000000;
+bool ftrace_enabled = false;
 
 char *diff_so_file = NULL;
 
 void init_all(int argc, char **argv){
     int opt;
     
-    while((opt = getopt(argc, argv, "bd")) != -1){
+    while((opt = getopt(argc, argv, "bdf")) != -1){
         switch(opt){
             case 'b':
                 is_batch_mode = true;
                 break;
             case 'd':
                 diff_so_file = (char *)NEMU_SO_PATH;
+                break;
+            case 'f':
+                ftrace_enabled = true;
                 break;
             default:
                 fprintf(stderr,"Usage: %s [-b][-d] <img_file>\n", argv[0]);
@@ -51,11 +55,12 @@ void init_all(int argc, char **argv){
 
     // 3. 自动匹配并加载 ELF 符号 
     //load_img(argv[optind]);
-
-    std::string img_path = argv[optind];
-    if (img_path.find(".bin") != std::string::npos) {
-        std::string elf_path = img_path.substr(0, img_path.find_last_of(".")) + ".elf";
-        load_symbols(elf_path.c_str());
+    if(ftrace_enabled){
+        std::string img_path = argv[optind];
+        if (img_path.find(".bin") != std::string::npos) {
+            std::string elf_path = img_path.substr(0, img_path.find_last_of(".")) + ".elf";
+            load_symbols(elf_path.c_str());
+        }
     }
 
     // 4. Verilator 初始化
@@ -72,6 +77,8 @@ void init_all(int argc, char **argv){
         init_difftest(diff_so_file, img_size, guest_mem);
         printf("[NPC] DiffTest enabled using: %s\n", diff_so_file);
     }
+
+    
 }
 
 void reset_npc() {
