@@ -17,6 +17,10 @@ static const char* find_symbol(paddr_t addr){
         if(addr >= symbols[i].addr && addr < symbols[i].addr + symbols[i].size){
             return symbols[i].name;
         }
+    
+        if(symbols[i].addr == addr){
+            return symbols[i].name;
+        }
     }
     return "???";
 }
