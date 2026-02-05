@@ -37,7 +37,7 @@ module top(
     // ----PC logic----
     wire [31:0] pc_plus4    = pc_reg + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
-    next_pc     = pc_src ? jalr_target : pc_plus4;
+    assign      next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
