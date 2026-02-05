@@ -60,7 +60,7 @@ module top(
         .rs1_addr(rs1_addr),
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
-        .imm(imm),
+        //.imm(imm),
         .alu_op(alu_op),
         .reg_write_en(reg_write_en),
         .alu_in1(alu_in1),
