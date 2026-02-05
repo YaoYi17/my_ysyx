@@ -92,14 +92,16 @@ module top(
     always @(*) begin
         mem_rdata = raw_rdata;
         reg [15:0] half_data;
-        reg [7:0]  byte_data;
+        reg [7:0] byte_data;
         half_data = 16'b0;
         byte_data = 8'b0;
-        
+
         case(mem_type)
-            `MEM_TYPE_WORD: mem_rdata = raw_rdata;
+            `MEM_TYPE_WORD: begin
+                mem_rdata = raw_rdata;
+            end
+
             `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
-                reg [15:0] half_data;
                 half_data = alu_res[1] ? raw_rdata[31:16] : raw_rdata[15:0];
                 if (mem_type == `MEM_TYPE_HALF)
                     mem_rdata = {{16{half_data[15]}}, half_data};
@@ -107,7 +109,6 @@ module top(
                     mem_rdata = {16'b0, half_data};
             end
             `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
-                reg [7:0] byte_data;
                 case(alu_res[1:0])
                     2'b00: byte_data = raw_rdata[7:0];
                     2'b01: byte_data = raw_rdata[15:8];
