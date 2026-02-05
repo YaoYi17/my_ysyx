@@ -82,6 +82,8 @@ extern "C" void cpu_exec(uint64_t n) {
         if (dump_wave && tfp) tfp->dump(main_time++);
 
         if(ftrace_enabled && top->pc != last_pc){
+            uint32_t opcode = top->inst & 0x7f;
+            
             if(opcode == 0x6f || opcode == 0x67){
                 decode_and_ftrace(top->pc, top->inst, top->next_pc);
             }
