@@ -72,6 +72,8 @@ void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){
 }
 
 extern "C" void cpu_exec(uint64_t n) {
+    static uint32_t last_pc = 0;
+
     for (; n > 0; n--) {
         top->clk = 0; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
@@ -79,8 +81,11 @@ extern "C" void cpu_exec(uint64_t n) {
         top->clk = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
 
-        if(ftrace_enabled){
-            decode_and_ftrace(top->pc, top->inst, top->next_pc);
+        if(ftrace_enabled && top->pc != last_pc){
+            if(opcode == 0x6f || opcode == 0x67){
+                decode_and_ftrace(top->pc, top->inst, top->next_pc);
+            }
+            last_pc = top->pc;
         }
 
         cycles_count++;
