@@ -20,7 +20,7 @@ module top(
 );
     reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
-    wire [31:0] rs1_data, rs2_data, imm;
+    wire [31:0] rs1_data, rs2_data; //imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
     wire [3:0]  alu_op;
     wire        reg_write_en;
