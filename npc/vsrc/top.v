@@ -10,13 +10,17 @@ module top(
     input rst,
     output [31:0] pc,
     output pc_src_debug,
+
+    output [31:0] inst,
+    output [31:0] next_pc,
+
     output [31:0] rs1_data_debug,
     output [31:0] a0_debug, // 添加 a0 调试输出
     output [31:0] gpr [15:0]
 );
     reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
-    wire [31:0] rs1_data, rs2_data, imm;
+    wire [31:0] rs1_data, rs2_data; //imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
     wire [3:0]  alu_op;
     wire        reg_write_en;
@@ -33,7 +37,6 @@ module top(
     // ----PC logic----
     wire [31:0] pc_plus4    = pc_reg + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
-    wire [31:0] next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -45,7 +48,7 @@ module top(
 
     // ---- 取指 ----
     assign pc = pc_reg;
-    wire [31:0] inst;
+    assign next_pc = pc_src ? jalr_target : pc_plus4;
     assign inst = pmem_read(pc_reg);
 
     // ---- 译码 (IDU) ----
@@ -57,7 +60,7 @@ module top(
         .rs1_addr(rs1_addr),
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
-        .imm(imm),
+        //.imm(imm),
         .alu_op(alu_op),
         .reg_write_en(reg_write_en),
         .alu_in1(alu_in1),
@@ -87,10 +90,19 @@ module top(
 
     // 读内存：处理符号位扩展 (LB/LH/LW)
     always @(*) begin
+        reg [15:0] half_data;
+        reg [7:0] byte_data;
+
+        mem_rdata = raw_rdata;
+        half_data = 16'b0;
+        byte_data = 8'b0;
+
         case(mem_type)
-            `MEM_TYPE_WORD: mem_rdata = raw_rdata;
+            `MEM_TYPE_WORD: begin
+                mem_rdata = raw_rdata;
+            end
+
             `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
-                reg [15:0] half_data;
                 half_data = alu_res[1] ? raw_rdata[31:16] : raw_rdata[15:0];
                 if (mem_type == `MEM_TYPE_HALF)
                     mem_rdata = {{16{half_data[15]}}, half_data};
@@ -98,13 +110,12 @@ module top(
                     mem_rdata = {16'b0, half_data};
             end
             `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
-                reg [7:0] byte_data;
                 case(alu_res[1:0])
                     2'b00: byte_data = raw_rdata[7:0];
                     2'b01: byte_data = raw_rdata[15:8];
                     2'b10: byte_data = raw_rdata[23:16];
                     2'b11: byte_data = raw_rdata[31:24];
-                    default: mem_rdata = 32'b0;
+                    default: byte_data = 8'b0;
                 endcase
                 if (mem_type == `MEM_TYPE_BYTE)
                     mem_rdata = {{24{byte_data[7]}}, byte_data};
@@ -145,7 +156,7 @@ module top(
 
     always @(posedge clk) begin
         if (!rst && mem_we) begin
-        pmem_write(alu_res, wdata, wmask);
+        pmem_write(alu_res, wdata, {4'b0,wmask});
     end
 end
 
@@ -181,7 +192,7 @@ end
 
     always @(posedge clk) begin
         if(!rst) begin
-            trace_inst(pc_reg, inst, pc_plus4);
+            trace_inst(pc_reg, inst, next_pc);
             if(mem_we || mem_re) begin
             trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
             end

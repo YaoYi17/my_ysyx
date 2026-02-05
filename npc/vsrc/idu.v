@@ -8,7 +8,7 @@ module idu(
     output [3:0]  rs1_addr, 
     output [3:0]  rs2_addr,
     output [3:0]  rd_addr,
-    output reg [31:0] imm,
+    //output reg [31:0] imm,
     output reg [3:0]  alu_op,
     output reg        reg_write_en,
     output reg [31:0] alu_in1,
@@ -23,6 +23,7 @@ module idu(
     wire [6:0] funct7 = inst[31:25];
     wire [2:0] funct3 = inst[14:12];
     wire [5:0] funct6 = inst[31:26];
+    reg [31:0] imm;
 
     assign rs1_addr = inst[18:15];
     assign rs2_addr = inst[23:20];

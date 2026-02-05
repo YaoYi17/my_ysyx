@@ -17,6 +17,10 @@ static const char* find_symbol(paddr_t addr){
         if(addr >= symbols[i].addr && addr < symbols[i].addr + symbols[i].size){
             return symbols[i].name;
         }
+    
+        if(symbols[i].addr == addr){
+            return symbols[i].name;
+        }
     }
     return "???";
 }
@@ -85,10 +89,11 @@ void init_ftrace(const char *elf_file) {
       symbols[symbol_count].addr = syms[i].st_value;
       symbols[symbol_count].size = syms[i].st_size;
       
-      Log("Ftrace: Loaded function [%s] at " FMT_PADDR ", size %zu", 
-          symbols[symbol_count].name, symbols[symbol_count].addr, symbols[symbol_count].size);
+      //Log("Ftrace: Loaded function [%s] at " FMT_PADDR ", size %zu", 
+      //    symbols[symbol_count].name, symbols[symbol_count].addr, symbols[symbol_count].size);
       
       symbol_count++;
+      //Log("Ftrace: Loaded [%s] at 0x%08x, size %d", symbols[symbol_count-1].name, (unsigned int)symbols[symbol_count-1].addr, (int)symbols[symbol_count-1].size);
     }
   }
 

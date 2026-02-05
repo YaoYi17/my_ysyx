@@ -2,6 +2,7 @@ include $(AM_HOME)/scripts/isa/riscv.mk
 include $(AM_HOME)/scripts/platform/npc.mk
 
 COMMON_CFLAGS += -march=rv32e_zicsr -mabi=ilp32e
+ASFLAGS       += -march=rv32e_zicsr -mabi=ilp32e
 LDFLAGS       += -melf32lriscv
 
 AM_SRCS += riscv/npc/libgcc/div.S \
@@ -11,3 +12,4 @@ AM_SRCS += riscv/npc/libgcc/div.S \
            riscv/npc/libgcc/unused.c
 
 
+NPC_EXE = $(NPC_HOME)/obj_dir/Vtop

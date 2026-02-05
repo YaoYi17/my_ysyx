@@ -77,11 +77,21 @@ void load_symbols(const char *elf_file) {
 }
 
 const char* get_func_name(uint32_t addr) {
-    for (const auto &sym : symbol_table) {
-        if (sym.size > 0 && 
-            addr >= sym.addr && 
-            addr < sym.addr + sym.size) {
-            return sym.name;
+    int best_idx = -1;
+    uint32_t closest_addr = 0;
+
+    for (size_t i = 0; i < symbol_table.size(); i++) {
+        if (addr >= symbol_table[i].addr){
+            if(best_idx == -1 || symbol_table[i].addr > closest_addr){
+                closest_addr = symbol_table[i].addr;
+                best_idx = i;
+            }
+        }
+    }
+
+    if (best_idx != -1){
+        if(addr - closest_addr < 0x1000){
+            return symbol_table[best_idx].name;
         }
     }
     return "???";
@@ -90,36 +100,34 @@ const char* get_func_name(uint32_t addr) {
 
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
 
+    uint32_t rd = (inst >> 7) & 0x1f;
+    uint32_t rs1 = (inst >> 15) & 0x1f;
+    uint32_t opcode = inst & 0x7f;
+
     bool is_call = false;
     bool is_ret  = false;
-    uint32_t call_target = 0;
+    //uint32_t call_target = 0;
 
     // jal / jalr 是调用
-    if (strcmp(insn->mnemonic, "jal") == 0 || strcmp(insn->mnemonic, "jalr") == 0) {
+    if ((strcmp(insn->mnemonic, "jal") == 0 || strcmp(insn->mnemonic, "jalr") == 0) && rd == 1) {
         is_call = true;
-        call_target = target_addr;
     }
 
     // ret 判断：标准 riscv32 ret 是 jalr x0, ra, 0 → 机器码 0x00008067
-    if ((inst & 0x000fffff) == 0x00008067) {   // jalr x0, 0(ra)
+    if (opcode == 0x67 && rd == 0 && rs1 == 1) {   // jalr x0, 0(ra)
         is_ret = true;
     }
 
     if (is_call) {
-        const char* func = get_func_name(call_target);
-        if (strcmp(func, "???") != 0) {
-            printf("0x%08x: %*scall [%s@0x%08x]\n", 
-                   pc, ftrace_depth * 2, "", func, call_target);
-            ftrace_depth++;
-        }
+        const char* func = get_func_name(target_addr);
+        
+        printf("0x%08x: %*scall [%s@0x%08x]\n", pc, ftrace_depth * 2, "", func, target_addr);
+        ftrace_depth++;
     }
 
     if (is_ret) {
         const char* func = get_func_name(pc);
         if (ftrace_depth > 0) ftrace_depth--;
-        if (strcmp(func, "???") != 0) {
-            printf("0x%08x: %*sret  [%s]\n", 
-                   pc, ftrace_depth * 2, "", func);
-        }
+        printf("0x%08x: %*sret  [%s]\n", pc, ftrace_depth * 2, "", func);
     } 
 }
