@@ -1,5 +1,7 @@
 #include "common.h"
 
+extern bool ftrace_enabled;
+
 #define MAX_IRINGBUF 16
 typedef struct {
     uint32_t pc;
