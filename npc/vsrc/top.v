@@ -37,7 +37,6 @@ module top(
     // ----PC logic----
     wire [31:0] pc_plus4    = pc_reg + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
-    assign      next_pc     = pc_src ? jalr_target : pc_plus4;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -91,6 +90,7 @@ module top(
 
     // 读内存：处理符号位扩展 (LB/LH/LW)
     always @(*) begin
+        mem_rdata = raw_rdata;
         case(mem_type)
             `MEM_TYPE_WORD: mem_rdata = raw_rdata;
             `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
@@ -149,7 +149,7 @@ module top(
 
     always @(posedge clk) begin
         if (!rst && mem_we) begin
-        pmem_write(alu_res, wdata, wmask);
+        pmem_write(alu_res, wdata, {4'b0,wmask});
     end
 end
 
@@ -185,7 +185,7 @@ end
 
     always @(posedge clk) begin
         if(!rst) begin
-            trace_inst(pc_reg, inst, pc_plus4);
+            trace_inst(pc_reg, inst, next_pc);
             if(mem_we || mem_re) begin
             trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
             end
