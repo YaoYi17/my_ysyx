@@ -91,6 +91,11 @@ module top(
     // 读内存：处理符号位扩展 (LB/LH/LW)
     always @(*) begin
         mem_rdata = raw_rdata;
+        reg [15:0] half_data;
+        reg [7:0]  byte_data;
+        half_data = 16'b0;
+        byte_data = 8'b0;
+        
         case(mem_type)
             `MEM_TYPE_WORD: mem_rdata = raw_rdata;
             `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
