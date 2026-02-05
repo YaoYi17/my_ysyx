@@ -10,6 +10,10 @@ module top(
     input rst,
     output [31:0] pc,
     output pc_src_debug,
+
+    output [31:0] inst,
+    output [31:0] next_pc,
+
     output [31:0] rs1_data_debug,
     output [31:0] a0_debug, // 添加 a0 调试输出
     output [31:0] gpr [15:0]
@@ -45,7 +49,7 @@ module top(
 
     // ---- 取指 ----
     assign pc = pc_reg;
-    wire [31:0] inst;
+    assign next_pc = pc_src ? jalr_target : pc_plus4;
     assign inst = pmem_read(pc_reg);
 
     // ---- 译码 (IDU) ----
