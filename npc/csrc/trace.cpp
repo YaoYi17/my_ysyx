@@ -25,7 +25,7 @@ extern "C" void trace_inst(int pc, int inst, int next_pc) {
     uint32_t opcode = (uint32_t)inst & 0x7f;
     bool is_jump = (opcode == 0x6f || opcode == 0x67);
 
-    if(!trace_on && !handle_ftrace) return;
+    if(!trace_on && !ftrace_enabled) return;
 
     cs_insn *insn;
     size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, (uint32_t)pc, 0, &insn);
