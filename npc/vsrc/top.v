@@ -108,7 +108,7 @@ module top(
                     2'b01: byte_data = raw_rdata[15:8];
                     2'b10: byte_data = raw_rdata[23:16];
                     2'b11: byte_data = raw_rdata[31:24];
-                    default: mem_rdata = 32'b0;
+                    default: byte_data = 8'b0;
                 endcase
                 if (mem_type == `MEM_TYPE_BYTE)
                     mem_rdata = {{24{byte_data[7]}}, byte_data};
