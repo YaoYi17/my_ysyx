@@ -61,12 +61,15 @@ void difftest_step(){
     checkregs(&ref_regs, top->pc);
 }
 
-void decode_and_ftrace(uint32_t pc, uint32_t inst){ 
+void decode_and_ftrace(uint32_t pc){ 
+    uint32_t inst = pmem_read(pc);
+
     cs_insn *insn = NULL;
 
     size_t count = cs_disasm(capstone_handle, (uint8_t *)&inst, 4, pc, 1, &insn);
     if(count > 0){
-        uint32_t target_addr = top->next_pc;
+        uint32_t target_addr = 0;
+        
         handle_ftrace(pc, inst, insn, target_addr);
         cs_free(insn, count);
     }
@@ -81,7 +84,7 @@ extern "C" void cpu_exec(uint64_t n) {
         if (dump_wave && tfp) tfp->dump(main_time++);
 
         if(ftrace_enabled){
-            decode_and_ftrace(top->pc,top->inst);
+            decode_and_ftrace(top->pc);
         }
 
         cycles_count++;
