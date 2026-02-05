@@ -93,6 +93,7 @@ void init_ftrace(const char *elf_file) {
           symbols[symbol_count].name, symbols[symbol_count].addr, symbols[symbol_count].size);
       
       symbol_count++;
+      Log("Ftrace: Loaded [%s] at 0x%08x, size %d", symbols[symbol_count-1].name, (unsigned int)symbols[symbol_count-1].addr, (int)symbols[symbol_count-1].size);
     }
   }
 
