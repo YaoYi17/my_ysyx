@@ -126,6 +126,13 @@ endmenu
 
 menu "Testing and Debugging"
 
+config ETRACE
+  bool "Enable exception trace(Etrace)"
+  default n
+  help 
+    Log all exception/interrupt events, including cause, EPC and return address.
+    This is useful for debugging trap handling and context switching.
+    
 config WATCHPOINT
   bool "Enable watchpoint"
   default n

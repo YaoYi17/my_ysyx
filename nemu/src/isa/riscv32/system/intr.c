@@ -21,6 +21,10 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {
    */
   cpu.csr.mepc = epc;
   cpu.csr.mcause = NO;
+#ifdef CONFIG_ETRACE
+  log_write("[ETRACE]: %s at pc = " FMT_WORD " , mcause = " FMT_WORD "\n", (NO == 11 ? "yield/ecall" : "unknown exception"), epc, NO);
+#endif
+
   return cpu.csr.mtvec;
 }
 
