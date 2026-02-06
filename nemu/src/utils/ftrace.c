@@ -2,6 +2,8 @@
 #include <elf.h>
 #include <ftrace.h>
 
+#ifdef CONFIG_FTRACE
+
 typedef struct { 
     char name[64];
     paddr_t addr;
@@ -115,3 +117,5 @@ void ftrace_record(paddr_t pc, paddr_t target, bool is_return) {
         depth++;
     }
 }
+
+#endif

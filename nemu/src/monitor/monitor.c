@@ -132,9 +132,11 @@ void init_monitor(int argc, char *argv[]) {
   /* Initialize the simple debugger. */
   init_sdb();
 
-  if(elf_file != NULL){
-    init_ftrace(elf_file);
-  }
+  IFDEF(CONFIG_FTRACE,{
+    if(elf_file != NULL){
+      init_ftrace(elf_file);
+    }
+  });
 
   IFDEF(CONFIG_ITRACE, init_disasm());
 
