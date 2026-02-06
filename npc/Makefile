@@ -1,31 +1,55 @@
 TOPNAME = top
-NXDC_FILES = constr/${TOPNAME}.nxdc
+
+NXDC_FILES  ?= constr/${TOPNAME}.nxdc
+IMG         ?=
+ARGS        ?=
+
+NEMU_HOME   ?= $(abspath ../nemu)
+NEMU_SO      = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
+
 INC_PATH = $(abspath ./csrc/include)
 VSRC_PATH = $(abspath ./vsrc)
 
 VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
-CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
-C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
-SOURCES = $(C_SOURCES) $(CPP_SOURCES)
+CPP_SOURCES     = $(shell find $(abspath ./csrc) -name "*.cpp")
+C_SOURCES       = $(shell find $(abspath ./csrc) -name "*.c")
+SOURCES         = $(C_SOURCES) $(CPP_SOURCES)
 
-NEMU_HOME ?= $(abspath ../nemu)
-NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 
 VERILATOR = verilator
 
-VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
-	--build -j 4 \
-	--x-assign fast --x-initial fast \
-	--Mdir $(abspath ./obj_dir) \
+VERILATOR_FLAGS_BASE = \
+	-Wall \
+	-Wno-fatal \
+	-O3 \
+	--cc \
+	--exe \
+	--trace \
+	--build \
+	-j 4 \
+	--x-assign fast \
+	--x-initial fast \
+	--top-module $(TOPNAME) \
+	--Mdir $(OBJ_DIR)
+
+VERILATOR_INC = \
 	-I$(VSRC_PATH) \
-	$(addprefix -I, $(INC_PATH)) \
-	-CFLAGS "-I$(INC_PATH) -DNEMU_SO_PATH='\"$(NEMU_SO)\"'" \
-	-LDFLAGS "-lreadline -lcapstone -ldl"
+	-I$(INC_PATH) \
 
-IMG ?= 
+VERILATOR_CFLAGS = \
+	-I$(INC_PATH) \
+	-DNEMU_SO_PATH='"$(NEMU_SO)"'
 
-ARGS ?= 
+VERILATOR_LDFLAGS = \
+	-lreadline \
+	-lcapstone \
+	-ldl
+
+VERILATOR_FLAGS = $(VERILATOR_FLAGS_BASE) \
+	              $(VERILATOR_INC) \
+				  -CFLAGS "$(VERILATOR_CFLAGS)" \
+				  -LDFLAGS "$(VERILATOR_LDFLAGS)"
 
 
 all:sim
