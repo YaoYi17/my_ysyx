@@ -124,9 +124,15 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000001 ????? ????? 010 ????? 01100 11", mulhsu , R, R(rd) = ((uint64_t)src2) >> 32);
   INSTPAT("0000001 ????? ????? 011 ????? 01100 11", mulhu  , R, R(rd) = ((uint64_t)src1 * (uint64_t)src2) >> 32);
 
-  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
-  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src2; R(rd) = temp);
-  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , N, s->dnpc = isa_raise_intr(11, s->pc));
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw, I, \
+    word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = src1; R(rd) = temp);
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
+
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall, N, { \
+    IFDEF(CONFIG_ETRACE, log_write("etrace: ecall (yield) at pc = " FMT_WORD "\n", s->pc)); \
+    s->dnpc = isa_raise_intr(11, s->pc); \
+});
+
   INSTPAT("0011000 00010 00000 000 00000 11100 11", mret   , N, { IFDEF(CONFIG_ETRACE ,log_write("etrace: mret at pc = " FMT_WORD ", return to mepc = " FMT_WORD "\n", 
             s->pc, cpu.csr.mepc));s->dnpc = cpu.csr.mepc;});
 
