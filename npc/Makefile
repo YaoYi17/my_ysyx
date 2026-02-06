@@ -11,7 +11,7 @@ INC_PATH     = $(abspath ./csrc/include)
 VSRC_PATH    = $(abspath ./vsrc)
 OBJ_DIR      = $(abspath ./obj_dir)
 
-VERILOG_SOURCES = $(shell find $(VSRC_PATH) -name "*.v")
+VERILOG_SOURCES = $(shell find $(VSRC) -name "*.v")
 CPP_SOURCES     = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES       = $(shell find $(abspath ./csrc) -name "*.c")
 CSOURCES         = $(C_SOURCES) $(CPP_SOURCES)
@@ -67,7 +67,6 @@ run: sim
 #@echo "Write this Makefile by your self."
 
 clean:
-	rm -rf obj_dir
-	rm -f  *.vcd 
+	rm -rf $(OBJ_DIR) *.vcd
 	
 include ../Makefile
