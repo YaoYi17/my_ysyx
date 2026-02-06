@@ -54,6 +54,16 @@ static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_
   }
 }
 
+static word_t* csr_array(int nr){
+  switch (nr){
+    case 0x300: return &cpu.csr.mstatus;
+    case 0x305: return &cpu.csr.mtvec;
+    case 0x341: return &cpu.csr.mepc;
+    case 0x342: return &cpu.csr.mcause;
+    default: panic("unsupported csr number = %x", nr);return NULL;
+  }
+}
+
 static int decode_exec(Decode *s) {
   s->dnpc = s->snpc;
 
@@ -113,6 +123,11 @@ static int decode_exec(Decode *s) {
   INSTPAT("??????? ????? ????? 110 ????? 00100 11", ori    , I, R(rd) = src1 | imm);
   INSTPAT("0000001 ????? ????? 010 ????? 01100 11", mulhsu , R, R(rd) = ((uint64_t)src2) >> 32);
   INSTPAT("0000001 ????? ????? 011 ????? 01100 11", mulhu  , R, R(rd) = ((uint64_t)src1 * (uint64_t)src2) >> 32);
+
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src2; R(rd) = temp);
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , N, s->dnpc = isa_raise_intr(11, s->pc));
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret   , N, s->dnpc = cpu.csr.mepc);
 
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
   INSTPAT("??????? ????? ????? ??? ????? ????? ??", inv    , N, INV(s->pc));
