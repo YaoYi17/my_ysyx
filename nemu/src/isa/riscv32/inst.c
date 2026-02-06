@@ -19,6 +19,8 @@
 #include <cpu/decode.h>
 #include <ftrace.h>
 
+extern FILE *log_fp;
+
 #define R(i) gpr(i)
 #define Mr vaddr_read
 #define Mw vaddr_write
@@ -128,13 +130,25 @@ static int decode_exec(Decode *s) {
     word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = src1; R(rd) = temp);
   INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
 
-  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall, N, { \
-    IFDEF(CONFIG_ETRACE, log_write("etrace: ecall (yield) at pc = " FMT_WORD "\n", s->pc)); \
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall, N, { 
+    IFDEF(CONFIG_ETRACE, { \
+      if (log_fp != NULL) { \
+        fprintf(log_fp, "etrace: ecall (yield) at pc = " FMT_WORD "\n", s->pc); \
+        fflush(log_fp); \
+      } \
+    }); \
     s->dnpc = isa_raise_intr(11, s->pc); \
 });
 
-  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret   , N, { IFDEF(CONFIG_ETRACE ,log_write("etrace: mret at pc = " FMT_WORD ", return to mepc = " FMT_WORD "\n", 
-            s->pc, cpu.csr.mepc));s->dnpc = cpu.csr.mepc;});
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret , N, { \
+    IFDEF(CONFIG_ETRACE, { \
+      if (log_fp != NULL) { \
+        fprintf(log_fp, "etrace: mret at pc = " FMT_WORD ", return to mepc = " FMT_WORD "\n", s->pc, cpu.csr.mepc); \
+        fflush(log_fp); \
+      } \
+    }); \
+    s->dnpc = cpu.csr.mepc; \
+});
 
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
   INSTPAT("??????? ????? ????? ??? ????? ????? ??", inv    , N, INV(s->pc));
