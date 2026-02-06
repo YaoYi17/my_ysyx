@@ -19,8 +19,13 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {
   /* TODO: Trigger an interrupt/exception with ``NO''.
    * Then return the address of the interrupt/exception vector.
    */
+  cpu.csr.mepc = epc;
+  cpu.csr.mcause = NO;
+#ifdef CONFIG_ETRACE
+  log_write("[ETRACE]: %s at pc = " FMT_WORD " , mcause = " FMT_WORD "\n", (NO == 11 ? "yield/ecall" : "unknown exception"), epc, NO);
+#endif
 
-  return 0;
+  return cpu.csr.mtvec;
 }
 
 word_t isa_query_intr() {
