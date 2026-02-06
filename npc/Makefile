@@ -1,4 +1,4 @@
-TOPNAME = top
+TOPNAME      = top
 
 NXDC_FILES  ?= constr/${TOPNAME}.nxdc
 IMG         ?=
@@ -7,13 +7,14 @@ ARGS        ?=
 NEMU_HOME   ?= $(abspath ../nemu)
 NEMU_SO      = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
-INC_PATH = $(abspath ./csrc/include)
-VSRC_PATH = $(abspath ./vsrc)
+INC_PATH     = $(abspath ./csrc/include)
+VSRC_PATH    = $(abspath ./vsrc)
+OBJ_DIR      = $(abspath ./obj_dir)
 
-VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
+VERILOG_SOURCES = $(shell find $(VSRC_PATH) -name "*.v")
 CPP_SOURCES     = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES       = $(shell find $(abspath ./csrc) -name "*.c")
-SOURCES         = $(C_SOURCES) $(CPP_SOURCES)
+CSOURCES         = $(C_SOURCES) $(CPP_SOURCES)
 
 
 
@@ -35,7 +36,7 @@ VERILATOR_FLAGS_BASE = \
 
 VERILATOR_INC = \
 	-I$(VSRC_PATH) \
-	-I$(INC_PATH) \
+	-I$(INC_PATH) 
 
 VERILATOR_CFLAGS = \
 	-I$(INC_PATH) \
@@ -51,17 +52,18 @@ VERILATOR_FLAGS = $(VERILATOR_FLAGS_BASE) \
 				  -CFLAGS "$(VERILATOR_CFLAGS)" \
 				  -LDFLAGS "$(VERILATOR_LDFLAGS)"
 
+.PHONY: all sim run clean
 
 all:sim
 #@echo "Write this Makefile by your self."
 
-sim:$(VERILOG_SOURCES) $(SOURCES)
+sim:$(VERILOG_SOURCES) $(CSOURCES)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 
-	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)
+	$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(CSOURCES) 
 
 run: sim
-		$(abspath ./obj_dir/V$(TOPNAME)) $(ARGS) $(IMG)
+		$(OBJ_DIR)/V$(TOPNAME) $(ARGS) $(IMG)
 #@echo "Write this Makefile by your self."
 
 clean:
