@@ -189,7 +189,7 @@ end
             `WB_ALU:final_wb_data = alu_res;
             `WB_PC :final_wb_data = pc_plus4;
             `WB_MEM:final_wb_data = mem_rdata;
-            `WB_CSR:final_wb_data = rdata; // rd = 旧 CSR 值
+            `WB_CSR:final_wb_data = csr_rdata; // rd = 旧 CSR 值
             default:final_wb_data = alu_res;
         endcase
     end
