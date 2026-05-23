@@ -20,7 +20,11 @@ module idu(
     output reg [2:0]  mem_type,       // 0: word, 1: half, 2: byte
 
     output reg [11:0] csr_addr,
-    output reg        csr_write_en
+    output reg        csr_write_en,
+
+    output reg        ecall_taken,
+    output reg        mret_taken,
+    output reg [2:0]  csr_funct3
 );
     wire [6:0] opcode = inst[6:0];
     wire [6:0] funct7 = inst[31:25];
@@ -54,6 +58,10 @@ module idu(
 
         csr_addr       = 12'b0;
         csr_write_en   = 1'b0;
+
+        ecall_taken    = 1'b0;
+        mret_taken     = 1'b0;
+        csr_funct3     = 3'b0;
 
         case(opcode)
             `OP_I_IMM:begin 
@@ -179,11 +187,20 @@ module idu(
                 alu_op = `ALU_OP_ADD;
             end
             `OP_SYSEMTE:begin
-                if(inst == 32'h00100073) begin
+                if(inst == 32'h00100073) begin //ebreak
                     set_npc_state(0);
                 end
-                else if(funct3 == `F3_CSRRS) begin
+                else if(inst == 32'h00000073) begin //ecall
+                    ecall_taken  = 1'b1;
+                    csr_write_en = 1'b1;
+                    csr_addr     = `CSR_MEPC;
+                end
+                else if(inst == 32'h30200073) begin //mret
+                    mret_taken = 1'b1;
+                end
+                else if(funct3 == `F3_CSRRS || funct3 == `F3_CSRRW) begin
                     csr_addr     = inst[31:20];
+                    csr_funct3   = funct3;
                     csr_write_en = (inst[19:15] != 4'b0);
                     reg_write_en = 1'b1;
                     alu_in1      = rs1_data;

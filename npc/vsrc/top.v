@@ -30,6 +30,15 @@ module top(
     wire [11:0] csr_addr;
     wire        csr_write_en;
 
+    wire        ecall_taken;
+    wire        mret_taken;
+    wire [2:0]  csr_funct3;
+
+    reg [31:0]  csr_mtvec;
+    reg [31:0]  csr_mepc;
+    reg [31:0]  csr_mcause;
+    reg [31:0]  csr_mstatus;
+
     //wire [31:0] mem_addr;
     //wire [31:0] mem_wdata;
     wire        mem_we;
@@ -51,7 +60,9 @@ module top(
 
     // ---- 取指 ----
     assign pc = pc_reg;
-    assign next_pc = pc_src ? jalr_target : pc_plus4;
+    wire [31:0] next_pc = ecall_taken ? csr_mtvec :
+                      mret_taken  ? csr_mepc  :
+                      pc_src      ? jalr_target : pc_plus4;
     assign inst = pmem_read(pc_reg);
 
     // ---- 译码 (IDU) ----
@@ -74,7 +85,10 @@ module top(
         .mem_read_en(mem_re),
         .mem_type(mem_type),
         .csr_addr(csr_addr),
-        .csr_write_en(csr_write_en)
+        .csr_write_en(csr_write_en),
+        .ecall_taken(ecall_taken),
+        .mret_taken(mret_taken),
+        .csr_funct3(csr_funct3)
     );
 
     // ---- mcycle 计数器 ----
@@ -86,12 +100,19 @@ module top(
 
     // ---- CSR 读 ----
     wire [31:0] csr_rdata;
-    assign csr_rdata = (csr_addr == `CSR_MCYCLE)  ? mcycle[31:0] : 
-                       (csr_addr == `CSR_MCYCLEH) ? mcycle[63:32]:
+    assign csr_rdata = (csr_addr == `CSR_MCYCLE)    ? mcycle[31:0] : 
+                       (csr_addr == `CSR_MCYCLEH)   ? mcycle[63:32]:
+                       (csr_addr == `CSR_MVENDORID) ? 32'h79737978 :
+                       (csr_addr == `CSR_MARCHID)   ? 32'h0150be98 :
+                       (csr_addr == `CSR_MTVEC)     ? csr_mtvec    :
+                       (csr_addr == `CSR_MEPC)      ? csr_mepc     :
+                       (csr_addr == `CSR_MCAUSE)    ? csr_mcause   :
+                       (csr_addr == `CSR_MSTATUS)   ? csr_mstatus  :
                        32'b0;
 
     // ---- ALU in2 覆盖(CSR 指令时用 csr_rdata 代替) ----
-    wire [31:0] alu_in2_actual = (wb_src == `WB_CSR) ? csr_rdata : alu_in2;
+    wire is_csrrw = (csr_funct3 == `F3_CSRRW) && (wb_src == `WB_CSR);
+    wire [31:0] alu_in2_actual = is_csrrw ? 32'b0: (wb_src == `WB_CSR) ? csr_rdata : alu_in2;
 
     // ---- 执行 (ALU) ----
     alu my_alu(
@@ -196,10 +217,18 @@ end
 
     // ---- CSR 写 ----
     always @(posedge clk) begin
-        if (!rst && csr_write_en) begin
+        if (!rst && ecall_taken) begin
+            csr_mepc   <= pc_reg;
+            csr_mcause <= 32'd11;
+        end
+        else if (!rst && csr_write_en) begin
             case (csr_addr)
                 `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
                 `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                `CSR_MTVEC:   csr_mtvec     <= alu_res;
+                `CSR_MEPC:    csr_epc       <= alu_res;
+                `CSR_MCAUSE:  csr_mcause    <= alu_res;
+                `CSR_MSTATUS: csr_mstatus   <= alu_res;
                 default:;
             endcase
         end
