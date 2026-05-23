@@ -50,6 +50,7 @@ Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
 
   c->mepc    = (uintptr_t)entry;
   c->mstatus = 0x00001800;
+  c->gpr[10] = (uintptr_t)arg;
   c->gpr[2]  = (uintptr_t)kstack.end;
 
   return c;
