@@ -60,7 +60,7 @@ module top(
 
     // ---- 取指 ----
     assign pc = pc_reg;
-    wire [31:0] next_pc = ecall_taken ? csr_mtvec :
+    assign [31:0] next_pc = ecall_taken ? csr_mtvec :
                       mret_taken  ? csr_mepc  :
                       pc_src      ? jalr_target : pc_plus4;
     assign inst = pmem_read(pc_reg);
@@ -226,7 +226,7 @@ end
                 `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
                 `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
                 `CSR_MTVEC:   csr_mtvec     <= alu_res;
-                `CSR_MEPC:    csr_epc       <= alu_res;
+                `CSR_MEPC:    csr_mepc       <= alu_res;
                 `CSR_MCAUSE:  csr_mcause    <= alu_res;
                 `CSR_MSTATUS: csr_mstatus   <= alu_res;
                 default:;
