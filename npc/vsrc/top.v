@@ -60,7 +60,7 @@ module top(
 
     // ---- 取指 ----
     assign pc = pc_reg;
-    assign [31:0] next_pc = ecall_taken ? csr_mtvec :
+    assign next_pc = ecall_taken ? csr_mtvec :
                       mret_taken  ? csr_mepc  :
                       pc_src      ? jalr_target : pc_plus4;
     assign inst = pmem_read(pc_reg);
