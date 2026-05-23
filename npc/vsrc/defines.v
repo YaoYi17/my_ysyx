@@ -79,4 +79,11 @@
 `define ALU_OP_LUI  4'b1001
 `define ALU_OP_SRA  4'b1010
 
+`define WB_CSR     2'b11
 
+`define F3_CSRRW   3'b001 
+`define F3_CSRRS   3'b010
+`define F3_CSRRC   3'b011
+
+`define CSR_MCYCLE  12'hB00
+`define CSR_MCYCLEH 12'hB80

@@ -17,7 +17,10 @@ module idu(
     output reg [1:0]  wb_src,         // 0: ALU, 1: PC+4, 2: MEM
     output reg        mem_write_en,
     output reg        mem_read_en,
-    output reg [2:0]  mem_type       // 0: word, 1: half, 2: byte
+    output reg [2:0]  mem_type,       // 0: word, 1: half, 2: byte
+
+    output reg [11:0] csr_addr,
+    output reg        csr_write_en
 );
     wire [6:0] opcode = inst[6:0];
     wire [6:0] funct7 = inst[31:25];
@@ -38,16 +41,19 @@ module idu(
     wire [31:0] j_imm = {{11{inst[31]}}, inst[31], inst[19:12], inst[20], inst[30:21], 1'b0};
 
     always @* begin
-        imm          = 32'b0;
-        alu_op       = `ALU_OP_ADD; 
-        alu_in1      = 32'b0;
-        alu_in2      = 32'b0;
-        pc_src       = 1'b0;
-        wb_src       = `WB_ALU;
-        reg_write_en = 1'b0;
-        mem_write_en = 1'b0;
-        mem_read_en  = 1'b0;
-        mem_type     = 3'b0;
+        imm            = 32'b0;
+        alu_op         = `ALU_OP_ADD; 
+        alu_in1        = 32'b0;
+        alu_in2        = 32'b0;
+        pc_src         = 1'b0;
+        wb_src         = `WB_ALU;
+        reg_write_en   = 1'b0;
+        mem_write_en   = 1'b0;
+        mem_read_en    = 1'b0;
+        mem_type       = 3'b0;
+
+        csr_addr       = 12'b0;
+        csr_write_en   = 1'b0;
 
         case(opcode)
             `OP_I_IMM:begin 
@@ -173,7 +179,17 @@ module idu(
                 alu_op = `ALU_OP_ADD;
             end
             `OP_SYSEMTE:begin
-                if(inst == 32'h00100073) set_npc_state(0);
+                if(inst == 32'h00100073) begin
+                    set_npc_state(0);
+                end
+                else if(funct3 == `F3_CSRRS) begin
+                    csr_addr     = inst[31:20];
+                    csr_write_en = (inst[19:15] != 4'b0);
+                    reg_write_en = 1'b1;
+                    alu_in1      = rs1_data;
+                    alu_op       = `ALU_OP_OR;
+                    wb_src       = `WB_CSR;
+                end
             end
             default:;
         endcase
