@@ -27,6 +27,7 @@
 
 #ifdef CONFIG_ITRACE
 #define IRINGBUF_MAX 16
+
 typedef struct{
   char log[128];
 } ItraceNode;
@@ -58,6 +59,7 @@ static void exec_once(Decode *s, vaddr_t pc) {
   s->snpc = pc;
   isa_exec_once(s);
   cpu.pc = s->dnpc;
+  
 #ifdef CONFIG_ITRACE
   char *p = s->logbuf;
   p += snprintf(p, sizeof(s->logbuf), FMT_WORD ":", s->pc);
