@@ -132,7 +132,14 @@ config ETRACE
   help 
     Log all exception/interrupt events, including cause, EPC and return address.
     This is useful for debugging trap handling and context switching.
-    
+
+config FTRACE
+  bool "Enable function tracer (Ftrace)"
+  default n
+  help
+    Trace function calls and returns using ELF symbol information.
+    Requires -e/--elf to specify the ELF file.
+        
 config WATCHPOINT
   bool "Enable watchpoint"
   default n
