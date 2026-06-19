@@ -10,7 +10,7 @@ module alu(
 
     always@(*)begin
         case (alu_op)
-            `ALU_OP_ADD : alu_res = alu_in1 +   alu_in1;
+            `ALU_OP_ADD : alu_res = alu_in1 +   alu_in2;
             `ALU_OP_SUB : alu_res = alu_in1 -   alu_in2;
             `ALU_OP_SRL : alu_res = alu_in1 >> alu_in2[4:0];
             `ALU_OP_SLL : alu_res = alu_in1 << alu_in2[4:0];
