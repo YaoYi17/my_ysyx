@@ -51,7 +51,6 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
           break;
         }
         default:
-          // 删掉 panic，遇到不支持的格式只打印一个问号，防止系统崩溃
           *p++ = '?'; 
           break;
       } 
