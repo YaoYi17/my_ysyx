@@ -24,16 +24,30 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
   while (*f) {
     if (*f == '%') { 
       f++;
+      int zero_pad = 0;
+      int width = 0;
+      if (*f == '0'){zero_pad = 1; f++;}
+      while (*f >= '0' && *f <= '9'){width = width * 10 + (*f - '0'); f++;}
       switch (*f) {
         case 'd': {
           int n = va_arg(ap, int);
-          if (n == 0) { *p++ = '0'; } 
-          else {
-            if (n < 0) { *p++ = '-'; n = -n; }
-            char buf[32]; int i = 0;
-            while (n > 0) { buf[i++] = n % 10 + '0'; n /= 10; }
-            while (i > 0) { *p++ = buf[--i]; }
-          }
+          
+          char buf[32]; int i = 0;
+          int neg = 0;
+          if(n == 0){ buf[i++] = '0';}
+          else if (n < 0){neg = 1; n = -n;}
+
+          while (n > 0) { buf[i++] = n % 10 + '0'; n /= 10; }
+
+          int pad = width - i - neg;
+          char pad_ch = zero_pad ? '0' : ' ';
+
+          if (neg && zero_pad) {*p++ = '-'; neg = 0;}
+          while (pad-- > 0) { *p++ = pad_ch; }
+          if (neg) {*p++ = '-';}
+
+          while (i > 0) { *p++ = buf[--i]; }
+          
           break;
         }
         case 's': { 
@@ -51,7 +65,6 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
           break;
         }
         default:
-          // 删掉 panic，遇到不支持的格式只打印一个问号，防止系统崩溃
           *p++ = '?'; 
           break;
       } 

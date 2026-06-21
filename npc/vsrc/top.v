@@ -246,10 +246,10 @@ end
         .gpr(gpr)
     );
 
-    // ---- Debug 与 Trace ----
+    // ---- Debug and Trace ----
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
-    assign a0_debug = gpr[10]; // a0 对应寄存器 x10
+    assign a0_debug = gpr[10]; // a0 
 
     always @(posedge clk) begin
         if(!rst) begin

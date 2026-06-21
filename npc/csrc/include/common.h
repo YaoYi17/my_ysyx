@@ -21,7 +21,7 @@
     
 
 
-// 1. 仿真控制变量 (Engine/Main)
+// 1. 仿真控制变量
 extern Vtop *top;
 extern VerilatedVcdC* tfp;
 extern bool dump_wave;
@@ -45,12 +45,12 @@ long load_img(const char *img_file);
 void init_mem();
 void init_time();
 
-// 4. 指令追踪与符号 (Trace/Ftrace)
+// 4. Trace
 void load_symbols(const char *elf_file);
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr);
 void display_iringbuf();
 
-// 5. 仿真引擎接口 (Engine)
+// 5. Engine
 
 #ifdef __cplusplus
 extern "C" {
