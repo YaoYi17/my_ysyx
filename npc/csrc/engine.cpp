@@ -81,7 +81,7 @@ extern "C" void cpu_exec(uint64_t n) {
         top->clk = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
 
-        /*
+        
         if(ftrace_enabled && top->pc != last_pc){
             uint32_t opcode = top->inst & 0x7f;
 
@@ -90,14 +90,13 @@ extern "C" void cpu_exec(uint64_t n) {
             }
             last_pc = top->pc;
         }
-        */ 
+        
         cycles_count++;
         
         if(difftest_enabled && !is_ebreak_hit){
             difftest_step();
         }
 
-        // 检查 ebreak
         if (is_ebreak_hit) {
             print_summary();
             if(dump_wave && tfp) { tfp->close(); }
@@ -107,10 +106,9 @@ extern "C" void cpu_exec(uint64_t n) {
             
         }
 
-        // 检查监视点
         if (check_watchpoints()) {
             printf("[NPC] Execution halted due to watchpoint.\n");
-            return; // 发现变化，立即返回 sdb_mainloop
+            return; 
         }
     }
 }

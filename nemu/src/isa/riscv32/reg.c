@@ -39,12 +39,11 @@ word_t isa_reg_str2val(const char *s, bool *success){
   }
   
   const char *reg_name = s;
-  // 如果有$前缀，则跳过
   if (s[0] == '$') {
     reg_name = s + 1;
   }
   
-  // 查找寄存器
+
   for (int i = 0; i < 32; i++) {
     if (strcmp(reg_name, regs[i]) == 0) {
       *success = true;
@@ -52,13 +51,12 @@ word_t isa_reg_str2val(const char *s, bool *success){
     }
   }
   
-  // 特殊处理 pc 寄存器
+
   if (strcmp(reg_name, "pc") == 0) {
     *success = true;
     return cpu.pc;
   }
 
-  // 查找通用寄存器，循环次数改为动态长度
   for (int i = 0; i < ARRLEN(cpu.gpr); i++) {
     if (strcmp(reg_name, regs[i]) == 0) {
       *success = true;
@@ -66,7 +64,6 @@ word_t isa_reg_str2val(const char *s, bool *success){
     }
   }
   
-  // 未找到对应寄存器
   *success = false;
   return 0;
 }

@@ -3,7 +3,6 @@
 #include <getopt.h>
 
 bool is_batch_mode = false;
-
 bool trace_on = false;
 bool is_paused = false;
 csh capstone_handle;
@@ -36,6 +35,7 @@ void init_all(int argc, char **argv){
                 exit(-1);
         }
     }
+    
     // 1. Capstone 初始化
     if(cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK) {
         panic("Failed to initialize Capstone");
