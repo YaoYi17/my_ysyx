@@ -78,15 +78,19 @@ extern "C" void cpu_exec(uint64_t n) {
         top->clk = 0; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
+        uint32_t current_pc  = top->pc;
+        uint32_t current_inst = top->inst;
+        uint32_t current_npc  = top->next_pc;
+
         top->clk = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
 
         
         if(ftrace_enabled && top->pc != last_pc){
-            uint32_t opcode = top->inst & 0x7f;
+            uint32_t opcode = current_inst & 0x7f;
 
             if(opcode == 0x6f || opcode == 0x67){
-                decode_and_ftrace(top->pc, top->inst, top->next_pc);
+                decode_and_ftrace(current_pc, current_inst, current_npc);
             }
             last_pc = top->pc;
         }
