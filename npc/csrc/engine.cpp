@@ -72,7 +72,7 @@ void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){
 }
 
 extern "C" void cpu_exec(uint64_t n) {
-    //static uint32_t last_pc = 0;
+    static uint32_t last_pc = 0;
 
     for (; n > 0; n--) {
         top->clk = 0; top->eval();
