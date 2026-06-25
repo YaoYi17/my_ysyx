@@ -228,21 +228,28 @@ end
             csr_mcause  <= 32'b0;
             csr_mepc    <= 32'b0;
             csr_mstatus <= 32'h1800;
-        end
-        if (ecall_taken) begin
-            csr_mepc   <= pc_reg;
-            csr_mcause <= 32'd11;
-        end
-        else if (csr_write_en) begin
-            case (csr_addr)
-                `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
-                `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
-                `CSR_MTVEC:   csr_mtvec     <= alu_res;
-                `CSR_MEPC:    csr_mepc       <= alu_res;
-                `CSR_MCAUSE:  csr_mcause    <= alu_res;
-                `CSR_MSTATUS: csr_mstatus   <= alu_res;
-                default:;
-            endcase
+        end else begin
+            if (ecall_taken) begin
+                csr_mepc   <= pc_reg;
+                csr_mcause <= 32'd11;
+                csr_mstatus[7] <= csr_mstatus[3];
+                csr_mstatus[3] <= 1'b0;
+            end
+            if (mret_taken) begin
+                csr_mstatus[3] <= csr_mstatus[7];
+                csr_mstatus[7] <= 1'b1;
+            end
+            else if (csr_write_en) begin
+                case (csr_addr)
+                    `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+                    `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                    `CSR_MTVEC:   csr_mtvec     <= alu_res;
+                    `CSR_MEPC:    csr_mepc       <= alu_res;
+                    `CSR_MCAUSE:  csr_mcause    <= alu_res;
+                    `CSR_MSTATUS: csr_mstatus   <= alu_res;
+                    default:;
+                endcase
+            end
         end
     end
 

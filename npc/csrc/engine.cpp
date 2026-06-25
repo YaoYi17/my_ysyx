@@ -112,6 +112,15 @@ extern "C" void cpu_exec(uint64_t n) {
         if(difftest_enabled && !is_ebreak_hit){
             if(diff_skip){
                 diff_context_t ctx;
+                for (int i = 0; i < 16; i++) {
+                    ctx.gpr[i] = top->gpr[i];
+                }
+                ctx.pc = top->pc;
+                ctx.csr_mstatus = top->csr_mstatus_diff;
+                ctx.csr_mtvec   = top->csr_mtvec_diff;
+                ctx.csr_mepc    = top->csr_mepc_diff;
+                ctx.csr_mcause  = top->csr_mcause_diff;
+                
                 ref_difftest_regcpy(&ctx, true);
             }
             else{
