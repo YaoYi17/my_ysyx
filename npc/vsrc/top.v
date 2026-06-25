@@ -227,7 +227,7 @@ end
             csr_mtvec   <= 32'b0;
             csr_mcause  <= 32'b0;
             csr_mepc    <= 32'b0;
-            csr_mstatus <= 32'b0;
+            csr_mstatus <= 32'h1800;
         end
         if (ecall_taken) begin
             csr_mepc   <= pc_reg;
