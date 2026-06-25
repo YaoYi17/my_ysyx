@@ -111,7 +111,8 @@ extern "C" void cpu_exec(uint64_t n) {
         
         if(difftest_enabled && !is_ebreak_hit){
             if(diff_skip){
-                ref_difftest_regcpy();
+                diff_context_t ctx;
+                ref_difftest_regcpy(&ctx, true);
             }
             else{
                 difftest_step();
