@@ -34,11 +34,19 @@ __EXPORT void difftest_regcpy(void *dut, bool direction) {
       cpu.gpr[i] = ((uint32_t *)dut)[i];
     }
     cpu.pc = ((uint32_t *)dut)[16];
+    cpu.csr.mstatus = ((uint32_t *)dut)[17];
+    cpu.csr.mtvec   = ((uint32_t *)dut)[18];
+    cpu.csr.mepc    = ((uint32_t *)dut)[19];
+    cpu.csr.mcause  = ((uint32_t *)dut)[20];
   }else{
     for (int i = 0; i < 16; i++){
       ((uint32_t *)dut)[i] = cpu.gpr[i];
     }
     ((uint32_t *)dut)[16] = cpu.pc;
+    ((uint32_t *)dut)[17] = cpu.csr.mstatus;
+    ((uint32_t *)dut)[18] = cpu.csr.mtvec;
+    ((uint32_t *)dut)[19] = cpu.csr.mepc;
+    ((uint32_t *)dut)[20] = cpu.csr.mcause;
 
   }
 }

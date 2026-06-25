@@ -41,7 +41,31 @@ void checkregs(diff_context_t *ref_regs, uint32_t pc){
             mismatch = true;
         }
     }
+    uint32_t dut_mstatus = top->csr_mstatus_diff;
+    uint32_t dut_mtvec   = top->csr_mtvec_diff;
+    uint32_t dut_mepc    = top->csr_mepc_diff;
+    uint32_t dut_mcause  = top->csr_mcause_diff;
     
+    if(dut_mstatus != ref_regs->csr_mstatus){
+        printf("[DiffTest] mstatus mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mstatus, ref_regs->csr_mstatus);
+        mismatch = true;
+    }
+
+    if(dut_mtvec != ref_regs->csr_mtvec){
+        printf("[DiffTest] mtvec mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mtvec, ref_regs->csr_mtvec);
+        mismatch = true;
+    }
+
+    if(dut_mepc != ref_regs->csr_mepc){
+        printf("[DiffTest] mepc mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mepc, ref_regs->csr_mepc);
+        mismatch = true;
+    }
+
+    if(dut_mcause != ref_regs->csr_mcause){
+        printf("[DiffTest] mcause mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mcause, ref_regs->csr_mcause);
+        mismatch = true;
+    }
+
     if(mismatch){
         printf("\33[1;31m[DiffTest] Error detected! Dumping trace before exit...\33[0m\n");
         display_iringbuf();
