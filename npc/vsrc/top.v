@@ -100,7 +100,7 @@ module top(
     // ---- mcycle 计数器 ----
     reg [63:0] mcycle;
     always @(posedge clk) begin
-        if (rst) mcycle <= 43'b0;
+        if (rst) mcycle <= 64'b0;
         else mcycle <= mcycle + 1;
     end
 

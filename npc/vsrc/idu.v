@@ -201,7 +201,7 @@ module idu(
                 else if(funct3 == `F3_CSRRS || funct3 == `F3_CSRRW) begin
                     csr_addr     = inst[31:20];
                     csr_funct3   = funct3;
-                    csr_write_en = (funct3 == `F3_CSRRW) || (inst[19:15] != 4'b0);
+                    csr_write_en = (funct3 == `F3_CSRRW) || (inst[19:15] != 5'b0);
                     reg_write_en = 1'b1;
                     alu_in1      = rs1_data;
                     alu_op       = `ALU_OP_OR;
