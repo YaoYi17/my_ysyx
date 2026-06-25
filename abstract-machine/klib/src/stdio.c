@@ -6,7 +6,7 @@
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 
 int printf(const char *fmt, ...) {
-  static char buf[2048];
+  char buf[2048];
   va_list ap;
   va_start(ap, fmt);
   int len = vsprintf(buf, fmt, ap);
