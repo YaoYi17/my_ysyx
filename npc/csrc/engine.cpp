@@ -104,15 +104,16 @@ extern "C" void cpu_exec(uint64_t n) {
         top->clk = 0; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
-
-
         top->clk = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
         cycles_count++;
         
         if(difftest_enabled && !is_ebreak_hit){
-            if(!diff_skip){
+            if(diff_skip){
+                ref_difftest_regcpy();
+            }
+            else{
                 difftest_step();
             }
             diff_skip = false;
