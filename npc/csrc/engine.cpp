@@ -95,6 +95,8 @@ void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){
     }
 }
 
+extern bool diff_skip;
+
 extern "C" void cpu_exec(uint64_t n) {
     //static uint32_t last_pc = 0;
 
@@ -110,7 +112,10 @@ extern "C" void cpu_exec(uint64_t n) {
         cycles_count++;
         
         if(difftest_enabled && !is_ebreak_hit){
-            difftest_step();
+            if(!diff_skip){
+                difftest_step();
+            }
+            diff_skip = false;
         }
 
         if (is_ebreak_hit) {
