@@ -223,11 +223,17 @@ end
 
     // ---- CSR 写 ----
     always @(posedge clk) begin
-        if (!rst && ecall_taken) begin
+        if(rst)begin
+            csr_mtvec   <= 32'b0;
+            csr_mcause  <= 32'b0;
+            csr_mepc    <= 32'b0;
+            csr_mstatus <= 32'b0;
+        end
+        if (ecall_taken) begin
             csr_mepc   <= pc_reg;
             csr_mcause <= 32'd11;
         end
-        else if (!rst && csr_write_en) begin
+        else if (csr_write_en) begin
             case (csr_addr)
                 `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
                 `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
