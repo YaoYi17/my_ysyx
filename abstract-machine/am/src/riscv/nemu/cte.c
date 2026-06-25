@@ -41,9 +41,8 @@ bool cte_init(Context*(*handler)(Event, Context*)) {
 }
 
 Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
-  Context *c = (Context *)(kstack.end - sizeof(Context));//栈底部定位Context位置
+  Context *c = (Context *)(kstack.end - sizeof(Context));
 
-  //清零
   for (int i = 0; i < sizeof(Context); i++){
     ((uint8_t *)c)[i] = 0;
   }

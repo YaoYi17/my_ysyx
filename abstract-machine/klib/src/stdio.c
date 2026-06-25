@@ -6,7 +6,7 @@
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 
 int printf(const char *fmt, ...) {
-  char buf[2048];
+  static char buf[2048];
   va_list ap;
   va_start(ap, fmt);
   int len = vsprintf(buf, fmt, ap);
@@ -24,14 +24,16 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
   while (*f) {
     if (*f == '%') { 
       f++;
+      int is_l = 0;
       int zero_pad = 0;
       int width = 0;
+      if (*f == 'l'){is_l = 1; f++;}
       if (*f == '0'){zero_pad = 1; f++;}
       while (*f >= '0' && *f <= '9'){width = width * 10 + (*f - '0'); f++;}
       switch (*f) {
         case 'd': {
-          int n = va_arg(ap, int);
           
+          long n = is_l ? va_arg(ap, long) : va_arg(ap, int);
           char buf[32]; int i = 0;
           int neg = 0;
           if(n == 0){ buf[i++] = '0';}
@@ -76,7 +78,6 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
   *p = '\0';
   return p - out;
 }
-
 
 int sprintf(char *out, const char *fmt, ...) {
   va_list ap;

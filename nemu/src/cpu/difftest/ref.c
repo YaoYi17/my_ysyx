@@ -34,11 +34,23 @@ __EXPORT void difftest_regcpy(void *dut, bool direction) {
       cpu.gpr[i] = ((uint32_t *)dut)[i];
     }
     cpu.pc = ((uint32_t *)dut)[16];
+    //printf("[NEMU REF] regcpy TO_REF: pc=0x%08x mstatus=0x%08x\n", 
+    //   ((uint32_t*)dut)[16], ((uint32_t*)dut)[17]);
+    cpu.csr.mstatus = ((uint32_t *)dut)[17];
+    cpu.csr.mtvec   = ((uint32_t *)dut)[18];
+    cpu.csr.mepc    = ((uint32_t *)dut)[19];
+    cpu.csr.mcause  = ((uint32_t *)dut)[20];
   }else{
     for (int i = 0; i < 16; i++){
       ((uint32_t *)dut)[i] = cpu.gpr[i];
     }
+    //printf("[NEMU REF] regcpy TO_DUT: pc=0x%08x mstatus=0x%08x\n", 
+    //   cpu.pc, cpu.csr.mstatus);
     ((uint32_t *)dut)[16] = cpu.pc;
+    ((uint32_t *)dut)[17] = cpu.csr.mstatus;
+    ((uint32_t *)dut)[18] = cpu.csr.mtvec;
+    ((uint32_t *)dut)[19] = cpu.csr.mepc;
+    ((uint32_t *)dut)[20] = cpu.csr.mcause;
 
   }
 }

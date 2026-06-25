@@ -80,5 +80,11 @@ void paddr_write(paddr_t addr, int len, word_t data) {
   if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   //if (addr >= 0x10000000 && addr < 0x10000100) return ; //兼容NPC
+  //if (addr >= 0x820ec240 && addr < 0x820ec280) {
+  //printf("[thread write] pc=" FMT_WORD
+  //       " addr=" FMT_PADDR
+  //       " len=%d data=" FMT_WORD "\n",
+  //       cpu.pc, addr, len, data);
+//}
   out_of_bound(addr);
 }

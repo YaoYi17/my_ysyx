@@ -18,9 +18,6 @@
         exit(1); \
     } while (0)
    
-    
-
-
 // 1. 仿真控制变量
 extern Vtop *top;
 extern VerilatedVcdC* tfp;
@@ -68,6 +65,10 @@ void print_summary();
 struct diff_context_t {
   uint32_t gpr[16]; 
   uint32_t pc;
+  uint32_t csr_mstatus;
+  uint32_t csr_mtvec;
+  uint32_t csr_mepc;
+  uint32_t csr_mcause;
 };
 
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);

@@ -4,8 +4,11 @@ void __am_timer_init() {
 }
 
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {
-  uint32_t low = *(volatile uint32_t *)(RTC_ADDR + 0);
-  uint32_t high = *(volatile uint32_t *)(RTC_ADDR + 4);
+ uint32_t high, low;
+  do {
+    high = *(volatile uint32_t *)(RTC_ADDR + 4);
+    low  = *(volatile uint32_t *)(RTC_ADDR + 0);
+  } while (high != *(volatile uint32_t *)(RTC_ADDR + 4));
   uptime->us = ((uint64_t)high << 32) | low;
 }
 

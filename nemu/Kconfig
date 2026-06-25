@@ -126,6 +126,11 @@ endmenu
 
 menu "Testing and Debugging"
 
+config TRACE
+  bool "Enable tracer"
+  default y
+
+if TRACE
 config ETRACE
   bool "Enable exception trace(Etrace)"
   default n
@@ -140,35 +145,22 @@ config FTRACE
     Trace function calls and returns using ELF symbol information.
     Requires -e/--elf to specify the ELF file.
         
-config WATCHPOINT
-  bool "Enable watchpoint"
-  default n
-  help
-    Enable watchpoint functionality to monitor expression changes.
-    Note that this will reduce the performance of NEMU.
-    
 config DTRACE
   bool "Enable device access trace (DTrace)"
   default n
   help 
     Log all MMIO(Memory Mapped I/O) read/write operations for debugging devices.
         
-config TRACE
-  bool "Enable tracer"
-  default y
-
 config TRACE_START
-  depends on TRACE
   int "When tracing is enabled (unit: number of instructions)"
   default 0
 
 config TRACE_END
-  depends on TRACE
   int "When tracing is disabled (unit: number of instructions)"
   default 10000
 
 config ITRACE
-  depends on TRACE && TARGET_NATIVE_ELF && ENGINE_INTERPRETER
+  depends on TARGET_NATIVE_ELF && ENGINE_INTERPRETER
   bool "Enable instruction tracer"
   default y
 
@@ -176,7 +168,14 @@ config ITRACE_COND
   depends on ITRACE
   string "Only trace instructions when the condition is true"
   default "true"
+endif
 
+config WATCHPOINT
+  bool "Enable watchpoint"
+  default n
+  help
+    Enable watchpoint functionality to monitor expression changes.
+    Note that this will reduce the performance of NEMU.
 
 config DIFFTEST
   depends on TARGET_NATIVE_ELF

@@ -16,6 +16,12 @@ module top(
 
     output [31:0] rs1_data_debug,
     output [31:0] a0_debug, // 添加 a0 调试输出
+
+    output [31:0] csr_mtvec_diff,
+    output [31:0] csr_mepc_diff,
+    output [31:0] csr_mcause_diff,
+    output [31:0] csr_mstatus_diff,
+
     output [31:0] gpr [15:0]
 );
     reg  [31:0] pc_reg;
@@ -94,7 +100,7 @@ module top(
     // ---- mcycle 计数器 ----
     reg [63:0] mcycle;
     always @(posedge clk) begin
-        if (rst) mcycle <= 43'b0;
+        if (rst) mcycle <= 64'b0;
         else mcycle <= mcycle + 1;
     end
 
@@ -217,20 +223,31 @@ end
 
     // ---- CSR 写 ----
     always @(posedge clk) begin
-        if (!rst && ecall_taken) begin
-            csr_mepc   <= pc_reg;
-            csr_mcause <= 32'd11;
-        end
-        else if (!rst && csr_write_en) begin
-            case (csr_addr)
-                `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
-                `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
-                `CSR_MTVEC:   csr_mtvec     <= alu_res;
-                `CSR_MEPC:    csr_mepc       <= alu_res;
-                `CSR_MCAUSE:  csr_mcause    <= alu_res;
-                `CSR_MSTATUS: csr_mstatus   <= alu_res;
-                default:;
-            endcase
+        if(rst)begin
+            csr_mtvec   <= 32'b0;
+            csr_mcause  <= 32'b0;
+            csr_mepc    <= 32'b0;
+            csr_mstatus <= 32'h1800;
+        end else begin
+            if (ecall_taken) begin
+                csr_mepc   <= pc_reg;
+                csr_mcause <= 32'd11;
+                csr_mstatus <= {csr_mstatus[31:13], 2'b11, csr_mstatus[10:8],csr_mstatus[3], csr_mstatus[6:4], 1'b0, csr_mstatus[2:0]};
+            end
+            else if (mret_taken) begin
+                csr_mstatus <= {csr_mstatus[31:13], 2'b00, csr_mstatus[10:8],1'b1, csr_mstatus[6:4], csr_mstatus[7], csr_mstatus[2:0]};
+            end
+            else if (csr_write_en) begin
+                case (csr_addr)
+                    `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+                    `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                    `CSR_MTVEC:   csr_mtvec     <= alu_res;
+                    `CSR_MEPC:    csr_mepc       <= alu_res;
+                    `CSR_MCAUSE:  csr_mcause    <= alu_res;
+                    `CSR_MSTATUS: csr_mstatus   <= alu_res;
+                    default:;
+                endcase
+            end
         end
     end
 
@@ -250,6 +267,11 @@ end
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
     assign a0_debug = gpr[10]; // a0 
+
+    assign csr_mstatus_diff = csr_mstatus;
+    assign csr_mepc_diff    = csr_mepc;
+    assign csr_mcause_diff  = csr_mcause;
+    assign csr_mtvec_diff   = csr_mtvec;
 
     always @(posedge clk) begin
         if(!rst) begin

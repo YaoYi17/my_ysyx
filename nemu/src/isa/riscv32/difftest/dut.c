@@ -18,7 +18,27 @@
 #include "../local-include/reg.h"
 
 bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {
-  return false;
+  bool ok = true;
+
+  for (int i = 0; i < 32; i++){
+    if (cpu.gpr[i] != ref_r->gpr[i]){
+      printf("gpr[%d] mismatch DUT=0x%08x, REF=0x%08x\n", i, cpu.pc, ref_r->pc);
+      ok = false;
+    }
+  }
+
+  if(cpu.pc != ref_r->pc){
+    printf ("pc mismatch DUT=0x%08x, REF=0x%08x\n", cpu.pc, ref_r->pc);
+    ok = false;
+  }
+
+  if (memcmp(&cpu.csr, &ref_r->csr, sizeof(cpu.csr)) != 0){
+    printf("csr mismatch at pc=0x%08x:\n", pc);
+    printf("DUT: mstatus=0x%08x mtvec=0x%08x mepc=0x%08x mcause=0x%08x\n", cpu.csr.mstatus, cpu.csr.mtvec, cpu.csr.mepc, cpu.csr.mcause);
+    printf("REF: mstatus=0x%08x mtvec=0x%08x mepc=0x%08x mcause=0x%08x\n", ref_r->csr.mstatus, ref_r->csr.mtvec, ref_r->csr.mepc, ref_r->csr.mcause);
+    ok = false;
+  }
+  return ok;
 }
 
 void isa_difftest_attach() {

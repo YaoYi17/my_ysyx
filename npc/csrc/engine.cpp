@@ -41,7 +41,31 @@ void checkregs(diff_context_t *ref_regs, uint32_t pc){
             mismatch = true;
         }
     }
+    uint32_t dut_mstatus = top->csr_mstatus_diff;
+    uint32_t dut_mtvec   = top->csr_mtvec_diff;
+    uint32_t dut_mepc    = top->csr_mepc_diff;
+    uint32_t dut_mcause  = top->csr_mcause_diff;
     
+    if(dut_mstatus != ref_regs->csr_mstatus){
+        printf("[DiffTest] mstatus mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mstatus, ref_regs->csr_mstatus);
+        mismatch = true;
+    }
+
+    if(dut_mtvec != ref_regs->csr_mtvec){
+        printf("[DiffTest] mtvec mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mtvec, ref_regs->csr_mtvec);
+        mismatch = true;
+    }
+
+    if(dut_mepc != ref_regs->csr_mepc){
+        printf("[DiffTest] mepc mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mepc, ref_regs->csr_mepc);
+        mismatch = true;
+    }
+
+    if(dut_mcause != ref_regs->csr_mcause){
+        printf("[DiffTest] mcause mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mcause, ref_regs->csr_mcause);
+        mismatch = true;
+    }
+
     if(mismatch){
         printf("\33[1;31m[DiffTest] Error detected! Dumping trace before exit...\33[0m\n");
         display_iringbuf();
@@ -71,6 +95,8 @@ void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){
     }
 }
 
+extern bool diff_skip;
+
 extern "C" void cpu_exec(uint64_t n) {
     //static uint32_t last_pc = 0;
 
@@ -80,24 +106,29 @@ extern "C" void cpu_exec(uint64_t n) {
         
         top->clk = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
-
-        /*
-        if(ftrace_enabled && top->pc != last_pc){
-            uint32_t opcode = top->inst & 0x7f;
-
-            if(opcode == 0x6f || opcode == 0x67){
-                decode_and_ftrace(top->pc, top->inst, top->next_pc);
-            }
-            last_pc = top->pc;
-        }
-        */ 
+        
         cycles_count++;
         
         if(difftest_enabled && !is_ebreak_hit){
-            difftest_step();
+            if(diff_skip){
+                diff_context_t ctx;
+                for (int i = 0; i < 16; i++) {
+                    ctx.gpr[i] = top->gpr[i];
+                }
+                ctx.pc = top->pc;
+                ctx.csr_mstatus = top->csr_mstatus_diff;
+                ctx.csr_mtvec   = top->csr_mtvec_diff;
+                ctx.csr_mepc    = top->csr_mepc_diff;
+                ctx.csr_mcause  = top->csr_mcause_diff;
+                
+                ref_difftest_regcpy(&ctx, true);
+            }
+            else{
+                difftest_step();
+            }
+            diff_skip = false;
         }
 
-        // 检查 ebreak
         if (is_ebreak_hit) {
             print_summary();
             if(dump_wave && tfp) { tfp->close(); }
@@ -107,10 +138,9 @@ extern "C" void cpu_exec(uint64_t n) {
             
         }
 
-        // 检查监视点
         if (check_watchpoints()) {
             printf("[NPC] Execution halted due to watchpoint.\n");
-            return; // 发现变化，立即返回 sdb_mainloop
+            return; 
         }
     }
 }
