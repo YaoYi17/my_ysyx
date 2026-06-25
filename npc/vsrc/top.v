@@ -257,6 +257,11 @@ end
     assign rs1_data_debug = rs1_data;
     assign a0_debug = gpr[10]; // a0 
 
+    assign csr_mstatus_diff = csr_mstatus;
+    assign csr_mepc_diff    = csr_mepc;
+    assign csr_mcause_diff  = csr_mcause;
+    assign csr_mtvec_diff   = csr_mtvec;
+
     always @(posedge clk) begin
         if(!rst) begin
             trace_inst(pc_reg, inst, next_pc);
