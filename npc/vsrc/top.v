@@ -235,7 +235,7 @@ end
                 csr_mstatus[7] <= csr_mstatus[3];
                 csr_mstatus[3] <= 1'b0;
             end
-            if (mret_taken) begin
+            else if (mret_taken) begin
                 csr_mstatus[3] <= csr_mstatus[7];
                 csr_mstatus[7] <= 1'b1;
             end
