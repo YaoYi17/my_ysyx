@@ -21,10 +21,10 @@ int printf(const char *fmt, ...) {
 int vsprintf(char *out, const char *fmt, va_list ap) {
   char *p = out;
   const char *f = fmt;
-  int is_l = 0;
   while (*f) {
     if (*f == '%') { 
       f++;
+      int is_l = 0;
       int zero_pad = 0;
       int width = 0;
       if (*f == 'l'){is_l = 1; f++;}
@@ -34,7 +34,6 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
         case 'd': {
           
           long n = is_l ? va_arg(ap, long) : va_arg(ap, int);
-          
           char buf[32]; int i = 0;
           int neg = 0;
           if(n == 0){ buf[i++] = '0';}
@@ -79,7 +78,6 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
   *p = '\0';
   return p - out;
 }
-
 
 int sprintf(char *out, const char *fmt, ...) {
   va_list ap;
