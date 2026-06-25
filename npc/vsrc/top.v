@@ -232,12 +232,10 @@ end
             if (ecall_taken) begin
                 csr_mepc   <= pc_reg;
                 csr_mcause <= 32'd11;
-                csr_mstatus[7] <= csr_mstatus[3];
-                csr_mstatus[3] <= 1'b0;
+                csr_mstatus <= {csr_mstatus[31:13], 2'b11, csr_mstatus[10:8],csr_mstatus[3], csr_mstatus[6:4], 1'b0, csr_mstatus[2:0]};
             end
             else if (mret_taken) begin
-                csr_mstatus[3] <= csr_mstatus[7];
-                csr_mstatus[7] <= 1'b1;
+                csr_mstatus <= {csr_mstatus[31:13], 2'b00, csr_mstatus[10:8],1'b1, csr_mstatus[6:4], csr_mstatus[7], csr_mstatus[2:0]};
             end
             else if (csr_write_en) begin
                 case (csr_addr)
