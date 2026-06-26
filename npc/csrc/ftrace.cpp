@@ -36,7 +36,6 @@ void load_symbols(const char *elf_file) {
     Elf32_Shdr *symtab_sh = NULL;
     Elf32_Shdr *strtab_sh = NULL;
 
-    // 遍历 Section Header 找到符号表
     for (int i = 0; i < ehdr.e_shnum; i++) {
         if (shdrs[i].sh_type == SHT_SYMTAB) symtab_sh = &shdrs[i];
         else if (shdrs[i].sh_type == SHT_STRTAB && i != ehdr.e_shstrndx) strtab_sh = &shdrs[i];
@@ -57,12 +56,12 @@ void load_symbols(const char *elf_file) {
             const char* name_ptr = strtab.data() + syms[i].st_name;
 
             bool is_valid_func = (name_ptr && strlen(name_ptr) > 0 &&
-                     name_ptr[0] != '$' &&            // 过滤 $x, $d 等
-                     strcmp(name_ptr, "etext") != 0 && // 过滤段结束符
+                     name_ptr[0] != '$' &&            
+                     strcmp(name_ptr, "etext") != 0 && 
                      strcmp(name_ptr, "edata") != 0 &&
                      strcmp(name_ptr, "end") != 0);
 
-            // STT_FUNC 表示该符号是一个函数
+         
             if ((type == STT_FUNC || type == STT_NOTYPE) && syms[i].st_value != 0 && is_valid_func) {
                 Symbol s;
                 s.addr = syms[i].st_value;
@@ -113,7 +112,6 @@ void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_ad
         is_call = true;
     }
 
-    // ret 判断：标准 riscv32 ret 是 jalr x0, ra, 0 → 机器码 0x00008067
     if (opcode == 0x67 && rd == 0 && rs1 == 1) {   // jalr x0, 0(ra)
         is_ret = true;
     }

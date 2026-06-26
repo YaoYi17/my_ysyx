@@ -19,7 +19,7 @@ void print_summary() {
             printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
         } else {
             printf("\33[1;31mHIT BAD TRAP\33[0m (Fail! Exit code: %d)\n", a0_val);
-            display_iringbuf(); // 失败时显示指令序列
+            display_iringbuf(); 
         }
     }
     printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
