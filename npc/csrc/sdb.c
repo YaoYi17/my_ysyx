@@ -260,7 +260,7 @@ static int cmd_info(char *args) {
         sdb_print_reg(); // 打印寄存器
     } 
     else if (strcmp(args, "w") == 0) {
-        wp_display(); // 显示监视点（需实现）
+        wp_display(); // 显示监视点
     }
      else {
         printf("Invalid argument for 'info': '%s'\n", args);
