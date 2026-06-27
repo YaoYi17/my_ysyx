@@ -8,17 +8,23 @@ Context* __am_irq_handle(Context *c) {
   if (user_handler) {
     Event ev = {0};
 
-    if (c->mcause == 11){
-      c->mepc += 4;
-    }
-
+    //if (c->mcause == 11){
+    //  c->mepc += 4;
+    //}
     switch (c->mcause) {
       case 11:
-        ev.event = EVENT_YIELD;
+        c->mepc += 4;
+
+        if (c->GPR1 == (uintptr_t)-1){
+          ev.event = EVENT_YIELD;
+        }else{
+          ev.event = EVENT_ERROR;
+        }
         break;
-      default: ev.event = EVENT_ERROR; break;
-      printf("Unknow cause: %d\n",c->mcause);
-      break;
+      default:
+        ev.event = EVENT_ERROR;
+        printf("Unknown cause: %d\n", c->mcause);
+        break;
     }
 
     c = user_handler(ev, c);
