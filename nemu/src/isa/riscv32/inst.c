@@ -146,7 +146,7 @@ static int decode_exec(Decode *s) {
         fflush(log_fp); 
       } 
     }); 
-    //cpu.csr.mstatus = (cpu.csr.mstatus & ~0x1888) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7);
+    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x1888) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7);
     s->dnpc = cpu.csr.mepc; 
 });
 
