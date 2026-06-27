@@ -14,7 +14,9 @@ Context* __am_irq_handle(Context *c) {
 
     switch (c->mcause) {
       case 11:
-        ev.event = EVENT_YIELD;
+        if (c->GPR1 == (uintptr_t)-1){
+          ev.event = EVENT_YIELD;
+        }
         break;
       default: ev.event = EVENT_ERROR;
       printf("Unknown cause: %d\n", c->mcause);
