@@ -24,7 +24,7 @@ module top(
 
     output [31:0] gpr [15:0]
 );
-    reg  [31:0] pc_reg;
+    //reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data; //imm;
     wire [31:0] alu_in1, alu_in2, alu_res;
@@ -53,30 +53,44 @@ module top(
     //wire        alu_zero;
 
     // ----PC logic----
-    wire [31:0] pc_plus4    = pc_reg + 4;
+    wire [31:0] pc_plus4    = pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
 
-    always @(posedge clk) begin
-        if (rst) begin
-        pc_reg <= 32'h80000000;
-        end else begin
-            pc_reg <= next_pc;
-        end
-    end
+    //always @(posedge clk) begin
+    //    if (rst) begin
+    //    pc_reg <= 32'h80000000;
+    //    end else begin
+    //        pc_reg <= next_pc;
+    //    end
+    //end
 
-    // ---- 取指 ----
-    assign pc = pc_reg;
-    assign next_pc = ecall_taken ? csr_mtvec :
-                      mret_taken  ? csr_mepc  :
-                      pc_src      ? jalr_target : pc_plus4;
-    assign inst = pmem_read(pc_reg);
+    // ---- 取指 (IFU)----
+    //assign pc = pc_reg;
+    //assign next_pc = ecall_taken ? csr_mtvec :
+    //                  mret_taken  ? csr_mepc  :
+    //                  pc_src      ? jalr_target : pc_plus4;
+    //assign inst = pmem_read(pc_reg);
+    ifu my_ifu(
+        .clk(clk),
+        .rst(rst),
+        .pc_src(pc_src),
+        .jalr_target(jalr_target),
+        .ecall_taken(ecall_taken),
+        .mret_taken(mret_taken),
+        .csr_mtvec(csr_mtvec),
+        .csr_mepc(csr_mepc),
+
+        .pc(pc),
+        .inst(inst),
+        .next_pc(next_pc)
+    );
 
     // ---- 译码 (IDU) ----
     idu my_idu(
         .inst(inst),
         .rs1_data(rs1_data),
         .rs2_data(rs2_data),
-        .pc(pc_reg),
+        .pc(pc),
         .rs1_addr(rs1_addr),
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
@@ -230,7 +244,7 @@ end
             csr_mstatus <= 32'h1800;
         end else begin
             if (ecall_taken) begin
-                csr_mepc   <= pc_reg;
+                csr_mepc   <= pc;
                 csr_mcause <= 32'd11;
                 csr_mstatus <= {csr_mstatus[31:13], 2'b11, csr_mstatus[10:8],csr_mstatus[3], csr_mstatus[6:4], 1'b0, csr_mstatus[2:0]};
             end
@@ -275,7 +289,7 @@ end
 
     always @(posedge clk) begin
         if(!rst) begin
-            trace_inst(pc_reg, inst, next_pc);
+            trace_inst(pc, inst, next_pc);
             if(mem_we || mem_re) begin
             trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
             end
