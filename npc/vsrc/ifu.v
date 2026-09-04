@@ -1,6 +1,6 @@
 `include "defines.v"
-
-import "DPI-C" function int  pmem_read(input int raddr);
+`include "dpi.vh"
+//import "DPI-C" function int  pmem_read(input int raddr);
 
 module ifu(
 
