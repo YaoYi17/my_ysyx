@@ -1,0 +1,72 @@
+`include "defines.v"
+
+module csr(
+    input clk,
+    input rst,
+    input [11:0] csr_addr,
+    input csr_write_en,
+    input ecall_taken,
+    input mret_taken,
+    input [31:0] pc, 
+    input [31:0] alu_res,
+
+    output [31:0] csr_rdata,
+    output [31:0] csr_mtvec,
+    output [31:0] csr_mepc,
+    output [31:0] csr_mcause,
+    output [31:0] csr_mstatus
+);
+
+    reg [31:0] r_mtvec, r_mepc, r_mcause, r_mstatus;
+    reg [63:0] mcycle; // 64位计数器
+
+    assign csr_mtvec = r_mtvec;
+    assign csr_mepc = r_mepc;
+    assign csr_mcause = r_mcause;
+    assign csr_mstatus = r_mstatus;
+
+    // CSR 读
+    assign csr_rdata =  (csr_addr == `CSR_MCYCLE) ? mcycle[31:0] :
+                        (csr_addr == `CSR_MCYCLEH)? mcycle[63:32] :
+                        (csr_addr == `CSR_MVENDORID)? 32'h79737978 :
+                        (csr_addr == `CSR_MARCHID)? 32'h0150be98 :
+                        (csr_addr == `CSR_MTVEC) ? r_mtvec :
+                        (csr_addr == `CSR_MEPC)  ? r_mepc  :
+                        (csr_addr == `CSR_MCAUSE)? r_mcause:
+                        (csr_addr == `CSR_MSTATUS)? r_mstatus:
+                        32'b0;
+
+    // CSR 写
+    always @(posedge clk) begin
+        if (rst) begin
+            r_mtvec <= 32'b0;
+            r_mcause <= 32'b0;
+            r_mepc <= 32'b0;
+            r_mstatus <= 32'h1800;
+            mcycle <= 64'b0;
+        end else begin
+            // mcycle 计数器自增
+            mcycle <= mcycle + 1;
+
+            if (ecall_taken) begin
+                r_mcause <= 32'd11; // ecall 异常号为 11
+                r_mepc <= pc;       // 保存异常发生时的 PC
+                r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8], r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]}; // 更新 mstatus
+            end else if (mret_taken) begin
+                r_mstatus <= {r_mstatus[31:13], 2'b00, r_mstatus[10:8], 1'b1, r_mstatus[6:4], r_mstatus[7], r_mstatus[2:0]}; // 恢复 mstatus
+            end else if (csr_write_en) begin
+                case (csr_addr)
+                    `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+                    `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                    `CSR_MTVEC: r_mtvec <= alu_res;
+                    `CSR_MEPC:  r_mepc <= alu_res;
+                    `CSR_MCAUSE:r_mcause <= alu_res;
+                    `CSR_MSTATUS:r_mstatus <= alu_res;
+                    default: ; 
+                endcase
+            end
+        end
+    end
+    endmodule
+
+         
