@@ -42,10 +42,10 @@ module top(
     wire        mret_taken;
     wire [2:0]  csr_funct3;
 
-    reg [31:0]  csr_mtvec;
-    reg [31:0]  csr_mepc;
-    reg [31:0]  csr_mcause;
-    reg [31:0]  csr_mstatus;
+    //reg [31:0]  csr_mtvec;
+    //reg [31:0]  csr_mepc;
+    //reg [31:0]  csr_mcause;
+    //reg [31:0]  csr_mstatus;
 
     //wire [31:0] mem_addr;
     //wire [31:0] mem_wdata;
@@ -114,23 +114,23 @@ module top(
     );
 
     // ---- mcycle 计数器 ----
-    reg [63:0] mcycle;
-    always @(posedge clk) begin
-        if (rst) mcycle <= 64'b0;
-        else mcycle <= mcycle + 1;
-    end
+    //reg [63:0] mcycle;
+    //always @(posedge clk) begin
+    //    if (rst) mcycle <= 64'b0;
+    //    else mcycle <= mcycle + 1;
+    //end
 
     // ---- CSR 读 ----
-    wire [31:0] csr_rdata;
-    assign csr_rdata = (csr_addr == `CSR_MCYCLE)    ? mcycle[31:0] : 
-                       (csr_addr == `CSR_MCYCLEH)   ? mcycle[63:32]:
-                       (csr_addr == `CSR_MVENDORID) ? 32'h79737978 :
-                       (csr_addr == `CSR_MARCHID)   ? 32'h0150be98 :
-                       (csr_addr == `CSR_MTVEC)     ? csr_mtvec    :
-                       (csr_addr == `CSR_MEPC)      ? csr_mepc     :
-                       (csr_addr == `CSR_MCAUSE)    ? csr_mcause   :
-                       (csr_addr == `CSR_MSTATUS)   ? csr_mstatus  :
-                       32'b0;
+    //wire [31:0] csr_rdata;
+    //assign csr_rdata = (csr_addr == `CSR_MCYCLE)    ? mcycle[31:0] : 
+    //                   (csr_addr == `CSR_MCYCLEH)   ? mcycle[63:32]:
+    //                   (csr_addr == `CSR_MVENDORID) ? 32'h79737978 :
+    //                   (csr_addr == `CSR_MARCHID)   ? 32'h0150be98 :
+    //                   (csr_addr == `CSR_MTVEC)     ? csr_mtvec    :
+    //                   (csr_addr == `CSR_MEPC)      ? csr_mepc     :
+    //                   (csr_addr == `CSR_MCAUSE)    ? csr_mcause   :
+    //                   (csr_addr == `CSR_MSTATUS)   ? csr_mstatus  :
+    //                   32'b0;
 
     // ---- ALU in2 覆盖(CSR 指令时用 csr_rdata 代替) ----
     wire is_csrrw = (csr_funct3 == `F3_CSRRW) && (wb_src == `WB_CSR);
@@ -148,124 +148,167 @@ module top(
 
 
     // ---- 内存访问 (MEM) ----
-    wire [31:0] raw_rdata = mem_re ? pmem_read(alu_res) : 32'b0;
-    reg [31:0] mem_rdata;
+    //wire [31:0] raw_rdata = mem_re ? pmem_read(alu_res) : 32'b0;
+    //reg [31:0] mem_rdata;
 
     // 读内存：处理符号位扩展 (LB/LH/LW)
-    always @(*) begin
-        reg [15:0] half_data;
-        reg [7:0] byte_data;
+    //always @(*) begin
+    //    reg [15:0] half_data;
+    //    reg [7:0] byte_data;
 
-        mem_rdata = raw_rdata;
-        half_data = 16'b0;
-        byte_data = 8'b0;
+    //    mem_rdata = raw_rdata;
+    //    half_data = 16'b0;
+    //    byte_data = 8'b0;
 
-        case(mem_type)
-            `MEM_TYPE_WORD: begin
-                mem_rdata = raw_rdata;
-            end
+    //    case(mem_type)
+    //        `MEM_TYPE_WORD: begin
+    //            mem_rdata = raw_rdata;
+    //        end
 
-            `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
-                half_data = alu_res[1] ? raw_rdata[31:16] : raw_rdata[15:0];
-                if (mem_type == `MEM_TYPE_HALF)
-                    mem_rdata = {{16{half_data[15]}}, half_data};
-                else
-                    mem_rdata = {16'b0, half_data};
-            end
-            `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
-                case(alu_res[1:0])
-                    2'b00: byte_data = raw_rdata[7:0];
-                    2'b01: byte_data = raw_rdata[15:8];
-                    2'b10: byte_data = raw_rdata[23:16];
-                    2'b11: byte_data = raw_rdata[31:24];
-                    default: byte_data = 8'b0;
-                endcase
-                if (mem_type == `MEM_TYPE_BYTE)
-                    mem_rdata = {{24{byte_data[7]}}, byte_data};
-                else
-                    mem_rdata = {24'b0, byte_data};
-            end
-            
-            default: mem_rdata = raw_rdata;
-        endcase
-    end
+    //        `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
+    //            half_data = alu_res[1] ? raw_rdata[31:16] : raw_rdata[15:0];
+    //            if (mem_type == `MEM_TYPE_HALF)
+    //                mem_rdata = {{16{half_data[15]}}, half_data};
+    //            else
+    //                mem_rdata = {16'b0, half_data};
+    //        end
+    //        `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
+    //            case(alu_res[1:0])
+    //                2'b00: byte_data = raw_rdata[7:0];
+    //                2'b01: byte_data = raw_rdata[15:8];
+    //                2'b10: byte_data = raw_rdata[23:16];
+    //                2'b11: byte_data = raw_rdata[31:24];
+    //                default: byte_data = 8'b0;
+    //            endcase
+    //            if (mem_type == `MEM_TYPE_BYTE)
+    //                mem_rdata = {{24{byte_data[7]}}, byte_data};
+    //            else
+    //                mem_rdata = {24'b0, byte_data};
+    //       end
+          
+    //        default: mem_rdata = raw_rdata;
+    //    endcase
+    //end
 
 
     // 写内存：生成掩码和数据
-    reg [3:0] wmask;
-    reg [31:0] wdata;
+    //reg [3:0] wmask;
+    //reg [31:0] wdata;
 
-    always @(*)begin
-        wmask = 4'b0000;
-        wdata = 32'd0;
-        if(mem_we) begin
-            case(mem_type)
-                `MEM_TYPE_WORD: begin
-                    wmask = 4'b1111;
-                    wdata = rs2_data;
-                end
-                `MEM_TYPE_HALF: begin
-                    wmask = (alu_res[1] ? 4'b1100 : 4'b0011);
-                    wdata = {rs2_data[15:0],rs2_data[15:0]};
-                end
-                `MEM_TYPE_BYTE: begin
-                    wmask = 4'b0001 << alu_res[1:0];
-                    wdata = {4{rs2_data[7:0]}};
-                end
-                default:;
-            endcase
-        end
-    end
+    //always @(*)begin
+    //    wmask = 4'b0000;
+    //    wdata = 32'd0;
+    //    if(mem_we) begin
+    //        case(mem_type)
+    //            `MEM_TYPE_WORD: begin
+    //                wmask = 4'b1111;
+    //                wdata = rs2_data;
+    //            end
+    //            `MEM_TYPE_HALF: begin
+    //                wmask = (alu_res[1] ? 4'b1100 : 4'b0011);
+    //                wdata = {rs2_data[15:0],rs2_data[15:0]};
+    //            end
+    //            `MEM_TYPE_BYTE: begin
+    //                wmask = 4'b0001 << alu_res[1:0];
+    //                wdata = {4{rs2_data[7:0]}};
+    //            end
+    //            default:;
+    //        endcase
+    //    end
+    //end
 
-    always @(posedge clk) begin
-        if (!rst && mem_we) begin
-        pmem_write(alu_res, wdata, {4'b0,wmask});
-    end
-end
+    //always @(posedge clk) begin
+    //    if (!rst && mem_we) begin
+    //    pmem_write(alu_res, wdata, {4'b0,wmask});
+    //end
+//end
 
 
     // ---- 写回 (WB) ----
-    reg [31:0] final_wb_data;
+    //reg [31:0] final_wb_data;
 
-    always @(*) begin
-        case(wb_src)
-            `WB_ALU:final_wb_data = alu_res;
-            `WB_PC :final_wb_data = pc_plus4;
-            `WB_MEM:final_wb_data = mem_rdata;
-            `WB_CSR:final_wb_data = csr_rdata; // rd = 旧 CSR 值
-            default:final_wb_data = alu_res;
-        endcase
-    end
+    //always @(*) begin
+    //    case(wb_src)
+    //        `WB_ALU:final_wb_data = alu_res;
+    //        `WB_PC :final_wb_data = pc_plus4;
+    //        `WB_MEM:final_wb_data = mem_rdata;
+    //        `WB_CSR:final_wb_data = csr_rdata; // rd = 旧 CSR 值
+    //        default:final_wb_data = alu_res;
+    //    endcase
+    //end
 
     // ---- CSR 写 ----
-    always @(posedge clk) begin
-        if(rst)begin
-            csr_mtvec   <= 32'b0;
-            csr_mcause  <= 32'b0;
-            csr_mepc    <= 32'b0;
-            csr_mstatus <= 32'h1800;
-        end else begin
-            if (ecall_taken) begin
-                csr_mepc   <= pc;
-                csr_mcause <= 32'd11;
-                csr_mstatus <= {csr_mstatus[31:13], 2'b11, csr_mstatus[10:8],csr_mstatus[3], csr_mstatus[6:4], 1'b0, csr_mstatus[2:0]};
-            end
-            else if (mret_taken) begin
-                csr_mstatus <= {csr_mstatus[31:13], 2'b00, csr_mstatus[10:8],1'b1, csr_mstatus[6:4], csr_mstatus[7], csr_mstatus[2:0]};
-            end
-            else if (csr_write_en) begin
-                case (csr_addr)
-                    `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
-                    `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
-                    `CSR_MTVEC:   csr_mtvec     <= alu_res;
-                    `CSR_MEPC:    csr_mepc       <= alu_res;
-                    `CSR_MCAUSE:  csr_mcause    <= alu_res;
-                    `CSR_MSTATUS: csr_mstatus   <= alu_res;
-                    default:;
-                endcase
-            end
-        end
-    end
+    //always @(posedge clk) begin
+    //    if(rst)begin
+    //        csr_mtvec   <= 32'b0;
+    //        csr_mcause  <= 32'b0;
+    //        csr_mepc    <= 32'b0;
+    //        csr_mstatus <= 32'h1800;
+    //    end else begin
+    //        if (ecall_taken) begin
+    //            csr_mepc   <= pc;
+    //            csr_mcause <= 32'd11;
+    //            csr_mstatus <= {csr_mstatus[31:13], 2'b11, csr_mstatus[10:8],csr_mstatus[3], csr_mstatus[6:4], 1'b0, csr_mstatus[2:0]};
+    //        end
+    //        else if (mret_taken) begin
+    //            csr_mstatus <= {csr_mstatus[31:13], 2'b00, csr_mstatus[10:8],1'b1, csr_mstatus[6:4], csr_mstatus[7], csr_mstatus[2:0]};
+    //        end
+    //        else if (csr_write_en) begin
+    //            case (csr_addr)
+    //                `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+    //                `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+    //                `CSR_MTVEC:   csr_mtvec     <= alu_res;
+    //                `CSR_MEPC:    csr_mepc       <= alu_res;
+    //                `CSR_MCAUSE:  csr_mcause    <= alu_res;
+    //                `CSR_MSTATUS: csr_mstatus   <= alu_res;
+    //                default:;
+    //            endcase
+    //        end
+    //    end
+    //end
+
+    // ---- 访存 (LSU) ----
+wire [31:0] mem_rdata;
+lsu my_lsu(
+    .clk(clk),
+    .rst(rst),
+    .addr(alu_res),
+    .wdata_in(rs2_data),
+    .mem_type(mem_type),
+    .mem_we(mem_we),
+    .mem_re(mem_re),
+    .mem_rdata(mem_rdata)
+);
+
+// ---- CSR ----
+wire [31:0] csr_rdata;
+wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
+csr my_csr(
+    .clk(clk),
+    .rst(rst),
+    .csr_addr(csr_addr),
+    .csr_write_en(csr_write_en),
+    .ecall_taken(ecall_taken),
+    .mret_taken(mret_taken),
+    .pc(pc),
+    .alu_res(alu_res),
+    .csr_rdata(csr_rdata),
+    .csr_mtvec(csr_mtvec),
+    .csr_mepc(csr_mepc),
+    .csr_mcause(csr_mcause),
+    .csr_mstatus(csr_mstatus)
+);
+
+// ---- 写回 (WBU) ----
+wire [31:0] final_wb_data;
+wbu my_wbu(
+    .wb_src(wb_src),
+    .alu_res(alu_res),
+    .pc_plus4(pc_plus4),
+    .mem_rdata(mem_rdata),
+    .csr_rdata(csr_rdata),
+    .final_wb_data(final_wb_data)
+);
 
     RegisterFile my_rf(
         .clk(clk),
@@ -292,9 +335,9 @@ end
     always @(posedge clk) begin
         if(!rst) begin
             trace_inst(pc, inst, next_pc);
-            if(mem_we || mem_re) begin
-            trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
-            end
+            //if(mem_we || mem_re) begin
+            //trace_mem(mem_we, alu_res, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
+            //end
         end
     end
 
