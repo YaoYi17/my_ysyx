@@ -29,7 +29,20 @@ module ifu(
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
-    assign inst = pmem_read(pc_reg);
+    `ifdef SYNTHESIS
+        sram imem(
+            .clk(clk),
+            .rst(rst),
+            .raddr(pc_reg[9:2]),
+            .rdata(inst),
+            .wen(1'b0),
+            .waddr(8'b0),
+            .wdata(32'b0),
+            .wmask(4'b0)
+        );
+    `else
+        assign inst = pmem_read(pc_reg);
+    `endif
 
     always @(posedge clk) begin
         if (rst) begin
@@ -38,6 +51,5 @@ module ifu(
             pc_reg <= next_pc;
         end
     end
-
 
 endmodule

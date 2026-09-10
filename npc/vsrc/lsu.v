@@ -12,7 +12,7 @@ module lsu(
 
     output reg [31:0] mem_rdata
 );
-    wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
+    //wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
 
     always @(*) begin
         reg [15: 0] half_data;
@@ -73,12 +73,28 @@ module lsu(
     end
 
     // 写内存
-    always @(posedge clk) begin
-        if (!rst) begin
-            if(mem_we)
-                pmem_write(addr, wdata, {4'b0, wmask});
-            if(mem_we || mem_re)
-                trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
+    `ifdef SYNTHESIS
+        wire [31:0] raw_rdata;
+        sram dmem(
+            .clk(clk),
+            .rst(rst),
+            .raddr(addr[9:2]),
+            .rdata(raw_rdata),
+            .wen(mem_we),
+            .waddr(addr[9:2]),
+            .wdata(wdata),
+            .wmask(wmask)
+        );
+    `else
+        wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
+        always @(posedge clk) begin
+            if (!rst) begin
+                if(mem_we)
+                    pmem_write(addr, wdata, {4'b0, wmask});
+                if(mem_we || mem_re)
+                    trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
+            end
         end
-    end
+    `endif
+
 endmodule

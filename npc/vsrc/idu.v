@@ -36,7 +36,9 @@ module idu(
     assign rs2_addr = inst[23:20];
     assign rd_addr  = inst[10:7];
 
-    import "DPI-C" function void set_npc_state(input int state);
+    `ifndef SYNTHESIS
+        import "DPI-C" function void set_npc_state(input int state);
+    `endif
 
     wire [31:0] i_imm = {{20{inst[31]}},inst[31:20]};
     wire [31:0] s_imm = {{20{inst[31]}},inst[31:25],inst[11:7]};
@@ -188,7 +190,9 @@ module idu(
             end
             `OP_SYSEMTE:begin
                 if(inst == 32'h00100073) begin //ebreak
-                    set_npc_state(0);
+                    `ifndef SYNTHESIS
+                        set_npc_state(0);
+                    `endif
                 end
                 else if(inst == 32'h00000073) begin //ecall
                     ecall_taken  = 1'b1;
