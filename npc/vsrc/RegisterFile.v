@@ -1,4 +1,9 @@
 module RegisterFile (
+
+  `ifndef SYNTHESIS
+    output [31:0] gpr [15:0],
+  `endif
+  
   input clk,
   input [31:0] wdata,
   input [3:0] waddr,
@@ -7,15 +12,17 @@ module RegisterFile (
   input  [3:0] raddr1,
   input  [3:0] raddr2,
   output [31:0] rdata1,
-  output [31:0] rdata2,
-  output [31:0] gpr [15:0]
+  output [31:0] rdata2
 );
   reg [31:0] rf [15:0];
 
   assign rdata1 = (raddr1 == 4'b0) ? 32'b0 : rf[raddr1];
   assign rdata2 = (raddr2 == 4'b0) ? 32'b0 : rf[raddr2]; 
 
-  assign gpr = rf;
+
+  `ifndef SYNTHESIS
+      assign gpr = rf;
+  `endif
 
   always @(posedge clk) begin
     if (wen && (waddr != 0)) begin

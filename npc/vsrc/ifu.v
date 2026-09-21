@@ -15,12 +15,41 @@ module ifu(
 
     output [31:0] pc,
     output [31:0] inst,
-    output [31:0] next_pc
+    output [31:0] next_pc,
+    output inst_valid
 );
 
     reg [31:0] pc_reg;
     assign pc = pc_reg;
     wire [31:0] pc_plus4;
+
+    localparam IFU_IDLE = 1'b0;        
+    localparam IFU_WAIT = 1'b1;
+
+    reg [1:0] state;
+
+    assign inst_valid = (state == IFU_WAIT);
+
+    always @(posedge clk) begin
+        if (rst) begin
+            pc_reg <= 32'h8000_0000;
+            state <= IFU_IDLE;
+        end else begin
+            case (state)
+                IFU_IDLE: begin
+                    state <= IFU_WAIT;
+                end
+                IFU_WAIT: begin
+                    pc_reg <= next_pc;
+                    state <= IFU_IDLE;
+                end
+                default: begin
+                    pc_reg <= 32'h8000_0000;
+                    state <= IFU_IDLE;
+                end
+            endcase
+        end
+    end
 
     assign pc_plus4 = pc_reg + 4;
 
@@ -29,15 +58,39 @@ module ifu(
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
-    assign inst = pmem_read(pc_reg);
+    
+    `ifdef SYNTHESIS
+        sram imem(
+            .clk(clk),
+            .rst(rst),
+            .raddr(pc_reg[9:2]),
+            .rdata(inst),
+            .wen(1'b0),
+            .waddr(8'b0),
+            .wdata(32'b0),
+            .wmask(4'b0)
+        );
+    `else
+        reg [31:0] imem_rdata;
+
+        always @(posedge clk) begin
+            if (rst)
+                imem_rdata <= 32'b0;
+            else if (state == IFU_WAIT) 
+                imem_rdata <= pmem_read(pc_reg);
+            end
+
+        assign inst = imem_rdata;
+    `endif
+
+    wire pc_en = inst_valid;
 
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= 32'h8000_0000;
-        end else begin
+        end else if (pc_en) begin
             pc_reg <= next_pc;
         end
     end
-
 
 endmodule
