@@ -11,14 +11,20 @@ module top(
     output [31:0] next_pc,
 
     output [31:0] rs1_data_debug,
-    output [31:0] a0_debug, // 添加 a0 调试输出
+
+    `ifndef SYNTHESIS
+        output [31:0] a0_debug, // 添加 a0 调试输出
+    `endif
 
     output [31:0] csr_mtvec_diff,
     output [31:0] csr_mepc_diff,
     output [31:0] csr_mcause_diff,
     output [31:0] csr_mstatus_diff,
 
-    output [31:0] gpr [15:0]
+    `ifndef SYNTHESIS
+        output [31:0] gpr [15:0]
+    `endif 
+
 );
     //reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
@@ -57,7 +63,8 @@ module top(
 
         .pc(pc),
         .inst(inst),
-        .next_pc(next_pc)
+        .next_pc(next_pc),
+        .inst_valid(inst_valid)
     );
 
     // ---- 译码 (IDU) ----
@@ -152,13 +159,19 @@ module top(
         .raddr2(rs2_addr),
         .rdata1(rs1_data),
         .rdata2(rs2_data),
-        .gpr(gpr)
+
+        `ifndef SYNTHESIS
+            .gpr(gpr)
+        `endif
     );
 
     // ---- Debug and Trace ----
     assign pc_src_debug = pc_src;
     assign rs1_data_debug = rs1_data;
-    assign a0_debug = gpr[10]; // a0 
+
+        `ifndef SYNTHESIS
+            assign a0_debug = gpr[10]; // a0 
+        `endif
 
     assign csr_mstatus_diff = csr_mstatus;
     assign csr_mepc_diff    = csr_mepc;

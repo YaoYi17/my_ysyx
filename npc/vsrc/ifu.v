@@ -15,12 +15,61 @@ module ifu(
 
     output [31:0] pc,
     output [31:0] inst,
-    output [31:0] next_pc
+    output [31:0] next_pc,
+    output inst_valid,
+
+    //请求通道 IFU -> IROM
+    output [31:0] req_addr,
+    output        req_valid,
+    input         req_ready,
+
+    //响应通道 IROM -> IFU
+    input [31:0]  resp_inst,
+    input         resp_valid,
+    output        resp_ready
+
 );
 
     reg [31:0] pc_reg;
     assign pc = pc_reg;
     wire [31:0] pc_plus4;
+
+    localparam IFU_IDLE = 1'b0;        
+    localparam IFU_WAIT = 1'b1;
+
+    reg state;
+
+    assign req_addr = pc_reg;
+    assign req_valid = (state == IFU_IDLE);
+    assign resp_ready = (state == IFU_WAIT);
+
+    assign inst = resp_inst;
+    assign inst_valid = (state == IFU_WAIT) && resp_valid;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            pc_reg <= 32'h8000_0000;
+            state <= IFU_IDLE;
+        end else begin
+            case (state)
+                IFU_IDLE: begin
+                    if (req_valid && req_ready) begin
+                        state <= IFU_WAIT;
+                    end
+                end
+                IFU_WAIT: begin
+                    if (resp_valid && resp_ready) begin
+                        pc_reg <= next_pc;
+                        state <= IFU_IDLE;
+                    end
+                end
+                default: begin
+                    pc_reg <= 32'h8000_0000;
+                    state <= IFU_IDLE;
+                end
+            endcase
+        end
+    end
 
     assign pc_plus4 = pc_reg + 4;
 
@@ -29,6 +78,7 @@ module ifu(
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
+    /*    
     `ifdef SYNTHESIS
         sram imem(
             .clk(clk),
@@ -41,15 +91,29 @@ module ifu(
             .wmask(4'b0)
         );
     `else
-        assign inst = pmem_read(pc_reg);
-    `endif
+        reg [31:0] imem_rdata;
 
+        always @(posedge clk) begin
+            if (rst)
+                imem_rdata <= 32'b0;
+            else if (state == IFU_WAIT) 
+                imem_rdata <= pmem_read(pc_reg);
+            end
+
+        assign inst = imem_rdata;
+    `endif
+    */
+
+    //wire pc_en = inst_valid;
+
+    /*
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= 32'h8000_0000;
-        end else begin
+        end else if (state == IFU_WAIT) begin
             pc_reg <= next_pc;
         end
     end
+    */
 
 endmodule
