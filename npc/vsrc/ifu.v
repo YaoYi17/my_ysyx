@@ -14,9 +14,20 @@ module ifu(
     input [31:0] csr_mepc,
 
     output [31:0] pc,
-    output [31:0] inst,
+    output [31:0] ifu_inst,
     output [31:0] next_pc,
-    output inst_valid
+    output ifu_valid,
+
+    //请求通道 IFU -> IROM
+    output [31:0] addr,
+    output        addr_valid,
+    input         addr_ready,
+
+    //响应通道 IROM -> IFU
+    input [31:0]  inst,
+    input         inst_valid,
+    output        inst_ready
+
 );
 
     reg [31:0] pc_reg;
@@ -26,9 +37,17 @@ module ifu(
     localparam IFU_IDLE = 1'b0;        
     localparam IFU_WAIT = 1'b1;
 
-    reg [1:0] state;
+    reg state;
 
-    assign inst_valid = (state == IFU_WAIT);
+    assign addr = pc_reg;
+    assign addr_valid = (state == IFU_IDLE);
+    assign inst_ready = (state == IFU_WAIT);
+    assign ifu_valid = (state == IFU_WAIT) && (inst_valid && inst_ready);
+
+    //assign inst = resp_inst;
+    //assign inst_valid = (state == IFU_WAIT) && resp_valid;
+
+    assign ifu_inst = ifu_valid ? inst : 32'h0000_0013;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -37,11 +56,15 @@ module ifu(
         end else begin
             case (state)
                 IFU_IDLE: begin
-                    state <= IFU_WAIT;
+                    if (addr_valid && addr_ready) begin
+                        state <= IFU_WAIT;
+                    end
                 end
                 IFU_WAIT: begin
-                    pc_reg <= next_pc;
-                    state <= IFU_IDLE;
+                    if (inst_valid && inst_ready) begin
+                        pc_reg <= next_pc;
+                        state <= IFU_IDLE;
+                    end
                 end
                 default: begin
                     pc_reg <= 32'h8000_0000;
@@ -58,7 +81,7 @@ module ifu(
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
-    
+    /*    
     `ifdef SYNTHESIS
         sram imem(
             .clk(clk),
@@ -82,15 +105,18 @@ module ifu(
 
         assign inst = imem_rdata;
     `endif
+    */
 
-    wire pc_en = inst_valid;
+    //wire pc_en = inst_valid;
 
+    /*
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= 32'h8000_0000;
-        end else if (pc_en) begin
+        end else if (state == IFU_WAIT) begin
             pc_reg <= next_pc;
         end
     end
+    */
 
 endmodule

@@ -11,6 +11,9 @@ module RegisterFile (
 
   input  [3:0] raddr1,
   input  [3:0] raddr2,
+
+  input inst_valid,
+
   output [31:0] rdata1,
   output [31:0] rdata2
 );
@@ -25,7 +28,7 @@ module RegisterFile (
   `endif
 
   always @(posedge clk) begin
-    if (wen && (waddr != 0)) begin
+    if (wen && (waddr != 0) && inst_valid) begin
       rf[waddr] <= wdata;
     end
   end

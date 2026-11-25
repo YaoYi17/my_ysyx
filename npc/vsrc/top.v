@@ -22,8 +22,10 @@ module top(
     output [31:0] csr_mstatus_diff,
 
     `ifndef SYNTHESIS
-        output [31:0] gpr [15:0]
+        output [31:0] gpr [15:0],
     `endif 
+
+    output inst_valid
 
 );
     //reg  [31:0] pc_reg;
@@ -51,6 +53,29 @@ module top(
     wire [31:0] pc_plus4    = pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
 
+    wire [31:0] rom_inst;
+    wire [31:0] ifu_addr;
+
+    wire        rom_addr_valid;
+    wire        rom_addr_ready;
+    wire        rom_inst_valid;
+    wire        rom_inst_ready;
+
+    //wire        ifu_valid;
+
+    IROM my_irom(
+        .clk(clk),
+        .rst(rst),
+
+        .addr(ifu_addr),
+        .addr_valid(rom_addr_valid),
+        .addr_ready(rom_addr_ready),
+
+        .inst(rom_inst),
+        .inst_valid(rom_inst_valid),
+        .inst_ready(rom_inst_ready)
+    );
+
     ifu my_ifu(
         .clk(clk),
         .rst(rst),
@@ -62,9 +87,18 @@ module top(
         .csr_mepc(csr_mepc),
 
         .pc(pc),
-        .inst(inst),
+        .ifu_inst(inst),
         .next_pc(next_pc),
-        .inst_valid(inst_valid)
+
+        .ifu_valid(inst_valid),
+
+        .addr(ifu_addr),
+        .addr_valid(rom_addr_valid),
+        .addr_ready(rom_addr_ready),
+
+        .inst(rom_inst),
+        .inst_ready(rom_inst_ready),
+        .inst_valid(rom_inst_valid)
     );
 
     // ---- 译码 (IDU) ----
@@ -117,6 +151,9 @@ module top(
         .mem_type(mem_type),
         .mem_we(mem_we),
         .mem_re(mem_re),
+
+        .inst_valid(inst_valid),
+
         .mem_rdata(mem_rdata)
     );
 
@@ -132,6 +169,9 @@ module top(
         .mret_taken(mret_taken),
         .pc(pc),
         .alu_res(alu_res),
+
+        .inst_valid(inst_valid),
+
         .csr_rdata(csr_rdata),
         .csr_mtvec(csr_mtvec),
         .csr_mepc(csr_mepc),
@@ -157,6 +197,9 @@ module top(
         .wen(reg_write_en),
         .raddr1(rs1_addr),
         .raddr2(rs2_addr),
+
+        .inst_valid(inst_valid),
+
         .rdata1(rs1_data),
         .rdata2(rs2_data),
 
@@ -180,7 +223,7 @@ module top(
 
     `ifndef SYNTHESIS
         always @(posedge clk) begin
-            if(!rst) begin
+            if((!rst) && inst_valid) begin
                 trace_inst(pc, inst, next_pc);
             end
         end

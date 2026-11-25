@@ -7,13 +7,13 @@ module IROM(
 
     // 请求通道
     input [31:0] addr,
-    input        req_valid,   
-    output       req_ready,
+    input        addr_valid,   
+    output       addr_ready,
 
     //响应通道
     output reg [31:0] inst,
-    output            resp_valid,    
-    input             resp_ready
+    output            inst_valid,    
+    input             inst_ready
 );
 
     localparam IROM_IDLE = 1'b0;
@@ -21,8 +21,8 @@ module IROM(
 
     reg state;
 
-    assign req_ready  = (state == IROM_IDLE);
-    assign resp_valid = (state == IROM_RESP);
+    assign addr_ready = (state == IROM_IDLE);
+    assign inst_valid = (state == IROM_RESP);
 
     always @(posedge clk) begin
         if (rst) begin
@@ -31,13 +31,13 @@ module IROM(
         end else begin
             case (state)
                 IROM_IDLE: begin
-                    if (req_valid && req_ready) begin
+                    if (addr_valid && addr_ready) begin
                         inst <= pmem_read(addr);
                         state <= IROM_RESP;
                     end
                 end
                 IROM_RESP: begin
-                    if (resp_valid && resp_ready)begin
+                    if (inst_valid && inst_ready)begin
                         state <= IROM_IDLE;
                     end
                 end

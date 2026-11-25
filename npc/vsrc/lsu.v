@@ -10,6 +10,8 @@ module lsu(
     input mem_we,
     input mem_re,
 
+    input inst_valid,
+
     output reg [31:0] mem_rdata
 );
     //wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
@@ -89,9 +91,9 @@ module lsu(
         wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
         always @(posedge clk) begin
             if (!rst) begin
-                if(mem_we)
+                if(mem_we && inst_valid)
                     pmem_write(addr, wdata, {4'b0, wmask});
-                if(mem_we || mem_re)
+                if((mem_we || mem_re) && inst_valid)
                     trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
             end
         end
