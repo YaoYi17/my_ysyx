@@ -90,7 +90,7 @@ module lsu(
             .wmask(wmask)
         );
     `else
-        assign [31:0] raw_rdata = (mem_re && inst_valid) ? pmem_read(addr) : 32'b0;
+        assign raw_rdata = (mem_re && inst_valid) ? pmem_read(addr) : 32'b0;
         always @(posedge clk) begin
             if (!rst) begin
                 if(mem_we && inst_valid)
