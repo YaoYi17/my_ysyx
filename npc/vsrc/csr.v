@@ -71,7 +71,5 @@ module csr(
             end
         end
     end
-    
-    endmodule
 
-         
+    endmodule

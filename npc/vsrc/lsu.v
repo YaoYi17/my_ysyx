@@ -16,6 +16,8 @@ module lsu(
 );
     //wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
 
+    wire [31:0] raw_rdata;
+
     always @(*) begin
         reg [15: 0] half_data;
         reg [7: 0] byte_data;
@@ -88,7 +90,7 @@ module lsu(
             .wmask(wmask)
         );
     `else
-        wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
+        assign [31:0] raw_rdata = (mem_re && inst_valid) ? pmem_read(addr) : 32'b0;
         always @(posedge clk) begin
             if (!rst) begin
                 if(mem_we && inst_valid)
