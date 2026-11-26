@@ -10,6 +10,8 @@ module csr(
     input [31:0] pc, 
     input [31:0] alu_res,
 
+    input inst_valid,
+
     output [31:0] csr_rdata,
     output [31:0] csr_mtvec,
     output [31:0] csr_mepc,
@@ -48,22 +50,24 @@ module csr(
             // mcycle 计数器自增
             mcycle <= mcycle + 1;
 
-            if (ecall_taken) begin
-                r_mcause <= 32'd11; // ecall 异常号为 11
-                r_mepc <= pc;       // 保存异常发生时的 PC
-                r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8], r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]}; // 更新 mstatus
-            end else if (mret_taken) begin
-                r_mstatus <= {r_mstatus[31:13], 2'b00, r_mstatus[10:8], 1'b1, r_mstatus[6:4], r_mstatus[7], r_mstatus[2:0]}; // 恢复 mstatus
-            end else if (csr_write_en) begin
-                case (csr_addr)
-                    `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
-                    `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
-                    `CSR_MTVEC: r_mtvec <= alu_res;
-                    `CSR_MEPC:  r_mepc <= alu_res;
-                    `CSR_MCAUSE:r_mcause <= alu_res;
-                    `CSR_MSTATUS:r_mstatus <= alu_res;
-                    default: ; 
-                endcase
+            if (inst_valid) begin
+                if (ecall_taken) begin
+                    r_mcause <= 32'd11; // ecall 异常号为 11
+                    r_mepc <= pc;       // 保存异常发生时的 PC
+                    r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8], r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]}; // 更新 mstatus
+                end else if (mret_taken) begin
+                    r_mstatus <= {r_mstatus[31:13], 2'b00, r_mstatus[10:8], 1'b1, r_mstatus[6:4], r_mstatus[7], r_mstatus[2:0]}; // 恢复 mstatus
+                end else if (csr_write_en) begin
+                    case (csr_addr)
+                        `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+                        `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                        `CSR_MTVEC: r_mtvec <= alu_res;
+                        `CSR_MEPC:  r_mepc <= alu_res;
+                        `CSR_MCAUSE:r_mcause <= alu_res;
+                        `CSR_MSTATUS:r_mstatus <= alu_res;
+                        default: ; 
+                    endcase
+                end
             end
         end
     end

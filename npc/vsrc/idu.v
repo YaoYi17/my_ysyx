@@ -5,6 +5,9 @@ module idu(
     input  [31:0] rs1_data, 
     input  [31:0] rs2_data,
     input  [31:0] pc,
+    
+    //input         ifu_valid,
+
     output [3:0]  rs1_addr, 
     output [3:0]  rs2_addr,
     output [3:0]  rd_addr,
