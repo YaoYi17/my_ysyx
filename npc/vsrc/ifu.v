@@ -16,6 +16,7 @@ module ifu(
     output [31:0] pc,
     output [31:0] ifu_inst,
     output [31:0] next_pc,
+    
     output ifu_valid,
 
     //请求通道 IFU -> IROM

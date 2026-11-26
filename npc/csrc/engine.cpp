@@ -2,6 +2,8 @@
 #include "sdb.h"
 #include <dlfcn.h>
 
+#define MAX_STALL_CYCLES 10000
+
 extern bool ftrace_enabled;
 extern csh capstone_handle;
 
@@ -97,10 +99,20 @@ void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){
 
 extern bool diff_skip;
 
+static void finishi_sim(int code){
+    print_summary();
+    if (dump_wave && tfp) { tfp->close(); }
+    cs_close(&capstone_handle);
+    exit(code);
+}
+
 extern "C" void cpu_exec(uint64_t n) {
     //static uint32_t last_pc = 0;
 
-    for (; n > 0; n--) {
+    uint64_t stall_cycles = 0; 
+
+    while (n > 0) {
+
         top->clk = 0; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
@@ -109,7 +121,23 @@ extern "C" void cpu_exec(uint64_t n) {
         
         cycles_count++;
         
-        if(difftest_enabled && !is_ebreak_hit){
+        if(is_ebreak_hit) {
+            finishi_sim(top->a0_debug == 0 ? 0 : 1);
+        }
+
+        if(!top->commit_valid){
+            stall_cycles++;
+            if(stall_cycles > MAX_STALL_CYCLES){
+                printf("[NPC] Deadlock: no instruction committed for %d cycles, pc = 0x%08x\n",MAX_STALL_CYCLES, top->pc);
+                finishi_sim(1);
+            }
+            continue;
+        }
+        
+        stall_cycles = 0;
+        n--;
+
+        if(difftest_enabled) {
             if(diff_skip){
                 diff_context_t ctx;
                 for (int i = 0; i < 16; i++) {
@@ -122,20 +150,11 @@ extern "C" void cpu_exec(uint64_t n) {
                 ctx.csr_mcause  = top->csr_mcause_diff;
                 
                 ref_difftest_regcpy(&ctx, true);
+                diff_skip = false;
             }
             else{
                 difftest_step();
             }
-            diff_skip = false;
-        }
-
-        if (is_ebreak_hit) {
-            print_summary();
-            if(dump_wave && tfp) { tfp->close(); }
-            cs_close(&capstone_handle);
-            uint32_t a0_val = top->a0_debug;
-            exit(a0_val == 0 ? 0 : 1);
-            
         }
 
         if (check_watchpoints()) {

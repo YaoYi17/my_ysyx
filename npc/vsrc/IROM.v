@@ -16,29 +16,51 @@ module IROM(
     input             inst_ready
 );
 
-    localparam IROM_IDLE = 1'b0;
-    localparam IROM_RESP = 1'b1;
+    localparam IROM_IDLE = 2'b00;
+    localparam IROM_RESP = 2'b01;
+    localparam IROM_BUSY = 2'b10;
 
-    reg state;
+    reg [1:0] state;
 
+    reg [3:0] dlay;
+
+    reg [3:0] lfsr;
+    
     assign addr_ready = (state == IROM_IDLE);
     assign inst_valid = (state == IROM_RESP);
 
     always @(posedge clk) begin
         if (rst) begin
+            lfsr <= 4'b0001;
+        end else begin
+            lfsr <= {lfsr[2:0], lfsr[3] ^ lfsr[2]};
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
             inst <= 32'b0;
             state <= IROM_IDLE;
+            dlay <= 4'b0;
         end else begin
             case (state)
                 IROM_IDLE: begin
                     if (addr_valid && addr_ready) begin
                         inst <= pmem_read(addr);
-                        state <= IROM_RESP;
+                        state <= IROM_BUSY;
+                        dlay <= lfsr; 
                     end
                 end
                 IROM_RESP: begin
                     if (inst_valid && inst_ready)begin
                         state <= IROM_IDLE;
+                    end
+                end
+                IROM_BUSY: begin
+                    if (dlay != 4'b0) begin
+                        dlay <= dlay - 1;
+                    end else begin
+                        state <= IROM_RESP;
                     end
                 end
                 default : begin

@@ -25,9 +25,12 @@ module top(
         output [31:0] gpr [15:0],
     `endif 
 
-    output inst_valid
+    output commit_valid
 
 );
+
+    wire inst_valid;
+
     //reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
     wire [31:0] rs1_data, rs2_data; //imm;
@@ -229,4 +232,14 @@ module top(
         end
     `endif
 
+    reg commit_valid_reg;
+    always @(posedge clk) begin
+        if (rst) begin
+            commit_valid_reg <= 1'b0;
+        end else begin
+            commit_valid_reg <= inst_valid;
+        end
+    end
+    assign commit_valid = commit_valid_reg;
+    
 endmodule
