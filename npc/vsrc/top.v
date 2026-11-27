@@ -29,7 +29,9 @@ module top(
 
 );
 
-    wire inst_valid;
+    wire exec_valid;
+    wire lsu_done;
+    wire inst_done = exec_valid && lsu_done;
 
     //reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
@@ -56,52 +58,133 @@ module top(
     wire [31:0] pc_plus4    = pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
 
-    wire [31:0] rom_inst;
-    wire [31:0] ifu_addr;
+    //wire [31:0] rom_inst;
+    //wire [31:0] ifu_addr;
 
-    wire        rom_addr_valid;
-    wire        rom_addr_ready;
-    wire        rom_inst_valid;
-    wire        rom_inst_ready;
+    //wire        rom_addr_valid;
+    //wire        rom_addr_ready;
+    //wire        rom_inst_valid;
+    //wire        rom_inst_ready;
 
     //wire        ifu_valid;
 
-    IROM my_irom(
-        .clk(clk),
-        .rst(rst),
+    // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
+    wire [31:0] ifu_araddr;
+    wire        ifu_arvalid;
+    wire        ifu_arready;
+    wire [31:0] ifu_rdata;
+    wire [1:0]  ifu_rresp;
+    wire        ifu_rvalid;
+    wire        ifu_rready;
+    wire [31:0] ifu_awaddr;
+    wire        ifu_awvalid;
+    wire        ifu_awready;
+    wire [31:0] ifu_wdata;
+    wire [3:0]  ifu_wstrb;
+    wire        ifu_wvalid;
+    wire        ifu_wready;
+    wire [1:0]  ifu_bresp;
+    wire        ifu_bvalid;
+    wire        ifu_bready;
+    // ---- LSU <-> u_dsram AXI4-Lite 总线连线 ----
+    wire [31:0] lsu_araddr;
+    wire        lsu_arvalid;
+    wire        lsu_arready;
+    wire [31:0] lsu_rdata;
+    wire [1:0]  lsu_rresp;
+    wire        lsu_rvalid;
+    wire        lsu_rready;
+    wire [31:0] lsu_awaddr;
+    wire        lsu_awvalid;
+    wire        lsu_awready;
+    wire [31:0] lsu_wdata;
+    wire [3:0]  lsu_wstrb;
+    wire        lsu_wvalid;
+    wire        lsu_wready;
+    wire [1:0]  lsu_bresp;
+    wire        lsu_bvalid;
+    wire        lsu_bready;
+    sram #(
+        .READ_ONLY(1),
+        .LFSR_INIT(4'b0001)
+    ) u_isram (
+        .clk     (clk),
+        .rst     (rst),
+        .araddr  (ifu_araddr),
+        .arvalid (ifu_arvalid),
+        .arready (ifu_arready),
+        .rdata   (ifu_rdata),
+        .rresp   (ifu_rresp),
+        .rvalid  (ifu_rvalid),
+        .rready  (ifu_rready),
+        .awaddr  (ifu_awaddr),
+        .awvalid (ifu_awvalid),
+        .awready (ifu_awready),
+        .wdata   (ifu_wdata),
+        .wstrb   (ifu_wstrb),
+        .wvalid  (ifu_wvalid),
+        .wready  (ifu_wready),
+        .bresp   (ifu_bresp),
+        .bvalid  (ifu_bvalid),
+        .bready  (ifu_bready)
+    );
 
-        .addr(ifu_addr),
-        .addr_valid(rom_addr_valid),
-        .addr_ready(rom_addr_ready),
-
-        .inst(rom_inst),
-        .inst_valid(rom_inst_valid),
-        .inst_ready(rom_inst_ready)
+    sram #(
+        .READ_ONLY(0),
+        .LFSR_INIT(4'b0001)
+    ) u_dsram (
+        .clk     (clk),
+        .rst     (rst),
+        .araddr  (lsu_araddr),
+        .arvalid (lsu_arvalid),
+        .arready (lsu_arready),
+        .rdata   (lsu_rdata),
+        .rresp   (lsu_rresp),
+        .rvalid  (lsu_rvalid),
+        .rready  (lsu_rready),
+        .awaddr  (lsu_awaddr),
+        .awvalid (lsu_awvalid),
+        .awready (lsu_awready),
+        .wdata   (lsu_wdata),
+        .wstrb   (lsu_wstrb),
+        .wvalid  (lsu_wvalid),
+        .wready  (lsu_wready),
+        .bresp   (lsu_bresp),
+        .bvalid  (lsu_bvalid),
+        .bready  (lsu_bready)
     );
 
     ifu my_ifu(
-        .clk(clk),
-        .rst(rst),
-        .pc_src(pc_src),
-        .jalr_target(jalr_target),
-        .ecall_taken(ecall_taken),
-        .mret_taken(mret_taken),
-        .csr_mtvec(csr_mtvec),
-        .csr_mepc(csr_mepc),
-
-        .pc(pc),
-        .ifu_inst(inst),
-        .next_pc(next_pc),
-
-        .ifu_valid(inst_valid),
-
-        .addr(ifu_addr),
-        .addr_valid(rom_addr_valid),
-        .addr_ready(rom_addr_ready),
-
-        .inst(rom_inst),
-        .inst_ready(rom_inst_ready),
-        .inst_valid(rom_inst_valid)
+        .clk         (clk),
+        .rst         (rst),
+        .pc_src      (pc_src),
+        .jalr_target (jalr_target),
+        .ecall_taken (ecall_taken),
+        .mret_taken  (mret_taken),
+        .csr_mtvec   (csr_mtvec),
+        .csr_mepc    (csr_mepc),
+        .inst_done   (inst_done),
+        .pc          (pc),
+        .ifu_inst    (inst),
+        .next_pc     (next_pc),
+        .exec_valid  (exec_valid),
+        .araddr      (ifu_araddr),
+        .arvalid     (ifu_arvalid),
+        .arready     (ifu_arready),
+        .rdata       (ifu_rdata),
+        .rresp       (ifu_rresp),
+        .rvalid      (ifu_rvalid),
+        .rready      (ifu_rready),
+        .awaddr      (ifu_awaddr),
+        .awvalid     (ifu_awvalid),
+        .awready     (ifu_awready),
+        .wdata       (ifu_wdata),
+        .wstrb       (ifu_wstrb),
+        .wvalid      (ifu_wvalid),
+        .wready      (ifu_wready),
+        .bresp       (ifu_bresp),
+        .bvalid      (ifu_bvalid),
+        .bready      (ifu_bready)
     );
 
     // ---- 译码 (IDU) ----
@@ -147,17 +230,33 @@ module top(
  
     wire [31:0] mem_rdata;
     lsu my_lsu(
-        .clk(clk),
-        .rst(rst),
-        .addr(alu_res),
-        .wdata_in(rs2_data),
-        .mem_type(mem_type),
-        .mem_we(mem_we),
-        .mem_re(mem_re),
-
-        .inst_valid(inst_valid),
-
-        .mem_rdata(mem_rdata)
+        .clk        (clk),
+        .rst        (rst),
+        .addr       (alu_res),
+        .wdata_in   (rs2_data),
+        .mem_type   (mem_type),
+        .mem_we     (mem_we),
+        .mem_re     (mem_re),
+        .exec_valid (exec_valid),
+        .lsu_done   (lsu_done),
+        .mem_rdata  (mem_rdata),
+        .araddr     (lsu_araddr),
+        .arvalid    (lsu_arvalid),
+        .arready    (lsu_arready),
+        .rdata      (lsu_rdata),
+        .rresp      (lsu_rresp),
+        .rvalid     (lsu_rvalid),
+        .rready     (lsu_rready),
+        .awaddr     (lsu_awaddr),
+        .awvalid    (lsu_awvalid),
+        .awready    (lsu_awready),
+        .wdata      (lsu_wdata),
+        .wstrb      (lsu_wstrb),
+        .wvalid     (lsu_wvalid),
+        .wready     (lsu_wready),
+        .bresp      (lsu_bresp),
+        .bvalid     (lsu_bvalid),
+        .bready     (lsu_bready)
     );
 
     // ---- CSR ----
@@ -173,7 +272,7 @@ module top(
         .pc(pc),
         .alu_res(alu_res),
 
-        .inst_valid(inst_valid),
+        .inst_valid(inst_done),
 
         .csr_rdata(csr_rdata),
         .csr_mtvec(csr_mtvec),
@@ -201,7 +300,7 @@ module top(
         .raddr1(rs1_addr),
         .raddr2(rs2_addr),
 
-        .inst_valid(inst_valid),
+        .inst_valid(inst_done),
 
         .rdata1(rs1_data),
         .rdata2(rs2_data),
@@ -226,7 +325,7 @@ module top(
 
     `ifndef SYNTHESIS
         always @(posedge clk) begin
-            if((!rst) && inst_valid) begin
+            if((!rst) && inst_done) begin
                 trace_inst(pc, inst, next_pc);
             end
         end
@@ -237,7 +336,7 @@ module top(
         if (rst) begin
             commit_valid_reg <= 1'b0;
         end else begin
-            commit_valid_reg <= inst_valid;
+            commit_valid_reg <= inst_done;
         end
     end
     assign commit_valid = commit_valid_reg;

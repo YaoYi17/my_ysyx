@@ -57,11 +57,14 @@ static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_
 }
 
 static word_t* csr_array(int nr){
+  nr &= 0xfff;
   switch (nr){
     case 0x300: return &cpu.csr.mstatus;
     case 0x305: return &cpu.csr.mtvec;
     case 0x341: return &cpu.csr.mepc;
     case 0x342: return &cpu.csr.mcause;
+    case 0xf11: return &cpu.csr.mvendorid;
+    case 0xf12: return &cpu.csr.marchid;
     default: panic("unsupported csr number = %x", nr);return NULL;
   }
 }
