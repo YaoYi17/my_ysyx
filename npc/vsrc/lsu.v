@@ -154,7 +154,7 @@ module lsu(
     wire r_fire  = rvalid && rready;
     wire ar_fire = arvalid && arready;
 
-    assign lsu_done = (lsu_state == LSU_IDLE) ? (exec_valid && mem_re && mem_we) :
+    assign lsu_done = (lsu_state == LSU_IDLE) ? (exec_valid && !mem_re && !mem_we) :
                       (lsu_state == LSU_READ_R) ? r_fire :
                       (lsu_state == LSU_WRITE_B) ? b_fire : 1'b0;
 
@@ -220,7 +220,7 @@ module lsu(
         end
     end
     `endif
-    
+
     wire _unused_ok = &{1'b0, rresp, bresp};
 
 endmodule
