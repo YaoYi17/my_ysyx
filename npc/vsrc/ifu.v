@@ -78,6 +78,10 @@ module ifu(
     assign wvalid = 1'b0;
     assign bready = 1'b0;
 
+    assign araddr = pc_reg;
+    assign arvalid = !rst && (state == IFU_IDLE);
+    assign rready = !rst && (state == IFU_WAIT_R);
+    
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= 32'h8000_0000;

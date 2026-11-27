@@ -58,13 +58,13 @@ module top(
     wire [31:0] pc_plus4    = pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
 
-    wire [31:0] rom_inst;
-    wire [31:0] ifu_addr;
+    //wire [31:0] rom_inst;
+    //wire [31:0] ifu_addr;
 
-    wire        rom_addr_valid;
-    wire        rom_addr_ready;
-    wire        rom_inst_valid;
-    wire        rom_inst_ready;
+    //wire        rom_addr_valid;
+    //wire        rom_addr_ready;
+    //wire        rom_inst_valid;
+    //wire        rom_inst_ready;
 
     //wire        ifu_valid;
 

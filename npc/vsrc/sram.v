@@ -147,7 +147,7 @@ module sram #(
                         w_dlay <= w_dlay - 1;
                     end else begin
                         `ifndef SYNTHESIS
-                        pmem_write(awaddr_reg, wdata_reg, wstrb_reg);
+                        pmem_write(awaddr_reg, wdata_reg, {4'b0, wstrb_reg});
                         `endif
                         w_state <= W_RESP;
                     end
