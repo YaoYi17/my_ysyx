@@ -16,7 +16,7 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 VERILATOR = verilator
 
-VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace \
+VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace --assert \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(abspath ./obj_dir) \

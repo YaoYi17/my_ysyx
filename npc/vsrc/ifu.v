@@ -13,12 +13,14 @@ module ifu(
     input [31:0] csr_mtvec,
     input [31:0] csr_mepc,
 
+    input         inst_done,
+
     output [31:0] pc,
     output [31:0] ifu_inst,
     output [31:0] next_pc,
     
-    output ifu_valid,
-
+    output        exec_valid,
+/*
     //请求通道 IFU -> IROM
     output [31:0] addr,
     output        addr_valid,
@@ -28,28 +30,101 @@ module ifu(
     input [31:0]  inst,
     input         inst_valid,
     output        inst_ready
+*/
+//ar读地址
+    output [31:0] araddr,
+    output        arvalid,
+    input         arready,
 
+//r读数据
+    input [31:0]  rdata,
+    input  [1:0]  rresp,
+    input         rvalid,
+    output        rready,
+
+//aw写地址
+    output [31:0] awaddr,
+    output        awvalid,
+    input         awready,
+
+//w写数据
+    output [31:0] wdata,
+    output [3:0]  wstrb,
+    output        wvalid,
+    input         wready,
+
+//b写响应
+    input  [1:0]  bresp,
+    input         bvalid,
+    output        bready
 );
 
+    localparam IFU_IDLE   = 2'b00;
+    localparam IFU_WAIT_R = 2'b01;
+    localparam IFU_EXEC   = 2'b10;
+
+    reg [1:0] state;
     reg [31:0] pc_reg;
+    reg [31:0] inst_reg;
+
     assign pc = pc_reg;
-    wire [31:0] pc_plus4;
+    assign exec_valid = (state == IFU_EXEC);
+    assign ifu_inst = exec_valid ? inst_reg : 32'h0000_0013;
 
-    localparam IFU_IDLE = 1'b0;        
-    localparam IFU_WAIT = 1'b1;
+    assign awaddr = 32'b0;
+    assign awvalid = 1'b0;
+    assign wdata = 32'b0;
+    assign wstrb = 4'b0;
+    assign wvalid = 1'b0;
+    assign bready = 1'b0;
 
-    reg state;
+    always @(posedge clk) begin
+        if (rst) begin
+            pc_reg <= 32'h8000_0000;
+            inst_reg <= 32'h0000_0013;
+            state <= IFU_IDLE;
+        end else begin
+            case (state)
+                IFU_IDLE: begin
+                    if(arvalid && arready) begin
+                        state <= IFU_WAIT_R;
+                    end
+                end
+                IFU_WAIT_R: begin
+                    if(rvalid && rready) begin
+                        inst_reg <= rdata;
+                        state <= IFU_EXEC;
+                    end
+                end
+                IFU_EXEC: begin
+                    if(inst_done) begin
+                        pc_reg <= next_pc;
+                        state <= IFU_IDLE;
+                    end
+                end
+                default: begin
+                    pc_reg <= 32'h8000_0000;
+                    inst_reg <= 32'h0000_0013;
+                    state <= IFU_IDLE;
+                end
+            endcase
+        end
+    end
 
-    assign addr = pc_reg;
-    assign addr_valid = (state == IFU_IDLE);
-    assign inst_ready = (state == IFU_WAIT);
-    assign ifu_valid = (state == IFU_WAIT) && (inst_valid && inst_ready);
+    wire [31:0] pc_plus4 = pc_reg + 32'd4;
+    //wire [31:0] pc_plus4;
+
+
+    //assign addr = pc_reg;
+    //assign addr_valid = (state == IFU_IDLE);
+    //assign inst_ready = (state == IFU_WAIT);
+    //assign exec_valid = (state == IFU_WAIT) && (inst_valid && inst_ready);
 
     //assign inst = resp_inst;
     //assign inst_valid = (state == IFU_WAIT) && resp_valid;
 
-    assign ifu_inst = ifu_valid ? inst : 32'h0000_0013;
-
+    //assign ifu_inst = ifu_valid ? inst : 32'h0000_0013;
+/*
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= 32'h8000_0000;
@@ -74,8 +149,8 @@ module ifu(
             endcase
         end
     end
-
-    assign pc_plus4 = pc_reg + 4;
+*/
+    //assign pc_plus4 = pc_reg + 4;
 
     // ---- next_pc优先级（异常 > mret > 跳转 > 顺序）----
     assign next_pc = (ecall_taken) ? csr_mtvec :
@@ -119,5 +194,16 @@ module ifu(
         end
     end
     */
+
+    `ifndef SYNTHESIS
+    always @(posedge clk) begin
+        if (!rst && rvalid && rready) begin
+            assert(rresp == 2'b00);
+        end
+    end
+    `endif
+
+    // 消除 Verilator -Wall 未使用输入告警
+    wire _unused_ok = &{1'b0, rresp, awready, wready, bresp, bvalid};
 
 endmodule
