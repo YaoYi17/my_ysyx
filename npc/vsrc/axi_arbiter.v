@@ -128,7 +128,7 @@ module axi_arbiter #(
     end
 
     wire sel_m0_rd = !rst && (arb_state == ARB_M0) && !lock_write;
-    wire sel_m0_wr = !rst && (arb_state == ARB_M0) && lock_write;\
+    wire sel_m0_wr = !rst && (arb_state == ARB_M0) && lock_write;
 
     wire sel_m1_rd = !rst && (arb_state == ARB_M1) && !lock_write;
     wire sel_m1_wr = !rst && (arb_state == ARB_M1) && lock_write;
