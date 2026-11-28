@@ -104,6 +104,7 @@ module top(
     wire [1:0]  lsu_bresp;
     wire        lsu_bvalid;
     wire        lsu_bready;
+/*
     sram #(
         .READ_ONLY(1),
         .LFSR_INIT(4'b0001)
@@ -128,7 +129,8 @@ module top(
         .bvalid  (ifu_bvalid),
         .bready  (ifu_bready)
     );
-
+*/
+/*
     sram #(
         .READ_ONLY(0),
         .LFSR_INIT(4'b0001)
@@ -153,7 +155,91 @@ module top(
         .bvalid  (lsu_bvalid),
         .bready  (lsu_bready)
     );
+*/
 
+    axi_arbiter u_axi_arbiter (
+        .clk     (clk),
+        .rst     (rst),
+        .m0_araddr  (ifu_araddr),
+        .m0_arvalid (ifu_arvalid),
+        .m0_arready (ifu_arready),
+        .m0_radata  (ifu_rdata),
+        .m0_rresp   (ifu_rresp),
+        .m0_rvalid  (ifu_rvalid),
+        .m0_rready  (ifu_rready),
+        .m0_awaddr  (ifu_awaddr),
+        .m0_awvalid (ifu_awvalid),
+        .m0_awready (ifu_awready),
+        .m0_wdata   (ifu_wdata),
+        .m0_wstrb   (ifu_wstrb),
+        .m0_wvalid  (ifu_wvalid),
+        .m0_wready  (ifu_wready),
+        .m0_bresp   (ifu_bresp),
+        .m0_bvalid  (ifu_bvalid),
+        .m0_bready  (ifu_bready),
+
+        .m1_araddr  (lsu_araddr),
+        .m1_arvalid (lsu_arvalid),
+        .m1_arready (lsu_arready),
+        .m1_radata  (lsu_rdata),
+        .m1_rresp   (lsu_rresp),
+        .m1_rvalid  (lsu_rvalid),
+        .m1_rready  (lsu_rready),
+        .m1_awaddr  (lsu_awaddr),
+        .m1_awvalid (lsu_awvalid),
+        .m1_awready (lsu_awready),
+        .m1_wdata   (lsu_wdata),
+        .m1_wstrb   (lsu_wstrb),
+        .m1_wvalid  (lsu_wvalid),
+        .m1_wready  (lsu_wready),
+        .m1_bresp   (lsu_bresp),
+        .m1_bvalid  (lsu_bvalid),
+        .m1_bready  (lsu_bready),
+
+        .s_araddr  (s_araddr),
+        .s_arvalid (s_arvalid),
+        .s_arready (s_arready), 
+        .s_rdata   (s_rdata),
+        .s_rresp   (s_rresp),
+        .s_rvalid  (s_rvalid),
+        .s_rready  (s_rready),
+        .s_awaddr  (s_awaddr),
+        .s_awvalid (s_awvalid),
+        .s_awready (s_awready),
+        .s_wdata   (s_wdata),
+        .s_wstrb   (s_wstrb),
+        .s_wvalid  (s_wvalid),
+        .s_wready  (s_wready),
+        .s_bresp   (s_bresp),
+        .s_bvalid  (s_bvalid),
+        .s_bready  (s_bready)
+    );
+
+    sram #(
+        .READ_ONLY(0),
+        .LFSR_INIT(4'b0001)
+    ) u_sram (
+        .clk     (clk),
+        .rst     (rst),
+        .araddr  (s_araddr),
+        .arvalid (s_arvalid),
+        .arready (s_arready),
+        .rdata   (s_rdata),
+        .rresp   (s_rresp),
+        .rvalid  (s_rvalid),
+        .rready  (s_rready),
+        .awaddr  (s_awaddr),
+        .awvalid (s_awvalid),
+        .awready (s_awready),
+        .wdata   (s_wdata),
+        .wstrb   (s_wstrb),
+        .wvalid  (s_wvalid),
+        .wready  (s_wready),
+        .bresp   (s_bresp),
+        .bvalid  (s_bvalid),
+        .bready  (s_bready)
+    )
+    
     ifu my_ifu(
         .clk         (clk),
         .rst         (rst),
