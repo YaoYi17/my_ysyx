@@ -238,8 +238,8 @@ module top(
         .bresp   (s_bresp),
         .bvalid  (s_bvalid),
         .bready  (s_bready)
-    )
-    
+    );
+
     ifu my_ifu(
         .clk         (clk),
         .rst         (rst),
