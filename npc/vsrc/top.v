@@ -156,7 +156,24 @@ module top(
         .bready  (lsu_bready)
     );
 */
-
+    wire [31:0] s_araddr;
+    wire        s_arvalid;
+    wire        s_arready;
+    wire [31:0] s_rdata;
+    wire [1:0]  s_rresp;    
+    wire        s_rvalid;
+    wire        s_rready;
+    wire [31:0] s_awaddr;
+    wire        s_awvalid;
+    wire        s_awready;
+    wire [31:0] s_wdata;
+    wire [3:0]  s_wstrb;
+    wire        s_wvalid;
+    wire        s_wready;
+    wire [1:0]  s_bresp;
+    wire        s_bvalid;
+    wire        s_bready;
+    
     axi_arbiter u_axi_arbiter (
         .clk     (clk),
         .rst     (rst),
