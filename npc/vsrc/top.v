@@ -173,7 +173,7 @@ module top(
     wire [1:0]  s_bresp;
     wire        s_bvalid;
     wire        s_bready;
-    
+
     axi_arbiter u_axi_arbiter (
         .clk     (clk),
         .rst     (rst),
@@ -232,10 +232,7 @@ module top(
         .s_bready  (s_bready)
     );
 
-    sram #(
-        .READ_ONLY(0),
-        .LFSR_INIT(4'b0001)
-    ) u_sram (
+    sram #(.LFSR_INIT(4'b0000))u_sram (
         .clk     (clk),
         .rst     (rst),
         .araddr  (s_araddr),
