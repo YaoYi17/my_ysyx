@@ -54,6 +54,7 @@ long load_img(const char *img_file) {
 
 extern "C" int pmem_read(uint32_t raddr) {
     uint32_t paddr = raddr;
+    /*
     if (paddr >= 0x10000000 && paddr < 0x10000100) {
         diff_skip = true;
         switch (paddr) {
@@ -66,7 +67,8 @@ extern "C" int pmem_read(uint32_t raddr) {
                 return 0;
         }
     }
-    
+    */
+    /*
     // RTC
     if (paddr == RTC_ADDR_LOW || paddr == RTC_ADDR_HIGH) {
         diff_skip = true;
@@ -84,7 +86,7 @@ extern "C" int pmem_read(uint32_t raddr) {
         }
         
     }
-    
+    */
 
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
@@ -92,9 +94,19 @@ extern "C" int pmem_read(uint32_t raddr) {
     
 }
   
+extern bool diff_skip;
+extern "C" void uart_putc(int ch) {
+    putchar(ch & 0xff);
+    fflush(stdout);
+    diff_skip = true; 
+}
+extern "C" void difftest_skip_mmio() {
+    diff_skip = true;
+}
 extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
     uint32_t paddr = (uint32_t) waddr;
 
+    /*
     if (paddr >= 0x10000000 && paddr < 0x10000100) {
         diff_skip = true;
         if (paddr == 0x10000000) {
@@ -107,7 +119,8 @@ extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
         } 
         return;
     }
-    
+    */
+
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;
 
