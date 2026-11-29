@@ -262,7 +262,7 @@ module top(
         .rst        (rst),
         // 上游接 u_arbiter 
         .m_araddr   (s_araddr),    .m_arvalid  (s_arvalid),   .m_arready  (s_arready),
-        .m_rdata    (s_rdata_bus), .m_rresp    (s_rresp),     .m_rvalid   (s_rvalid),    .m_rready   (s_rready),
+        .m_rdata    (s_rdata), .m_rresp    (s_rresp),     .m_rvalid   (s_rvalid),    .m_rready   (s_rready),
         .m_awaddr   (s_awaddr),    .m_awvalid  (s_awvalid),   .m_awready  (s_awready),
         .m_wdata    (s_wdata),     .m_wstrb    (s_wstrb),     .m_wvalid   (s_wvalid),    .m_wready   (s_wready),
         .m_bresp    (s_bresp),     .m_bvalid   (s_bvalid),    .m_bready   (s_bready),

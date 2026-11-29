@@ -91,6 +91,7 @@ module uart (
     wire        wr_commit = !rst && !b_pending && (aw_got || aw_fire) && (w_got || w_fire);
     wire [31:0] wr_addr   = aw_fire ? awaddr : awaddr_q;
     wire [31:0] wr_data   = w_fire  ? wdata  : wdata_q;
+    wire _unused_wr = &{1'b0, wr_addr[31:3]};
     wire [7:0]  wr_byte   = wr_data[{wr_addr[1:0], 3'b0} +: 8];
 
     always @(posedge clk) begin
