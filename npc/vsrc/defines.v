@@ -84,6 +84,9 @@
 `define F3_CSRRW   3'b001 
 `define F3_CSRRS   3'b010
 `define F3_CSRRC   3'b011
+`define F3_CSRRWI  3'b101
+`define F3_CSRRSI  3'b110
+`define F3_CSRRCI  3'b111
 
 `define CSR_MCYCLE  12'hB00
 `define CSR_MCYCLEH 12'hB80
@@ -95,3 +98,6 @@
 `define CSR_MEPC    12'h341
 `define CSR_MCAUSE  12'h342
 `define CSR_MSTATUS 12'h300
+
+`define CSR_MIE 12'h304
+`define CSR_MIP 12'h344

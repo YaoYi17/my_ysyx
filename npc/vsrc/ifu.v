@@ -57,6 +57,9 @@ module ifu(
     input  [1:0]  bresp,
     input         bvalid,
     output        bready
+
+    //input intr_taken,
+    //output [31:0] intr_epc
 );
 
     localparam IFU_IDLE   = 2'b00;
@@ -161,6 +164,8 @@ module ifu(
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
+    //assign intr_epc = next_pc_normal;
+    //assign next_pc = intr_taken ? csr_mtvec : next_pc_normal;
     /*    
     `ifdef SYNTHESIS
         sram imem(

@@ -205,10 +205,10 @@ module idu(
                 else if(inst == 32'h30200073) begin //mret
                     mret_taken = 1'b1;
                 end
-                else if(funct3 == `F3_CSRRS || funct3 == `F3_CSRRW) begin
+                else if (funct3 == `F3_CSRRW  || funct3 == `F3_CSRRS  || funct3 == `F3_CSRRC || funct3 == `F3_CSRRWI || funct3 == `F3_CSRRSI || funct3 == `F3_CSRRCI) begin
                     csr_addr     = inst[31:20];
                     csr_funct3   = funct3;
-                    csr_write_en = (funct3 == `F3_CSRRW) || (inst[19:15] != 5'b0);
+                    csr_write_en = (funct3 == `F3_CSRRW) || (funct3 == `F3_CSRRWI) || (inst[19:15] != 5'b0);
                     reg_write_en = 1'b1;
                     alu_in1      = rs1_data;
                     alu_op       = `ALU_OP_OR;
