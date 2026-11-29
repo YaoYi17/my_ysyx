@@ -444,10 +444,10 @@ module top(
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
     //wire [2:0]  csr_funct3 = inst[14:12];
     wire [31:0] csr_src    = csr_funct3[2] ? {27'b0, inst[19:15]} : rs1_data;
-    wire [31:0] csr_wdata  =
-    (csr_funct3 == `F3_CSRRW || csr_funct3 == `F3_CSRRWI) ? csr_src :
-    (csr_funct3 == `F3_CSRRS || csr_funct3 == `F3_CSRRSI) ? (csr_rdata | csr_src) :
-                                                             (csr_rdata & ~csr_src); 
+    //wire [31:0] csr_wdata  =
+    //(csr_funct3 == `F3_CSRRW || csr_funct3 == `F3_CSRRWI) ? csr_src :
+    //(csr_funct3 == `F3_CSRRS || csr_funct3 == `F3_CSRRSI) ? (csr_rdata | csr_src) :
+    //                                                         (csr_rdata & ~csr_src); 
     csr my_csr(
         .clk(clk),
         .rst(rst),
