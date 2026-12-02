@@ -267,6 +267,8 @@ module ysyx_25110285(
         .m0_bresp   (ifu_bresp),
         .m0_bvalid  (ifu_bvalid),
         .m0_bready  (ifu_bready),
+        .m0_arsize  (ifu_arsize),
+        .m0_awsize  (ifu_awsize),
 
         .m1_araddr  (lsu_araddr),
         .m1_arvalid (lsu_arvalid),
@@ -285,6 +287,8 @@ module ysyx_25110285(
         .m1_bresp   (lsu_bresp),
         .m1_bvalid  (lsu_bvalid),
         .m1_bready  (lsu_bready),
+        .m1_arsize  (lsu_arsize),
+        .m1_awsize  (lsu_awsize),
 
         .s_araddr  (s_araddr),
         .s_arvalid (s_arvalid),
@@ -302,7 +306,9 @@ module ysyx_25110285(
         .s_wready  (s_wready),
         .s_bresp   (s_bresp),
         .s_bvalid  (s_bvalid),
-        .s_bready  (s_bready)
+        .s_bready  (s_bready),
+        .s_arsize  (s_arsize),
+        .s_awsize  (s_awsize)
     );
 
     wire [31:0] clint_araddr, clint_rdata, clint_awaddr, clint_wdata;

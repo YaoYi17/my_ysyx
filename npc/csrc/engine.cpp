@@ -99,7 +99,7 @@ void difftest_step(){
 
     ref_difftest_exec(1);
     ref_difftest_regcpy(&ref_regs, false);
-    checkregs(&ref_regs, top->pc);
+    checkregs(&ref_regs, sim_cpu.pc);
 }
 
 void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){ 
@@ -137,7 +137,7 @@ extern "C" void cpu_exec(uint64_t n) {
         cycles_count++;
         
         if(is_ebreak_hit) {
-            finishi_sim(top->a0_debug == 0 ? 0 : 1);
+            finishi_sim(sim_cpu.gpr[10] == 0 ? 0 : 1);
         }
 
         if(!sim_cpu.commit_valid){

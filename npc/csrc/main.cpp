@@ -88,14 +88,14 @@ void reset_npc() {
     top->reset = 1;
     for (int i = 0; i < 20; i++)
     {
-        top->clk = 0; top->eval();
-        top->clk = 1; top->eval();
+        top->clock = 1; top->eval();
+        top->clock = 0; top->eval();
     }
     top->reset = 0;
     for (int i = 0; i < 10; i++)
     {
-        top->clk = 0; top->eval();
-        top->clk = 1; top->eval();
+        top->clock = 1; top->eval();
+        top->clock = 0; top->eval();
     }
     cycles_count++;
 }

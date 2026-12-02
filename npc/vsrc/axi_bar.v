@@ -74,7 +74,7 @@ module axi_bar #(
     localparam SEL_CLINT = 1'b1;
 
     reg       state;
-    reg [1:0] target_q;
+    reg       target_q;
     reg       lock_write;
 
     // 写请求仅看 m_awvalid，确保译码时 m_awaddr 有效
@@ -83,7 +83,7 @@ module axi_bar #(
 
     wire [31:0] req_addr = wr_req ? m_awaddr : m_araddr;
     wire        hit_clint   = ((req_addr & CLINT_MASK) == CLINT_BASE);
-    wire [1:0]  dec_sel  = hit_clint ? SEL_CLINT : SEL_SOC;
+    wire        dec_sel  = hit_clint ? SEL_CLINT : SEL_SOC;
 
     wire r_done = m_rvalid && m_rready;
     wire b_done = m_bvalid && m_bready;
