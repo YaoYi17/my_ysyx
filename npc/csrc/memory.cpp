@@ -26,6 +26,7 @@ void init_time(){
 
 void init_mem() {
     memset(mem, 0, MEM_SIZE);
+    uint32_t *p = (uint32_t *)mem;
     p[0] = 0x10000537; // lui  a0, 0x10000      (UART16550 基址 0x10000000)
     p[1] = 0x04100593; // addi a1, zero, 'A'    (0x41)
     p[2] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 'A')
