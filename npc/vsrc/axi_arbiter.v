@@ -73,7 +73,14 @@ module axi_arbiter #(
 
     input  [1:0]  s_bresp,
     input         s_bvalid,
-    output        s_bready
+    output        s_bready,
+
+    output [2:0]  s_arsize,
+    output [2:0]  s_awsize,
+    input  [2:0]  m0_arsize,
+    input  [2:0]  m0_awsize,
+    input  [2:0]  m1_arsize,
+    input  [2:0]  m1_awsize
 );
 
     localparam ARB_IDLE = 2'b00;
@@ -140,6 +147,8 @@ module axi_arbiter #(
     assign m0_arready = sel_m0_rd ? s_arready : 1'b0;
     assign m1_arready = sel_m1_rd ? s_arready : 1'b0;
 
+    assign s_arsize  = sel_m1_rd ? m1_arsize : m0_arsize;
+
 //r S->M
     assign m0_radata = s_rdata;
     assign m0_rresp  = s_rresp;
@@ -158,6 +167,8 @@ module axi_arbiter #(
                        sel_m1_wr ? m1_awvalid : 1'b0;
     assign m0_awready = sel_m0_wr ? s_awready : 1'b0;
     assign m1_awready = sel_m1_wr ? s_awready : 1'b0;
+
+    assign s_awsize  = sel_m1_wr ? m1_awsize : m0_awsize;
 
 //w M->S
     assign s_wdata   = sel_m1_wr ? m1_wdata : m0_wdata;

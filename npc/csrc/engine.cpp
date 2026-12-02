@@ -7,6 +7,21 @@
 extern bool ftrace_enabled;
 extern csh capstone_handle;
 
+SimCPUState sim_cpu = {};
+
+extern "C" void dpi_sync_state(bool commit_valid, int pc, int mstatus, int mtvec, int mepc, int mcause) {
+    sim_cpu.commit_valid = commit_valid;
+    sim_cpu.pc           = (uint32_t)pc;
+    sim_cpu.csr_mstatus  = (uint32_t)mstatus;
+    sim_cpu.csr_mtvec    = (uint32_t)mtvec;
+    sim_cpu.csr_mepc     = (uint32_t)mepc;
+    sim_cpu.csr_mcause   = (uint32_t)mcause;
+}
+
+extern "C" void dpi_sync_gpr(int idx, int val) {
+    if (idx >= 0 && idx < 16) sim_cpu.gpr[idx] = (uint32_t)val;
+}
+
 bool is_ebreak_hit = false;
 extern "C" void set_npc_state(int state){
     is_ebreak_hit = true;
@@ -14,8 +29,8 @@ extern "C" void set_npc_state(int state){
 void print_summary() {
     printf("\n========== Simulation Summary ==========\n");
     if (is_ebreak_hit) {
-        uint32_t a0_val = top->a0_debug;
-        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", top->pc);
+        uint32_t a0_val = sim_cpu.gpr[10]; 
+        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", sim_cpu.pc);
 
         if (a0_val == 0) {
             printf("\33[1;32mHIT GOOD TRAP\33[0m (Success!)\n");
@@ -31,22 +46,22 @@ void print_summary() {
 void checkregs(diff_context_t *ref_regs, uint32_t pc){
     bool mismatch = false;
 
-    if(top->pc != ref_regs->pc){
-        printf("\33[1;31m[DiffTest] PC mismatch NPC: 0x%08x | REF: 0x%08x \33[0m\n",top->pc, ref_regs->pc);
+    if(sim_cpu.pc != ref_regs->pc){
+        printf("\33[1;31m[DiffTest] PC mismatch NPC: 0x%08x | REF: 0x%08x \33[0m\n",sim_cpu.pc, ref_regs->pc);
         mismatch = true;
     }
     for (int i = 0; i < 16; i++){
-        uint32_t dut_val = top->gpr[i];
+        uint32_t dut_val = sim_cpu.gpr[i];
         if(dut_val != ref_regs->gpr[i]){
-            printf("\33[1;31m[DiffTest] GPR[%d] mismatch at PC 0x%08x !\n", i, top->pc);
+            printf("\33[1;31m[DiffTest] GPR[%d] mismatch at PC 0x%08x !\n", i, sim_cpu.pc);
             printf("Expected 0x%08x, got 0x%08x\33[0m\n", ref_regs->gpr[i], dut_val);
             mismatch = true;
         }
     }
-    uint32_t dut_mstatus = top->csr_mstatus_diff;
-    uint32_t dut_mtvec   = top->csr_mtvec_diff;
-    uint32_t dut_mepc    = top->csr_mepc_diff;
-    uint32_t dut_mcause  = top->csr_mcause_diff;
+    uint32_t dut_mstatus = sim_cpu.csr_mstatus;
+    uint32_t dut_mtvec   = sim_cpu.csr_mtvec;
+    uint32_t dut_mepc    = sim_cpu.csr_mepc;
+    uint32_t dut_mcause  = sim_cpu.csr_mcause;
     
     if(dut_mstatus != ref_regs->csr_mstatus){
         printf("[DiffTest] mstatus mismatch at PC 0x%08x: DUT=0x%08x REF=0x%08x\n",pc, dut_mstatus, ref_regs->csr_mstatus);
@@ -84,7 +99,7 @@ void difftest_step(){
 
     ref_difftest_exec(1);
     ref_difftest_regcpy(&ref_regs, false);
-    checkregs(&ref_regs, top->pc);
+    checkregs(&ref_regs, sim_cpu.pc);
 }
 
 void decode_and_ftrace(uint32_t pc, uint32_t inst, uint32_t next_pc){ 
@@ -113,22 +128,22 @@ extern "C" void cpu_exec(uint64_t n) {
 
     while (n > 0) {
 
-        top->clk = 0; top->eval();
+        top->clock = 1; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
-        top->clk = 1; top->eval();
+        top->clock = 0; top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
         
         cycles_count++;
         
         if(is_ebreak_hit) {
-            finishi_sim(top->a0_debug == 0 ? 0 : 1);
+            finishi_sim(sim_cpu.gpr[10] == 0 ? 0 : 1);
         }
 
-        if(!top->commit_valid){
+        if(!sim_cpu.commit_valid){
             stall_cycles++;
             if(stall_cycles > MAX_STALL_CYCLES){
-                printf("[NPC] Deadlock: no instruction committed for %d cycles, pc = 0x%08x\n",MAX_STALL_CYCLES, top->pc);
+                printf("[NPC] Deadlock: no instruction committed for %d cycles, pc = 0x%08x\n",MAX_STALL_CYCLES, sim_cpu.pc);
                 finishi_sim(1);
             }
             continue;
@@ -141,14 +156,14 @@ extern "C" void cpu_exec(uint64_t n) {
             if(diff_skip){
                 diff_context_t ctx;
                 for (int i = 0; i < 16; i++) {
-                    ctx.gpr[i] = top->gpr[i];
+                    ctx.gpr[i] = sim_cpu.gpr[i];
                 }
-                ctx.pc = top->pc;
-                ctx.csr_mstatus = top->csr_mstatus_diff;
-                ctx.csr_mtvec   = top->csr_mtvec_diff;
-                ctx.csr_mepc    = top->csr_mepc_diff;
-                ctx.csr_mcause  = top->csr_mcause_diff;
-                
+                ctx.pc = sim_cpu.pc;
+                ctx.csr_mstatus = sim_cpu.csr_mstatus;
+                ctx.csr_mtvec   = sim_cpu.csr_mtvec;
+                ctx.csr_mepc    = sim_cpu.csr_mepc;
+                ctx.csr_mcause  = sim_cpu.csr_mcause;
+
                 ref_difftest_regcpy(&ctx, true);
                 diff_skip = false;
             }

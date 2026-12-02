@@ -56,11 +56,17 @@ module ifu(
 //b写响应
     input  [1:0]  bresp,
     input         bvalid,
-    output        bready
+    output        bready,
 
     //input intr_taken,
     //output [31:0] intr_epc
+    
+    output [2:0] arsize,
+    output [2:0] awsize
 );
+
+    assign arsize = 3'b010; 
+    assign awsize = 3'b000; 
 
     localparam IFU_IDLE   = 2'b00;
     localparam IFU_WAIT_R = 2'b01;
@@ -87,7 +93,7 @@ module ifu(
     
     always @(posedge clk) begin
         if (rst) begin
-            pc_reg <= 32'h8000_0000;
+            pc_reg <= 32'h2000_0000;
             inst_reg <= 32'h0000_0013;
             state <= IFU_IDLE;
         end else begin
@@ -110,7 +116,7 @@ module ifu(
                     end
                 end
                 default: begin
-                    pc_reg <= 32'h8000_0000;
+                    pc_reg <= 32'h2000_0000;
                     inst_reg <= 32'h0000_0013;
                     state <= IFU_IDLE;
                 end

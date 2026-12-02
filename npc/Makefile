@@ -1,11 +1,15 @@
-TOPNAME = top
-NXDC_FILES = constr/${TOPNAME}.nxdc
+TOPNAME = ysyxSoCFull
+#NXDC_FILES = constr/${TOPNAME}.nxdc
 INC_PATH = $(abspath ./csrc/include)
 VSRC_PATH = $(abspath ./vsrc)
+SOC_HOME = $(abspath ../ysyxSoC)
 
 MAKEFLAGS += -s
 
-VERILOG_SOURCES = $(shell find $(abspath ./vsrc) -name "*.v")
+NPC_VSRC = $(filter-out %/sram.v %/uart.v %/axi_err_slave.v, $(shell find $(VSRC_PATH) -name "*.v"))
+SOC_VSRC = $(SOC_HOME)/build/ysyxSoCFull.v $(shell find $(SOC_HOME)/perip -name "*.v")
+VERILOG_SOURCES = $(NPC_VSRC) $(SOC_VSRC)
+
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
 SOURCES = $(C_SOURCES) $(CPP_SOURCES)
@@ -13,22 +17,22 @@ SOURCES = $(C_SOURCES) $(CPP_SOURCES)
 NEMU_HOME ?= $(abspath ../nemu)
 NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
-
 VERILATOR = verilator
 
-VERILATOR_FLAGS += -Wall -Wno-fatal -O3 --cc --exe --trace --assert \
+VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
+	--timescale "1ns/1ns" --no-timing --autoflush \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(abspath ./obj_dir) \
 	-I$(VSRC_PATH) \
+	-I$(SOC_HOME)/perip/uart16550/rtl \
+	-I$(SOC_HOME)/perip/spi/rtl \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "-I$(INC_PATH) -DNEMU_SO_PATH='\"$(NEMU_SO)\"'" \
 	-LDFLAGS "-lreadline -lcapstone -ldl"
-
 IMG ?= 
 
-ARGS ?= 
-
+ARGS ?= -b
 
 all:sim
 #@echo "Write this Makefile by your self."

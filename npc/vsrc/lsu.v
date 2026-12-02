@@ -40,10 +40,19 @@ module lsu(
 //b写响应
     input  [1:0]  bresp,
     input         bvalid,
-    output        bready
+    output        bready,
+
+    output [2:0] arsize,
+    output [2:0] awsize
 );
     //wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
 
+    wire [2:0] req_size = (mem_type == `MEM_TYPE_BYTE || mem_type == `MEM_TYPE_BYTE_U) ? 3'b000 :
+                          (mem_type == `MEM_TYPE_HALF || mem_type == `MEM_TYPE_HALF_U) ? 3'b001 : 3'b010;
+
+    assign arsize = req_size;
+    assign awsize = req_size;
+    
     wire [31:0] raw_rdata = rdata;
 
     always @(*) begin

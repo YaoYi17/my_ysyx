@@ -4,9 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-struct  Vtop;
+struct  VysyxSoCFull;
 
-extern struct Vtop *top;
+extern struct VysyxSoCFull *top;
 extern bool is_sdb_running;
 typedef uint32_t word_t;
 
@@ -16,7 +16,7 @@ void sdb_scan_mem(uint32_t start_addr, uint32_t num_bytes);
 uint32_t sdb_read_gpr(int reg_idx);
 uint32_t sdb_read_pc(void);
 uint32_t sdb_read_mem(uint32_t addr, int byte_count);
-void init_sdb(struct Vtop *top);
+void init_sdb(struct VysyxSoCFull *top);
 int sdb_mainloop();
 word_t expr(char *e, bool *success);
 

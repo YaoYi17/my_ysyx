@@ -26,6 +26,12 @@ void init_time(){
 
 void init_mem() {
     memset(mem, 0, MEM_SIZE);
+    uint32_t *p = (uint32_t *)mem;
+    p[0] = 0x10000537; // lui  a0, 0x10000      (UART16550 基址 0x10000000)
+    p[1] = 0x04100593; // addi a1, zero, 'A'    (0x41)
+    p[2] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 'A')
+    p[3] = 0x00000513; // li   a0, 0            (exit code = 0)
+    p[4] = 0x00100073; // ebreak
 }
 
 long load_img(const char *img_file) {
@@ -131,3 +137,22 @@ extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
     }
     
 }
+
+extern "C" void mrom_read(int32_t raddr, int32_t *rdata) {
+    uint32_t offset = ((uint32_t)raddr - 0x20000000u) & ~0x3u;
+    if (offset < MEM_SIZE) {
+        *rdata = *(int32_t *)(mem + offset);
+    } else {
+        *rdata = 0;
+    }
+}
+
+extern "C" void flash_read(int32_t addr, int32_t *data) {
+    uint32_t offset = (uint32_t)addr & ~0x3u;
+    if (offset < MEM_SIZE) {
+        *data = *(int32_t *)(mem + offset);
+    } else {
+        *data = 0;
+    }
+}
+

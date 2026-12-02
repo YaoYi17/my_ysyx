@@ -1,5 +1,5 @@
 #include <verilated.h>
-#include "Vtop.h"
+#include "common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -10,14 +10,14 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 
-extern  Vtop *top;
+extern  VysyxSoCFull *top;
 bool is_sdb_running = false;
-static Vtop *top_module = NULL;
+static VysyxSoCFull *top_module = NULL;
 
 extern bool trace_on;
 
 #define GPR_ARRAY
-#define PC_REG top->pc
+#define PC_REG sim_cpu.pc
 
 #ifndef ARRLEN
 #define ARRLEN(arr) (int)(sizeof(arr) / sizeof(arr[0]))
@@ -112,14 +112,14 @@ uint32_t sdb_read_reg(int reg_idx){
         fprintf(stderr, "[Error]: reg_idx out of range\n");
         return 0;
     }    
-    return top->gpr[reg_idx];
+    return (reg_idx < 16) ? sim_cpu.gpr[reg_idx] : 0; 
 }
 uint32_t sdb_read_pc(void){
     if(top == NULL){
         fprintf(stderr, "[Error]: top is NULL\n");
         return 0;
     }
-    return top->pc;
+    return sim_cpu.pc;
 }
 
 void sdb_print_reg(void){ 
@@ -286,13 +286,13 @@ static int cmd_x(char *args) {
     return 0;
 }
 
-void init_sdb(struct Vtop *top){
+void init_sdb(struct VysyxSoCFull *top){
     top_module = top;
     is_sdb_running = true ; 
     init_regex();
     init_wp_pool();
 }
-struct Vtop* get_top_module(void){
+struct VysyxSoCFull* get_top_module(void){
     return top_module;
 }
 

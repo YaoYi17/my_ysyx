@@ -1,41 +1,89 @@
 `include "defines.v"
 `include "dpi.vh"
 
-module top(
-    input clk,
-    input rst,
-    output [31:0] pc,
-    output pc_src_debug,
+module ysyx_25110285(
+    input clock,
+    input reset,
+    input io_interrupt,
 
-    output [31:0] inst,
-    output [31:0] next_pc,
+//AXI4 Master总线
+    input         io_master_awready,
+    output        io_master_awvalid,
+    output [31:0] io_master_awaddr,
+    output [3:0]  io_master_awid,  
+    output [7:0]  io_master_awlen,  
+    output [2:0]  io_master_awsize,  
+    output [1:0]  io_master_awburst, 
+    input         io_master_wready,  
+    output        io_master_wvalid, 
+    output [31:0] io_master_wdata,  
+    output [3:0]  io_master_wstrb,  
+    output        io_master_wlast,   
+    output        io_master_bready,  
+    input         io_master_bvalid,  
+    input  [1:0]  io_master_bresp,  
+    input  [3:0]  io_master_bid,  
+    input         io_master_arready, 
+    output        io_master_arvalid, 
+    output [31:0] io_master_araddr, 
+    output [3:0]  io_master_arid,    
+    output [7:0]  io_master_arlen,   
+    output [2:0]  io_master_arsize,  
+    output [1:0]  io_master_arburst, 
+    output        io_master_rready,  
+    input         io_master_rvalid,  
+    input  [1:0]  io_master_rresp,   
+    input  [31:0] io_master_rdata,   
+    input         io_master_rlast,   
+    input  [3:0]  io_master_rid,
 
-    output [31:0] rs1_data_debug,
-
-    `ifndef SYNTHESIS
-        output [31:0] a0_debug, // 添加 a0 调试输出
-    `endif
-
-    output [31:0] csr_mtvec_diff,
-    output [31:0] csr_mepc_diff,
-    output [31:0] csr_mcause_diff,
-    output [31:0] csr_mstatus_diff,
-
-    `ifndef SYNTHESIS
-        output [31:0] gpr [15:0],
-    `endif 
-
-    output commit_valid
+ //AXI4 Slave总线
+    output        io_slave_awready, 
+    input         io_slave_awvalid, 
+    input  [31:0] io_slave_awaddr,  
+    input  [3:0]  io_slave_awid,    
+    input  [7:0]  io_slave_awlen,   
+    input  [2:0]  io_slave_awsize,  
+    input  [1:0]  io_slave_awburst, 
+    output        io_slave_wready,  
+    input         io_slave_wvalid,  
+    input  [31:0] io_slave_wdata,   
+    input  [3:0]  io_slave_wstrb,   
+    input         io_slave_wlast,   
+    input         io_slave_bready, 
+    output        io_slave_bvalid, 
+    output [1:0]  io_slave_bresp,  
+    output [3:0]  io_slave_bid,     
+    output        io_slave_arready,
+    input         io_slave_arvalid, 
+    input  [31:0] io_slave_araddr,  
+    input  [3:0]  io_slave_arid,    
+    input  [7:0]  io_slave_arlen,   
+    input  [2:0]  io_slave_arsize,  
+    input  [1:0]  io_slave_arburst,
+    input         io_slave_rready,  
+    output        io_slave_rvalid, 
+    output [1:0]  io_slave_rresp,  
+    output [31:0] io_slave_rdata,
+    output        io_slave_rlast,
+    output [3:0]  io_slave_rid
 
 );
-
-    //wire timer_irq;
-    //wire intr_taken;
-    //wire [31:0] intr_epc;
 
     wire exec_valid;
     wire lsu_done;
     wire inst_done = exec_valid && lsu_done;
+
+    wire [31:0] pc;
+    wire [31:0] inst;
+    wire [31:0] next_pc;
+    `ifndef SYNTHESIS
+        wire [31:0] gpr [15:0];
+    `endif
+
+    wire [2:0] ifu_arsize, ifu_awsize;
+    wire [2:0] lsu_arsize, lsu_awsize;
+    wire [2:0] s_arsize, s_awsize;
 
     //reg  [31:0] pc_reg;
     wire [3:0]  rs1_addr, rs2_addr, rd_addr;
@@ -200,8 +248,8 @@ module top(
     wire se_awvalid, se_awready, se_wvalid, se_wready, se_bvalid, se_bready;
 
     axi_arbiter u_axi_arbiter (
-        .clk     (clk),
-        .rst     (rst),
+        .clk     (clock),
+        .rst     (reset),
         .m0_araddr  (ifu_araddr),
         .m0_arvalid (ifu_arvalid),
         .m0_arready (ifu_arready),
@@ -219,6 +267,8 @@ module top(
         .m0_bresp   (ifu_bresp),
         .m0_bvalid  (ifu_bvalid),
         .m0_bready  (ifu_bready),
+        .m0_arsize  (ifu_arsize),
+        .m0_awsize  (ifu_awsize),
 
         .m1_araddr  (lsu_araddr),
         .m1_arvalid (lsu_arvalid),
@@ -237,6 +287,8 @@ module top(
         .m1_bresp   (lsu_bresp),
         .m1_bvalid  (lsu_bvalid),
         .m1_bready  (lsu_bready),
+        .m1_arsize  (lsu_arsize),
+        .m1_awsize  (lsu_awsize),
 
         .s_araddr  (s_araddr),
         .s_arvalid (s_arvalid),
@@ -254,87 +306,94 @@ module top(
         .s_wready  (s_wready),
         .s_bresp   (s_bresp),
         .s_bvalid  (s_bvalid),
-        .s_bready  (s_bready)
+        .s_bready  (s_bready),
+        .s_arsize  (s_arsize),
+        .s_awsize  (s_awsize)
     );
 
-    axi_bar u_xbar (
-        .clk        (clk),
-        .rst        (rst),
-        // 上游接 u_arbiter 
-        .m_araddr   (s_araddr),    .m_arvalid  (s_arvalid),   .m_arready  (s_arready),
-        .m_rdata    (s_rdata), .m_rresp    (s_rresp),     .m_rvalid   (s_rvalid),    .m_rready   (s_rready),
-        .m_awaddr   (s_awaddr),    .m_awvalid  (s_awvalid),   .m_awready  (s_awready),
-        .m_wdata    (s_wdata),     .m_wstrb    (s_wstrb),     .m_wvalid   (s_wvalid),    .m_wready   (s_wready),
-        .m_bresp    (s_bresp),     .m_bvalid   (s_bvalid),    .m_bready   (s_bready),
-        // S0 -> SRAM
-        .s0_araddr  (s0_araddr),     .s0_arvalid (s0_arvalid),    .s0_arready (s0_arready),
-        .s0_rdata   (s0_rdata),      .s0_rresp   (s0_rresp),      .s0_rvalid  (s0_rvalid),     .s0_rready  (s0_rready),
-        .s0_awaddr  (s0_awaddr),     .s0_awvalid (s0_awvalid),    .s0_awready (s0_awready),
-        .s0_wdata   (s0_wdata),      .s0_wstrb   (s0_wstrb),      .s0_wvalid  (s0_wvalid),     .s0_wready  (s0_wready),
-        .s0_bresp   (s0_bresp),      .s0_bvalid  (s0_bvalid),     .s0_bready  (s0_bready),
-        // S1 -> UART
-        .s1_araddr  (s1_araddr),     .s1_arvalid (s1_arvalid),    .s1_arready (s1_arready),
-        .s1_rdata   (s1_rdata),      .s1_rresp   (s1_rresp),      .s1_rvalid  (s1_rvalid),     .s1_rready  (s1_rready),
-        .s1_awaddr  (s1_awaddr),     .s1_awvalid (s1_awvalid),    .s1_awready (s1_awready),
-        .s1_wdata   (s1_wdata),      .s1_wstrb   (s1_wstrb),      .s1_wvalid  (s1_wvalid),     .s1_wready  (s1_wready),
-        .s1_bresp   (s1_bresp),      .s1_bvalid  (s1_bvalid),     .s1_bready  (s1_bready),
-        // S2 -> CLINT
-        .s2_araddr  (s2_araddr),     .s2_arvalid (s2_arvalid),    .s2_arready (s2_arready),
-        .s2_rdata   (s2_rdata),      .s2_rresp   (s2_rresp),      .s2_rvalid  (s2_rvalid),     .s2_rready  (s2_rready),
-        .s2_awaddr  (s2_awaddr),     .s2_awvalid (s2_awvalid),    .s2_awready (s2_awready),
-        .s2_wdata   (s2_wdata),      .s2_wstrb   (s2_wstrb),      .s2_wvalid  (s2_wvalid),     .s2_wready  (s2_wready),
-        .s2_bresp   (s2_bresp),      .s2_bvalid  (s2_bvalid),     .s2_bready  (s2_bready),
-        // SE -> Error Slave
-        .se_araddr  (se_araddr),     .se_arvalid (se_arvalid),    .se_arready (se_arready),
-        .se_rdata   (se_rdata),      .se_rresp   (se_rresp),      .se_rvalid  (se_rvalid),     .se_rready  (se_rready),
-        .se_awaddr  (se_awaddr),     .se_awvalid (se_awvalid),    .se_awready (se_awready),
-        .se_wdata   (se_wdata),      .se_wstrb   (se_wstrb),      .se_wvalid  (se_wvalid),     .se_wready  (se_wready),
-        .se_bresp   (se_bresp),      .se_bvalid  (se_bvalid),     .se_bready  (se_bready)
-    );
+    wire [31:0] clint_araddr, clint_rdata, clint_awaddr, clint_wdata;
+    wire [3:0]  clint_wstrb; 
+    wire [1:0]  clint_rresp, clint_bresp;
+    wire        clint_arvalid, clint_arready, clint_rvalid, clint_rready;
+    wire        clint_awvalid, clint_awready, clint_wvalid, clint_wready, clint_bvalid, clint_bready;
 
- // ---- S0: SRAM ----
-    sram #(.READ_ONLY(0), .LFSR_INIT(4'b0101)) u_sram (
-        .clk(clk), .rst(rst),
-        .araddr(s0_araddr), .arvalid(s0_arvalid), .arready(s0_arready),
-        .rdata (s0_rdata),  .rresp  (s0_rresp),   .rvalid (s0_rvalid),  .rready(s0_rready),
-        .awaddr(s0_awaddr), .awvalid(s0_awvalid), .awready(s0_awready),
-        .wdata (s0_wdata),  .wstrb  (s0_wstrb),   .wvalid (s0_wvalid),  .wready(s0_wready),
-        .bresp (s0_bresp),  .bvalid (s0_bvalid),  .bready (s0_bready)
-    );
+axi_bar u_xbar (
+    .clk        (clock),
+    .rst        (reset),
+    // 上游接 u_axi_arbiter
+    .m_araddr   (s_araddr),  .m_arsize   (s_arsize),  .m_arvalid  (s_arvalid),  .m_arready  (s_arready),
+    .m_rdata    (s_rdata),   .m_rresp    (s_rresp),   .m_rvalid   (s_rvalid),   .m_rready   (s_rready),
+    .m_awaddr   (s_awaddr),  .m_awsize   (s_awsize),  .m_awvalid  (s_awvalid),  .m_awready  (s_awready),
+    .m_wdata    (s_wdata),   .m_wstrb    (s_wstrb),   .m_wvalid   (s_wvalid),   .m_wready   (s_wready),
+    .m_bresp    (s_bresp),   .m_bvalid   (s_bvalid),   .m_bready   (s_bready),
 
-    // ---- S1: UART ----
-    uart u_uart (
-        .clk(clk), .rst(rst),
-        .araddr(s1_araddr), .arvalid(s1_arvalid), .arready(s1_arready),
-        .rdata (s1_rdata),  .rresp  (s1_rresp),   .rvalid (s1_rvalid),  .rready(s1_rready),
-        .awaddr(s1_awaddr), .awvalid(s1_awvalid), .awready(s1_awready),
-        .wdata (s1_wdata),  .wstrb  (s1_wstrb),   .wvalid (s1_wvalid),  .wready(s1_wready),
-        .bresp (s1_bresp),  .bvalid (s1_bvalid),  .bready (s1_bready)
-    );
+    // S0 -> 直接接顶层 io_master_* (去往 ysyxSoC)
+    .s0_araddr  (io_master_araddr),  .s0_arsize  (io_master_arsize),
+    .s0_arvalid (io_master_arvalid), .s0_arready (io_master_arready),
+    .s0_rdata   (io_master_rdata),   .s0_rresp   (io_master_rresp),
+    .s0_rvalid  (io_master_rvalid),  .s0_rready  (io_master_rready),
+    .s0_awaddr  (io_master_awaddr),  .s0_awsize  (io_master_awsize),
+    .s0_awvalid (io_master_awvalid), .s0_awready (io_master_awready),
+    .s0_wdata   (io_master_wdata),   .s0_wstrb   (io_master_wstrb),
+    .s0_wvalid  (io_master_wvalid),  .s0_wready  (io_master_wready),
+    .s0_bresp   (io_master_bresp),   .s0_bvalid  (io_master_bvalid),  .s0_bready  (io_master_bready),
 
-    // ---- S2: CLINT ----
+    // S1 -> 核内 CLINT
+    .s1_araddr  (clint_araddr),  .s1_arvalid (clint_arvalid), .s1_arready (clint_arready),
+    .s1_rdata   (clint_rdata),   .s1_rresp   (clint_rresp),   .s1_rvalid  (clint_rvalid),  .s1_rready (clint_rready),
+    .s1_awaddr  (clint_awaddr),  .s1_awvalid (clint_awvalid), .s1_awready (clint_awready),
+    .s1_wdata   (clint_wdata),   .s1_wstrb   (clint_wstrb),   .s1_wvalid  (clint_wvalid),  .s1_wready (clint_wready),
+    .s1_bresp   (clint_bresp),   .s1_bvalid  (clint_bvalid),  .s1_bready  (clint_bready)
+);
+
+    // 补齐 AXI4 扩展常量信号
+    assign io_master_arid    = 4'd0;
+    assign io_master_arlen   = 8'd0;
+    assign io_master_arburst = 2'b01; // INCR
+    assign io_master_awid    = 4'd0;
+    assign io_master_awlen   = 8'd0;
+    assign io_master_awburst = 2'b01; // INCR
+    assign io_master_wlast   = 1'b1;
+
+    // io_slave_* 全部置零
+    assign io_slave_awready = 1'b0;
+    assign io_slave_wready  = 1'b0;
+    assign io_slave_bvalid  = 1'b0;
+    assign io_slave_bresp   = 2'b0;
+    assign io_slave_bid     = 4'b0;
+    assign io_slave_arready = 1'b0;
+    assign io_slave_rvalid  = 1'b0;
+    assign io_slave_rresp   = 2'b0;
+    assign io_slave_rdata   = 32'b0;
+    assign io_slave_rlast   = 1'b0;
+    assign io_slave_rid     = 4'b0;
+
     clint u_clint (
-        .clk(clk), .rst(rst),
-        .araddr(s2_araddr), .arvalid(s2_arvalid), .arready(s2_arready),
-        .rdata (s2_rdata),  .rresp  (s2_rresp),   .rvalid (s2_rvalid),  .rready(s2_rready),
-        .awaddr(s2_awaddr), .awvalid(s2_awvalid), .awready(s2_awready),
-        .wdata (s2_wdata),  .wstrb  (s2_wstrb),   .wvalid (s2_wvalid),  .wready(s2_wready),
-        .bresp (s2_bresp),  .bvalid (s2_bvalid),  .bready (s2_bready)
+    .clk(clock),
+    .rst(reset),
+    .araddr(clint_araddr),
+    .arvalid(clint_arvalid), 
+    .arready(clint_arready),
+    .rdata (clint_rdata),  
+    .rresp  (clint_rresp),   
+    .rvalid (clint_rvalid),  
+    .rready(clint_rready),
+    .awaddr(clint_awaddr), 
+    .awvalid(clint_awvalid), 
+    .awready(clint_awready),
+    .wdata (clint_wdata),  
+    .wstrb  (clint_wstrb),   
+    .wvalid (clint_wvalid),  
+    .wready(clint_wready),
+    .bresp (clint_bresp),  
+    .bvalid (clint_bvalid),  
+    .bready (clint_bready)
     );
 
-    // ---- SE: Error Slave ----
-    axi_err_slave u_err_slave (
-        .clk(clk), .rst(rst),
-        .araddr(se_araddr), .arvalid(se_arvalid), .arready(se_arready),
-        .rdata (se_rdata),  .rresp  (se_rresp),   .rvalid (se_rvalid),  .rready(se_rready),
-        .awaddr(se_awaddr), .awvalid(se_awvalid), .awready(se_awready),
-        .wdata (se_wdata),  .wstrb  (se_wstrb),   .wvalid (se_wvalid),  .wready(se_wready),
-        .bresp (se_bresp),  .bvalid (se_bvalid),  .bready (se_bready)
-    );
-
+    // ---- 指令获取 (IFU) ----
     ifu my_ifu(
-        .clk         (clk),
-        .rst         (rst),
+        .clk         (clock),
+        .rst         (reset),
         .pc_src      (pc_src),
         .jalr_target (jalr_target),
         .ecall_taken (ecall_taken),
@@ -362,7 +421,9 @@ module top(
         .wready      (ifu_wready),
         .bresp       (ifu_bresp),
         .bvalid      (ifu_bvalid),
-        .bready      (ifu_bready)
+        .bready      (ifu_bready),
+        .arsize      (ifu_arsize),
+        .awsize      (ifu_awsize)
     //    .intr_taken  (intr_taken),
     //    .intr_epc    (intr_epc)
     );
@@ -410,8 +471,8 @@ module top(
  
     wire [31:0] mem_rdata;
     lsu my_lsu(
-        .clk        (clk),
-        .rst        (rst),
+        .clk        (clock),
+        .rst        (reset),
         .addr       (alu_res),
         .wdata_in   (rs2_data),
         .mem_type   (mem_type),
@@ -436,7 +497,9 @@ module top(
         .wready     (lsu_wready),
         .bresp      (lsu_bresp),
         .bvalid     (lsu_bvalid),
-        .bready     (lsu_bready)
+        .bready     (lsu_bready),
+        .arsize     (lsu_arsize),
+        .awsize     (lsu_awsize)
     );
 
     // ---- CSR ----
@@ -449,8 +512,8 @@ module top(
     //(csr_funct3 == `F3_CSRRS || csr_funct3 == `F3_CSRRSI) ? (csr_rdata | csr_src) :
     //                                                         (csr_rdata & ~csr_src); 
     csr my_csr(
-        .clk(clk),
-        .rst(rst),
+        .clk(clock),
+        .rst(reset),
         .csr_addr(csr_addr),
         .csr_write_en(csr_write_en),
         .ecall_taken(ecall_taken),
@@ -483,7 +546,8 @@ module top(
     );
 
     RegisterFile my_rf(
-        .clk(clk),
+        .clk(clock),
+        .rst(reset),
         .wdata(final_wb_data),
         .waddr(rd_addr),
         .wen(reg_write_en),
@@ -501,34 +565,40 @@ module top(
     );
 
     // ---- Debug and Trace ----
-    assign pc_src_debug = pc_src;
-    assign rs1_data_debug = rs1_data;
+reg commit_valid_reg;
+always @(posedge clock) begin
+    if (reset) commit_valid_reg <= 1'b0;
+    else       commit_valid_reg <= inst_done;
+end
 
-        `ifndef SYNTHESIS
-            assign a0_debug = gpr[10]; // a0 
-        `endif
+`ifndef SYNTHESIS
+integer dbg_i;
+always @(posedge clock) begin
+    if (!reset && inst_done) begin
+        trace_inst(pc, inst, next_pc);
+    end
+end
 
-    assign csr_mstatus_diff = csr_mstatus;
-    assign csr_mepc_diff    = csr_mepc;
-    assign csr_mcause_diff  = csr_mcause;
-    assign csr_mtvec_diff   = csr_mtvec;
-
-    `ifndef SYNTHESIS
-        always @(posedge clk) begin
-            if((!rst) && inst_done) begin
-                trace_inst(pc, inst, next_pc);
-            end
-        end
-    `endif
-
-    reg commit_valid_reg;
-    always @(posedge clk) begin
-        if (rst) begin
-            commit_valid_reg <= 1'b0;
-        end else begin
-            commit_valid_reg <= inst_done;
+always @(negedge clock) begin
+    if (reset) begin
+        dpi_sync_state(1'b0, 32'h2000_0000, 32'h1800, 32'b0, 32'b0, 32'b0);
+        for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
+            dpi_sync_gpr(dbg_i, 32'b0);
+    end else begin
+        dpi_sync_state(commit_valid_reg, pc, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
+        if (commit_valid_reg) begin
+            for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
+                dpi_sync_gpr(dbg_i, gpr[dbg_i]);
         end
     end
-    assign commit_valid = commit_valid_reg;
+end
+`endif
+
+wire _unused_ok = &{1'b0, io_interrupt, io_master_bid, io_master_rlast, io_master_rid,
+                    io_slave_awvalid, io_slave_awaddr, io_slave_awid, io_slave_awlen,
+                    io_slave_awsize, io_slave_awburst, io_slave_wvalid, io_slave_wdata,
+                    io_slave_wstrb, io_slave_wlast, io_slave_bready, io_slave_arvalid,
+                    io_slave_araddr, io_slave_arid, io_slave_arlen, io_slave_arsize,
+                    io_slave_arburst, io_slave_rready};
     
 endmodule
