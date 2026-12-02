@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 #include <capstone/capstone.h>
-#include "Vtop.h"
+#include "VysyxSoCFull.h"
 #include "verilated_vcd_c.h"
 
 
@@ -19,7 +19,7 @@
     } while (0)
    
 // 1. 仿真控制变量
-extern Vtop *top;
+extern VysyxSoCFull *top;
 extern VerilatedVcdC* tfp;
 extern bool dump_wave;
 extern int cycles_count;
@@ -27,6 +27,14 @@ extern bool trace_on;
 extern bool is_ebreak_hit;
 extern csh capstone_handle;
 extern int main_time;
+
+struct SimCPUState {
+    bool     commit_valid;
+    uint32_t pc;
+    uint32_t gpr[16];
+    uint32_t csr_mstatus, csr_mtvec, csr_mepc, csr_mcause;
+};
+extern SimCPUState sim_cpu;
 
 // 2. 符号表支持
 typedef struct {

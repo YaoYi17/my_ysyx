@@ -5,6 +5,7 @@ module RegisterFile (
   `endif
   
   input clk,
+  input rst,
   input [31:0] wdata,
   input [3:0] waddr,
   input wen,
@@ -27,8 +28,12 @@ module RegisterFile (
       assign gpr = rf;
   `endif
 
+  integer i;
   always @(posedge clk) begin
-    if (wen && (waddr != 0) && inst_valid) begin
+    if (rst) begin
+      for (i = 0 ; i < 16 ; i = i + 1)
+       rf[i] <= 32'b0;
+    end else if (wen && (waddr != 0) && inst_valid) begin
       rf[waddr] <= wdata;
     end
   end

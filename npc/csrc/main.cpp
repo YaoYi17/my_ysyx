@@ -6,7 +6,7 @@ bool is_batch_mode = false;
 bool trace_on = false;
 bool is_paused = false;
 csh capstone_handle;
-Vtop *top = nullptr;
+VysyxSoCFull *top = nullptr;
 VerilatedVcdC* tfp = nullptr;
 bool dump_wave = false;
 int main_time = 0;
@@ -49,26 +49,26 @@ void init_all(int argc, char **argv){
     init_mem();
     init_time();
 
-    if(optind >= argc){
-        panic("No image is given!\n");
-    }
-    char *img_file = argv[optind];
-    
-    long img_size = load_img(img_file);
+    long img_size = 20; 
+    if (optind < argc) {
+        char *img_file = argv[optind];
+        img_size = load_img(img_file);
 
-    // 3. 自动匹配并加载 ELF 符号 
-    //load_img(argv[optind]);
-    if(ftrace_enabled){
-        std::string img_path = argv[optind];
-        if (img_path.find(".bin") != std::string::npos) {
-            std::string elf_path = img_path.substr(0, img_path.find_last_of(".")) + ".elf";
-            load_symbols(elf_path.c_str());
+        // 3. 自动匹配并加载 ELF 符号
+        if (ftrace_enabled) {
+            std::string img_path = img_file;
+            if (img_path.find(".bin") != std::string::npos) {
+                std::string elf_path = img_path.substr(0, img_path.find_last_of(".")) + ".elf";
+                load_symbols(elf_path.c_str());
+            }
         }
+    } else {
+        printf("[NPC] No image given, using built-in MROM test program.\n");
     }
 
     // 4. Verilator 初始化
     Verilated::commandArgs(argc, argv);
-    top = new Vtop;
+    top = new VysyxSoCFull;
     if (dump_wave) {
         Verilated::traceEverOn(true);
         tfp = new VerilatedVcdC;
@@ -85,10 +85,18 @@ void init_all(int argc, char **argv){
 }
 
 void reset_npc() {
-    top->rst = 1;
-    top->clk = 0; top->eval();
-    top->clk = 1; top->eval();
-    top->rst = 0;
+    top->reset = 1;
+    for (int i = 0; i < 20; i++)
+    {
+        top->clk = 0; top->eval();
+        top->clk = 1; top->eval();
+    }
+    top->reset = 0;
+    for (int i = 0; i < 10; i++)
+    {
+        top->clk = 0; top->eval();
+        top->clk = 1; top->eval();
+    }
     cycles_count++;
 }
 

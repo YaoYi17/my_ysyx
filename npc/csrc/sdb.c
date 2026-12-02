@@ -1,5 +1,5 @@
 #include <verilated.h>
-#include "Vtop.h"
+#include "common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -112,14 +112,14 @@ uint32_t sdb_read_reg(int reg_idx){
         fprintf(stderr, "[Error]: reg_idx out of range\n");
         return 0;
     }    
-    return top->gpr[reg_idx];
+    return (reg_idx < 16) ? top->gpr[reg_idx] : 0; 
 }
 uint32_t sdb_read_pc(void){
     if(top == NULL){
         fprintf(stderr, "[Error]: top is NULL\n");
         return 0;
     }
-    return top->pc;
+    return sim_cpu.pc;
 }
 
 void sdb_print_reg(void){ 
