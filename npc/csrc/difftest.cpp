@@ -32,7 +32,7 @@ void init_difftest(char *so_file, long img_size, void *img) {
     for (int i = 0; i < 16; i++) {
         ctx.gpr[i] = 0;
     }
-    ctx.pc = 0x80000000;
+    ctx.pc = 0x20000000;
     ctx.csr_mstatus = 0x1800;
     ctx.csr_mtvec   = 0;
     ctx.csr_mepc    = 0;
