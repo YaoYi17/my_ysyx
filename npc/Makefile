@@ -32,7 +32,7 @@ VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 	-LDFLAGS "-lreadline -lcapstone -ldl"
 IMG ?= 
 
-ARGS ?= -b
+ARGS ?= 
 
 all:sim
 #@echo "Write this Makefile by your self."
