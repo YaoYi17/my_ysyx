@@ -89,7 +89,7 @@ word_t paddr_read(paddr_t addr, int len) {
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
-  if (likely(in_pmem(addr)||in_mrom(addr)||in_sram(addr))) { pmem_write(addr, len, data); return; }
+  if (likely(in_pmem(addr)||in_sram(addr))) { pmem_write(addr, len, data); return; }
   if (in_mrom(addr)) {panic("MROM does not support write at " FMT_PADDR, addr);}
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   //if (addr >= 0x10000000 && addr < 0x10000100) return ; //兼容NPC

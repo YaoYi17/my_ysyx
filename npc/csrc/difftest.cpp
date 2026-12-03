@@ -26,7 +26,7 @@ void init_difftest(char *so_file, long img_size, void *img) {
 
     ref_difftest_init(1234);
 
-    ref_difftest_memcpy(0x80000000, img, img_size, true);
+    ref_difftest_memcpy(0x20000000, img, img_size, true);
 
     diff_context_t ctx;
     for (int i = 0; i < 16; i++) {

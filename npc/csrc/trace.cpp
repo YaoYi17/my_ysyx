@@ -1,6 +1,7 @@
 #include "common.h"
 
 extern bool ftrace_enabled;
+extern bool diff_skip;
 
 #define MAX_IRINGBUF 16
 typedef struct {
