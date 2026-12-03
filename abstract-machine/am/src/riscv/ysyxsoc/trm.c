@@ -3,6 +3,9 @@
 #include <stdio.h>
 
 extern char _heap_start, _heap_end;
+extern char _data[], _edata[], _data_lma[];
+extern char _bss_start[], _bss_end[];
+
 int main(const char *args);
 
 Area heap = RANGE(&_heap_start, &_heap_end);
@@ -17,7 +20,19 @@ void halt(int code) {
   while (1);
 }
 
+static void bootloader_init() {
+  uint32_t *src = (uint32_t *)_data_lma;
+  uint32_t *dst = (uint32_t *)_data;
+  while ((uintptr_t)dst < (uintptr_t)_edata) {
+    *dst++ = *src++;
+  }
+  for (uint32_t *p = (uint32_t *)_bss_start; (uintptr_t)p < (uintptr_t)_bss_end; p++) {
+    *p = 0;
+  }
+}
+
 void _trm_init() {
+  bootloader_init();
 
   uint32_t mvendorid, marchid;
   asm volatile("csrrs %0, mvendorid, x0" : "=r"(mvendorid));
