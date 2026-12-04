@@ -1,6 +1,7 @@
 #include "common.h"
 
 extern bool ftrace_enabled;
+extern bool diff_skip;
 
 #define MAX_IRINGBUF 16
 typedef struct {
@@ -42,6 +43,12 @@ extern "C" void trace_inst(int pc, int inst, int next_pc) {
 }
 
 extern "C" void trace_mem(bool is_write, int addr, int data, int len) {
+    uint32_t paddr = (uint32_t)addr;
+    bool in_mrom = (paddr - 0x20000000u < 0x1000u);
+    bool in_sram = (paddr - 0x0f000000u < 0x2000u);
+    if (!in_mrom && !in_sram) {
+        diff_skip = true; 
+    }
     if(trace_on){
         const char *type = (len == 0) ? "word" : (len == 1 ? "half" : "byte");
         printf("[Mtrace] %s %s at 0x%08x, data: 0x%08x\n", is_write ? "\033[1;31mWrite\033[0m" : "\033[1;32mRead \033[0m", type, addr, data);

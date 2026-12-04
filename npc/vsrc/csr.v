@@ -5,7 +5,8 @@ module csr(
     input rst,
     input [11:0] csr_addr,
     input csr_write_en,
-    input ecall_taken,
+    input exc_taken,
+    input[31:0] exc_cause,
     input mret_taken,
     input [31:0] pc, 
     input [31:0] alu_res,
@@ -60,8 +61,8 @@ module csr(
             mcycle <= mcycle + 1;
 
             if (inst_valid) begin
-                if (ecall_taken) begin
-                    r_mcause <= 32'd11; // ecall 异常号为 11
+                if (exc_taken) begin
+                    r_mcause <= exc_cause; // ecall 异常号为 11
                     r_mepc <= pc;       // 保存异常发生时的 PC
                     r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8], r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]}; // 更新 mstatus
                 //end else if (intr_taken) begin

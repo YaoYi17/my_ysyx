@@ -69,7 +69,6 @@ module ysyx_25110285(
     output [3:0]  io_slave_rid
 
 );
-
     wire exec_valid;
     wire lsu_done;
     wire inst_done = exec_valid && lsu_done;
@@ -100,6 +99,12 @@ module ysyx_25110285(
     wire        ecall_taken;
     wire        mret_taken;
     wire [2:0]  csr_funct3;
+
+    wire ifu_fault, load_fault, store_fault;
+    wire exc_taken = ifu_fault || load_fault || store_fault || ecall_taken;
+    wire [31:0] exc_cause = ifu_fault ? 32'd1    : 
+                            ecall_taken ? 32'd11 : 
+                            load_fault ? 32'd5   : 32'd7;
 
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
@@ -156,58 +161,7 @@ module ysyx_25110285(
     wire [1:0]  lsu_bresp;
     wire        lsu_bvalid;
     wire        lsu_bready;
-/*
-    sram #(
-        .READ_ONLY(1),
-        .LFSR_INIT(4'b0001)
-    ) u_isram (
-        .clk     (clk),
-        .rst     (rst),
-        .araddr  (ifu_araddr),
-        .arvalid (ifu_arvalid),
-        .arready (ifu_arready),
-        .rdata   (ifu_rdata),
-        .rresp   (ifu_rresp),
-        .rvalid  (ifu_rvalid),
-        .rready  (ifu_rready),
-        .awaddr  (ifu_awaddr),
-        .awvalid (ifu_awvalid),
-        .awready (ifu_awready),
-        .wdata   (ifu_wdata),
-        .wstrb   (ifu_wstrb),
-        .wvalid  (ifu_wvalid),
-        .wready  (ifu_wready),
-        .bresp   (ifu_bresp),
-        .bvalid  (ifu_bvalid),
-        .bready  (ifu_bready)
-    );
-*/
-/*
-    sram #(
-        .READ_ONLY(0),
-        .LFSR_INIT(4'b0001)
-    ) u_dsram (
-        .clk     (clk),
-        .rst     (rst),
-        .araddr  (lsu_araddr),
-        .arvalid (lsu_arvalid),
-        .arready (lsu_arready),
-        .rdata   (lsu_rdata),
-        .rresp   (lsu_rresp),
-        .rvalid  (lsu_rvalid),
-        .rready  (lsu_rready),
-        .awaddr  (lsu_awaddr),
-        .awvalid (lsu_awvalid),
-        .awready (lsu_awready),
-        .wdata   (lsu_wdata),
-        .wstrb   (lsu_wstrb),
-        .wvalid  (lsu_wvalid),
-        .wready  (lsu_wready),
-        .bresp   (lsu_bresp),
-        .bvalid  (lsu_bvalid),
-        .bready  (lsu_bready)
-    );
-*/
+
     wire [31:0] s_araddr;
     wire        s_arvalid;
     wire        s_arready;
@@ -247,7 +201,7 @@ module ysyx_25110285(
     wire se_arvalid, se_arready, se_rvalid, se_rready;
     wire se_awvalid, se_awready, se_wvalid, se_wready, se_bvalid, se_bready;
 
-    axi_arbiter u_axi_arbiter (
+    axi_arbiter ysyx_25110285_axi_arbiter (
         .clk     (clock),
         .rst     (reset),
         .m0_araddr  (ifu_araddr),
@@ -317,7 +271,7 @@ module ysyx_25110285(
     wire        clint_arvalid, clint_arready, clint_rvalid, clint_rready;
     wire        clint_awvalid, clint_awready, clint_wvalid, clint_wready, clint_bvalid, clint_bready;
 
-axi_bar u_xbar (
+axi_bar ysyx_25110285_xbar (
     .clk        (clock),
     .rst        (reset),
     // 上游接 u_axi_arbiter
@@ -368,7 +322,7 @@ axi_bar u_xbar (
     assign io_slave_rlast   = 1'b0;
     assign io_slave_rid     = 4'b0;
 
-    clint u_clint (
+    clint ysyx_25110285_clint (
     .clk(clock),
     .rst(reset),
     .araddr(clint_araddr),
@@ -391,12 +345,13 @@ axi_bar u_xbar (
     );
 
     // ---- 指令获取 (IFU) ----
-    ifu my_ifu(
+    ifu ysyx_25110285_ifu(
         .clk         (clock),
         .rst         (reset),
         .pc_src      (pc_src),
         .jalr_target (jalr_target),
-        .ecall_taken (ecall_taken),
+        .exc_taken   (exc_taken),
+        .ifu_fault   (ifu_fault),
         .mret_taken  (mret_taken),
         .csr_mtvec   (csr_mtvec),
         .csr_mepc    (csr_mepc),
@@ -429,7 +384,7 @@ axi_bar u_xbar (
     );
 
     // ---- 译码 (IDU) ----
-    idu my_idu(
+    idu ysyx_25110285_idu(
         .inst(inst),
         .rs1_data(rs1_data),
         .rs2_data(rs2_data),
@@ -461,7 +416,7 @@ axi_bar u_xbar (
     wire [31:0] alu_in2_actual = is_csrrw ? 32'b0: (wb_src == `WB_CSR) ? csr_rdata : alu_in2;
 
     // ---- 执行 (ALU) ----
-    alu my_alu(
+    alu ysyx_25110285_alu(
         .alu_in1(alu_in1),
         .alu_in2(alu_in2_actual),
         .alu_op(alu_op),
@@ -470,7 +425,7 @@ axi_bar u_xbar (
     );
  
     wire [31:0] mem_rdata;
-    lsu my_lsu(
+    lsu ysyx_25110285_lsu(
         .clk        (clock),
         .rst        (reset),
         .addr       (alu_res),
@@ -499,7 +454,9 @@ axi_bar u_xbar (
         .bvalid     (lsu_bvalid),
         .bready     (lsu_bready),
         .arsize     (lsu_arsize),
-        .awsize     (lsu_awsize)
+        .awsize     (lsu_awsize),
+        .load_fault (load_fault),
+        .store_fault(store_fault)
     );
 
     // ---- CSR ----
@@ -511,12 +468,13 @@ axi_bar u_xbar (
     //(csr_funct3 == `F3_CSRRW || csr_funct3 == `F3_CSRRWI) ? csr_src :
     //(csr_funct3 == `F3_CSRRS || csr_funct3 == `F3_CSRRSI) ? (csr_rdata | csr_src) :
     //                                                         (csr_rdata & ~csr_src); 
-    csr my_csr(
+    csr ysyx_25110285_csr(
         .clk(clock),
         .rst(reset),
         .csr_addr(csr_addr),
         .csr_write_en(csr_write_en),
-        .ecall_taken(ecall_taken),
+        .exc_taken(exc_taken),
+        .exc_cause(exc_cause),
         .mret_taken(mret_taken),
         .pc(pc),
         .alu_res(alu_res),
@@ -536,7 +494,7 @@ axi_bar u_xbar (
 
     // ---- 写回 (WBU) ----
     wire [31:0] final_wb_data;
-    wbu my_wbu(
+    wbu ysyx_25110285_wbu(
         .wb_src(wb_src),
         .alu_res(alu_res),
         .pc_plus4(pc_plus4),
@@ -545,13 +503,13 @@ axi_bar u_xbar (
         .final_wb_data(final_wb_data)
     );
 
-    RegisterFile my_rf(
+    RegisterFile ysyx_25110285_rf(
         .clk(clock),
         .rst(reset),
         .wdata(final_wb_data),
         .waddr(rd_addr),
-        .wen(reg_write_en),
-        .raddr1(rs1_addr),
+        .wen(reg_write_en && !exc_taken),
+        .raddr1(rs1_addr ),
         .raddr2(rs2_addr),
 
         .inst_valid(inst_done),
