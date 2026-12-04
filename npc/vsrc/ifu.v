@@ -97,6 +97,7 @@ module ifu(
         if (rst) begin
             pc_reg <= 32'h2000_0000;
             inst_reg <= 32'h0000_0013;
+            ifu_fault <= 1'b0;
             state <= IFU_IDLE;
         end else begin
             case (state)
@@ -109,10 +110,10 @@ module ifu(
                     if(rvalid && rready) begin
                         if (rresp != 2'b00) begin
                             inst_reg <= 32'h0000_0013;
-                            ifu_fault = 1'b1;
+                            ifu_fault <= 1'b1;
                         end else begin
                             inst_reg <= rdata;
-                            ifu_fault = 1'b0;
+                            ifu_fault <= 1'b0;
                         end
                         state <= IFU_EXEC;
                     end
@@ -120,12 +121,14 @@ module ifu(
                 IFU_EXEC: begin
                     if(inst_done) begin
                         pc_reg <= next_pc;
+                        ifu_fault <= 1'b0;
                         state <= IFU_IDLE;
                     end
                 end
                 default: begin
                     pc_reg <= 32'h2000_0000;
                     inst_reg <= 32'h0000_0013;
+                    ifu_fault <= 1'b0;
                     state <= IFU_IDLE;
                 end
             endcase

@@ -69,13 +69,6 @@ module ysyx_25110285(
     output [3:0]  io_slave_rid
 
 );
-
-    wire ifu_fault, load_fault, store_fault;
-    wire exc_taken = ifu_fault || load_fault || store_fault || ecal_taken;
-    wire [31:0] exc_cause = ifu_fault ? 32'd1    : 
-                            ecall_taken ? 32'd11 : 
-                            load_fault ? 32'd5   : 32'd7;
-
     wire exec_valid;
     wire lsu_done;
     wire inst_done = exec_valid && lsu_done;
@@ -106,6 +99,12 @@ module ysyx_25110285(
     wire        ecall_taken;
     wire        mret_taken;
     wire [2:0]  csr_funct3;
+
+    wire ifu_fault, load_fault, store_fault;
+    wire exc_taken = ifu_fault || load_fault || store_fault || ecall_taken;
+    wire [31:0] exc_cause = ifu_fault ? 32'd1    : 
+                            ecall_taken ? 32'd11 : 
+                            load_fault ? 32'd5   : 32'd7;
 
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
@@ -509,8 +508,8 @@ axi_bar ysyx_25110285_xbar (
         .rst(reset),
         .wdata(final_wb_data),
         .waddr(rd_addr),
-        .wen(reg_write_en),
-        .raddr1(rs1_addr && !exc_taken),
+        .wen(reg_write_en && !exc_taken),
+        .raddr1(rs1_addr ),
         .raddr2(rs2_addr),
 
         .inst_valid(inst_done),
