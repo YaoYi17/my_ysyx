@@ -13,6 +13,9 @@ module lsu(
     input exec_valid,
     output lsu_done,
 
+    output load_fault,
+    output store_fault,
+
     output reg [31:0] mem_rdata,
 
 //ar读地址
@@ -163,6 +166,9 @@ module lsu(
     wire r_fire  = rvalid && rready;
     wire ar_fire = arvalid && arready;
 
+    assign load_fault  = (lsu_state == LSU_READ_R)  && r_fire && (rresp != 2'b00) ;
+    assign store_fault = (lsu_state == LSU_WRITE_B) && b_fire && (bresp != 2'b00) ;
+
     assign lsu_done = (lsu_state == LSU_IDLE) ? (exec_valid && !mem_re && !mem_we) :
                       (lsu_state == LSU_READ_R) ? r_fire :
                       (lsu_state == LSU_WRITE_B) ? b_fire : 1'b0;
@@ -219,15 +225,17 @@ module lsu(
     end
 
     `ifndef SYNTHESIS
-    always @(posedge clk) begin
-        if (!rst) begin
-            if (r_fire) assert(rresp == 2'b00);
-            if (b_fire) assert(bresp == 2'b00);
-            if ((mem_we || mem_re) && lsu_done) begin
-                trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0, mem_type});
+        always @(posedge clk) begin
+            if (!rst) begin
+                if (r_fire && (rresp != 2'b00))
+                    $display("\033[1;31m[Access Fault] LSU load error at addr = 0x%08x, rresp = %b\033[0m", addr, rresp);
+                if (b_fire && (bresp != 2'b00))
+                    $display("\033[1;31m[Access Fault] LSU store error at addr = 0x%08x, bresp = %b\033[0m", addr, bresp);
+                if ((mem_we || mem_re) && lsu_done) begin
+                    trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0, mem_type});
+                end
             end
         end
-    end
     `endif
 
     wire _unused_ok = &{1'b0, rresp, bresp};

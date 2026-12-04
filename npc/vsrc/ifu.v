@@ -8,7 +8,7 @@ module ifu(
     input rst,
     input pc_src,
     input [31:0] jalr_target,
-    input ecall_taken,
+    input exc_taken,
     input mret_taken,
     input [31:0] csr_mtvec,
     input [31:0] csr_mepc,
@@ -20,6 +20,8 @@ module ifu(
     output [31:0] next_pc,
     
     output        exec_valid,
+
+    output reg ifu_fault,
 /*
     //请求通道 IFU -> IROM
     output [31:0] addr,
@@ -105,7 +107,13 @@ module ifu(
                 end
                 IFU_WAIT_R: begin
                     if(rvalid && rready) begin
-                        inst_reg <= rdata;
+                        if (rresp != 2'b00) begin
+                            inst_reg <= 32'h0000_0013;
+                            ifu_fault = 1'b1;
+                        end else begin
+                            inst_reg <= rdata;
+                            ifu_fault = 1'b0;
+                        end
                         state <= IFU_EXEC;
                     end
                 end
@@ -166,7 +174,7 @@ module ifu(
     //assign pc_plus4 = pc_reg + 4;
 
     // ---- next_pc优先级（异常 > mret > 跳转 > 顺序）----
-    assign next_pc = (ecall_taken) ? csr_mtvec :
+    assign next_pc = (exc_taken) ? csr_mtvec :
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
@@ -212,8 +220,8 @@ module ifu(
 
     `ifndef SYNTHESIS
     always @(posedge clk) begin
-        if (!rst && rvalid && rready) begin
-            assert(rresp == 2'b00);
+        if (!rst && rvalid && rready && (rresp != 2'b00)) begin
+            $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
         end
     end
     `endif
