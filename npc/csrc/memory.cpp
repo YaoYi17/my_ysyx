@@ -4,7 +4,12 @@
 #define RTC_ADDR_LOW  0xa0000048
 #define RTC_ADDR_HIGH 0xa000004c
 
+#define FLASH_SIZE 0x1000000//16MB
+
 #define MEM_SIZE 0x9000000
+
+static uint8_t flash_mem[FLASH_SIZE];
+
 uint8_t mem[MEM_SIZE];
 
 static uint64_t boot_us = 0;
@@ -24,7 +29,15 @@ void init_time(){
     printf("[INFO] boot time: %lu us\n", (unsigned long)boot_us);
 }
 
+void init_flash() {
+    memset(flash_mem, 0, FLASH_SIZE);
+    uint32_t *p = (uint32_t *)flash_mem;
+    for (uint32_t i = 0; i < 64; i++) {
+        p[i] = 0x12345600u + (i + 1); // p[0]=0x12345601, p[1]=0x12345602, ...
+    }
+}
 void init_mem() {
+    init_flash();
     memset(mem, 0, MEM_SIZE);
     uint32_t *p = (uint32_t *)mem;
     p[0] = 0x10000537; // lui  a0, 0x10000      (UART16550 基址 0x10000000)
@@ -149,9 +162,10 @@ extern "C" void mrom_read(int32_t raddr, int32_t *rdata) {
 
 extern "C" void flash_read(int32_t addr, int32_t *data) {
     uint32_t offset = (uint32_t)addr & ~0x3u;
-    if (offset < MEM_SIZE) {
-        *data = *(int32_t *)(mem + offset);
+    if (offset + 4 <= FLASH_SIZE) {
+        *data = *(int32_t *)(flash_mem + offset);
     } else {
+        printf("[FLASH] flash_read: addr 0x%08x out of bounds\n", addr);
         *data = 0;
     }
 }

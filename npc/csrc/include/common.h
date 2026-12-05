@@ -50,6 +50,8 @@ long load_img(const char *img_file);
 void init_mem();
 void init_time();
 
+void init_flash();
+
 // 4. Trace
 void load_symbols(const char *elf_file);
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr);
