@@ -1,6 +1,7 @@
 AM_SRCS := riscv/ysyxsoc/start.S \
            riscv/ysyxsoc/trm.c \
-           platform/dummy/ioe.c \
+           riscv/ysyxsoc/ioe.c \
+           riscv/ysyxsoc/timer.c \
            platform/dummy/cte.c \
            platform/dummy/vme.c \
            platform/dummy/mpe.c

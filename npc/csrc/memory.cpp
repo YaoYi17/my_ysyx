@@ -31,14 +31,6 @@ void init_time(){
 
 void init_flash() {
     memset(flash_mem, 0, FLASH_SIZE);
-    uint32_t *p = (uint32_t *)flash_mem;
-    p[0] = 0x10000537; // lui  a0, 0x10000      (UART16550 基址 0x10000000)
-    p[1] = 0x04100593; // addi a1, zero, 'A'    (0x41)
-    p[2] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 'A')
-    p[3] = 0x00a00593; // addi a1, zero, '\n'   (0x0a)
-    p[4] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 '\n')
-    p[5] = 0x00000513; // li   a0, 0            (exit code = 0)
-    p[6] = 0x00100073; // ebreak
 }
 
 void init_mem() {
@@ -67,7 +59,8 @@ long load_img(const char *img_file) {
 
     printf("Loading image file: %s, size: %ld bytes\n", img_file, size);
 
-    size_t ret = fread(mem, 1, size, fp);
+    assert(size < FLASH_SIZE);
+    size_t ret = fread(flash_mem, 1, size, fp);
     if(ret != (size_t)size){
         printf("Read image error! Expected %ld, got %ld\n", size, ret);
     }
@@ -78,40 +71,6 @@ long load_img(const char *img_file) {
 
 extern "C" int pmem_read(uint32_t raddr) {
     uint32_t paddr = raddr;
-    /*
-    if (paddr >= 0x10000000 && paddr < 0x10000100) {
-        diff_skip = true;
-        switch (paddr) {
-            case 0x10000005:  
-                return 0x60;  
-            case 0x10000000:  
-                return 0;      
-            default:
-                // printf("[UART] read unknown offset 0x%08x\n", paddr);  // debug 用
-                return 0;
-        }
-    }
-    */
-    /*
-    // RTC
-    if (paddr == RTC_ADDR_LOW || paddr == RTC_ADDR_HIGH) {
-        diff_skip = true;
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        uint64_t now_us = (uint64_t)ts.tv_sec * 1000000ULL + ts.tv_nsec / 1000;
-        uint64_t uptime_us = now_us - boot_us;
-
-        //printf("[RTC] paddr: 0x%08x, uptime: %lu us\n", paddr, (unsigned long)uptime_us);
-
-        if (paddr == RTC_ADDR_LOW) {
-            return (uint32_t)uptime_us;
-        } else {
-            return (uint32_t)(uptime_us >> 32);
-        }
-        
-    }
-    */
-
     uint32_t addr = ((uint32_t)raddr - 0x80000000)  & ~0x3u;
     if (addr < MEM_SIZE) return *(uint32_t *)(mem + addr);
     return 0;
@@ -129,21 +88,6 @@ extern "C" void difftest_skip_mmio() {
 }
 extern "C" void pmem_write(uint32_t waddr, uint32_t wdata, uint8_t wmask){
     uint32_t paddr = (uint32_t) waddr;
-
-    /*
-    if (paddr >= 0x10000000 && paddr < 0x10000100) {
-        diff_skip = true;
-        if (paddr == 0x10000000) {
-            if (wmask & 0x1) {
-                char ch = (char)(wdata & 0xff);
-                putchar(ch);
-                fflush(stdout);
-                // printf("[UART OUT] %c (0x%02x)\n", ch, (unsigned char)ch);
-            }
-        } 
-        return;
-    }
-    */
 
     uint32_t addr = ((uint32_t)waddr - 0x80000000) & ~0x3u;
     if(addr >= MEM_SIZE)return;

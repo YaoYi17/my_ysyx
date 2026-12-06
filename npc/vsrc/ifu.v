@@ -95,7 +95,7 @@ module ifu(
     
     always @(posedge clk) begin
         if (rst) begin
-            pc_reg <= 32'h2000_0000;
+            pc_reg <= 32'h3000_0000;
             inst_reg <= 32'h0000_0013;
             ifu_fault <= 1'b0;
             state <= IFU_IDLE;

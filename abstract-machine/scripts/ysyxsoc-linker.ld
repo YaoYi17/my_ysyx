@@ -1,17 +1,17 @@
 ENTRY(_start)
 
 MEMORY {
-    mrom : ORIGIN = 0X20000000, LENGTH = 4K
-    sram : ORIGIN = 0X0f000000, LENGTH = 8K
+    flash : ORIGIN = 0x30000000, LENGTH = 16M
+    sram  : ORIGIN = 0x0f000000, LENGTH = 8K
 }
 
 SECTIONS {
-  . = ORIGIN(mrom);
+  . = ORIGIN(flash);
 
   .text : {
     *(entry)
     *(.text*)
-  } > mrom
+  } > flash
   etext = .;
   _etext = .;
 
@@ -19,7 +19,7 @@ SECTIONS {
     *(.rodata*)
     *(.srodata*)
     . = ALIGN(4);
-  } > mrom
+  } > flash
 
   . = ORIGIN(sram);
   .data : {
@@ -29,7 +29,7 @@ SECTIONS {
     *(.sdata*)
     . = ALIGN(4);
     _edata = .;
-  } > sram AT> mrom
+  } > sram AT> flash
   _data_lma = LOADADDR(.data);
 
   .bss (NOLOAD) : {
@@ -44,7 +44,7 @@ SECTIONS {
 
   _end = .;
   _heap_start = ALIGN(0x10);
-  _heap_end   = ORIGIN(sram) + 0x1000;
+  _heap_end   = ORIGIN(sram) + 0x1800;
   _stack_top  = _heap_end;
   _stack_pointer = ORIGIN(sram) + LENGTH(sram);
 }
