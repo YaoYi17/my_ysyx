@@ -58,8 +58,8 @@ void _trm_init() {
   uint32_t mvendorid, marchid;
   asm volatile("csrrs %0, mvendorid, x0" : "=r"(mvendorid));
   asm volatile("csrrs %0, marchid, x0" : "=r"(marchid));
-  //printf("mvendorid = 0x%08d\n", mvendorid);
-  //printf("marchid   = 0x%08d\n", marchid);
+  printf("mvendorid = 0x%08d\n", mvendorid);
+  printf("marchid   = 0x%08d\n", marchid);
 
   int ret = main(mainargs);
   halt(ret);
