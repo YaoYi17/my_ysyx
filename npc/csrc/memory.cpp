@@ -32,9 +32,13 @@ void init_time(){
 void init_flash() {
     memset(flash_mem, 0, FLASH_SIZE);
     uint32_t *p = (uint32_t *)flash_mem;
-    for (uint32_t i = 0; i < 64; i++) {
-        p[i] = 0x12345600u + (i + 1); // p[0]=0x12345601, p[1]=0x12345602, ...
-    }
+    p[0] = 0x10000537; // lui  a0, 0x10000      (UART16550 基址 0x10000000)
+    p[1] = 0x04100593; // addi a1, zero, 'A'    (0x41)
+    p[2] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 'A')
+    p[3] = 0x00a00593; // addi a1, zero, '\n'   (0x0a)
+    p[4] = 0x00b50023; // sb   a1, 0(a0)        (向串口写 '\n')
+    p[5] = 0x00000513; // li   a0, 0            (exit code = 0)
+    p[6] = 0x00100073; // ebreak
 }
 void init_mem() {
     init_flash();
