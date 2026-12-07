@@ -24,13 +24,15 @@ static uint8_t *pmem = NULL;
 static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 #endif
 
-static uint8_t mrom[MROM_SIZE] PG_ALIGN = {};
-static uint8_t sram[SRAM_SIZE] PG_ALIGN = {};
+static uint8_t mrom[MROM_SIZE]   PG_ALIGN = {};
+static uint8_t sram[SRAM_SIZE]   PG_ALIGN = {};
+static uint8_t flash[FLASH_SIZE] PG_ALIGN = {};
 
 uint8_t* guest_to_host(paddr_t paddr) {
-  if(in_pmem(paddr)) return pmem + paddr - CONFIG_MBASE;
-  if(in_mrom(paddr)) return mrom + paddr - MROM_BASE;
-  if(in_sram(paddr)) return sram + paddr - SRAM_BASE;
+  if(in_pmem (paddr)) return pmem  + paddr - CONFIG_MBASE;
+  if(in_mrom (paddr)) return mrom  + paddr - MROM_BASE;
+  if(in_sram (paddr)) return sram  + paddr - SRAM_BASE;
+  if(in_flash(paddr)) return flash + paddr - FLASH_BASE;
   panic("guest_to_host: invalid paddr = " FMT_PADDR, paddr);
 }
 
@@ -76,12 +78,15 @@ void init_mem() {
 #endif
   IFDEF(CONFIG_MEM_RANDOM, memset(pmem, rand(), CONFIG_MSIZE));
   Log("physical memory area [" FMT_PADDR ", " FMT_PADDR "]", PMEM_LEFT, PMEM_RIGHT);
-  memset(mrom, 0, MROM_SIZE);
-  memset(sram, 0, SRAM_SIZE);
+  memset(mrom,  0, MROM_SIZE);
+  memset(sram,  0, SRAM_SIZE);
+  memset(flash, 0, FLASH_SIZE);
 }
 
 word_t paddr_read(paddr_t addr, int len) {
-  if (likely(in_pmem(addr)||in_mrom(addr)||in_sram(addr))) return pmem_read(addr, len);
+  if (likely(in_pmem(addr)||in_mrom(addr)||in_sram(addr) ||in_flash(addr))){
+   return pmem_read(addr, len);
+  }
   IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
   //if (addr >= 0x10000000 && addr < 0x10000100) return 0; //兼容NPC
   out_of_bound(addr);
@@ -91,13 +96,9 @@ word_t paddr_read(paddr_t addr, int len) {
 void paddr_write(paddr_t addr, int len, word_t data) {
   if (likely(in_pmem(addr)||in_sram(addr))) { pmem_write(addr, len, data); return; }
   if (in_mrom(addr)) {panic("MROM does not support write at " FMT_PADDR, addr);}
+  if(in_mrom(addr) || in_flash(addr)){
+    panic("MROM/FLASH does not support write at " FMT_PADDR, addr);
+  }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
-  //if (addr >= 0x10000000 && addr < 0x10000100) return ; //兼容NPC
-  //if (addr >= 0x820ec240 && addr < 0x820ec280) {
-  //printf("[thread write] pc=" FMT_WORD
-  //       " addr=" FMT_PADDR
-  //       " len=%d data=" FMT_WORD "\n",
-  //       cpu.pc, addr, len, data);
-//}
   out_of_bound(addr);
 }

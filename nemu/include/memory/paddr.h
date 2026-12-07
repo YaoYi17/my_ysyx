@@ -27,6 +27,11 @@
 #define SRAM_BASE 0x0f000000
 #define SRAM_SIZE 0x2000
 
+#define FLASH_BASE 0x30000000
+#define FLASH_SIZE 0x1000000
+
+
+
 /* convert the guest physical address in the guest program to host virtual address in NEMU */
 uint8_t* guest_to_host(paddr_t paddr);
 /* convert the host virtual address in NEMU to guest physical address in the guest program */
@@ -40,6 +45,9 @@ static inline bool in_mrom(paddr_t addr) {
 }
 static inline bool in_sram(paddr_t addr) {
   return addr - SRAM_BASE < SRAM_SIZE;
+}
+static inline bool in_flash(paddr_t addr) { 
+  return addr - FLASH_BASE < FLASH_SIZE; 
 }
 
 word_t paddr_read(paddr_t addr, int len);
