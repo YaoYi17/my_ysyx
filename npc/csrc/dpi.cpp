@@ -1,0 +1,69 @@
+#include "common.h"
+#include "memory.h"
+#include "VysyxSoCFull__Dpi.h"
+
+extern "C" {
+
+// ==================== 1. 存储设备 DPI 接口 ====================
+
+void mrom_read(int raddr, int *rdata) {
+    *rdata = (int)paddr_read((paddr_t)raddr & ~0x3u, 4);
+}
+
+void flash_read(int addr, int *data) {
+    uint32_t offset = (uint32_t)addr & ~0x3u;
+    if (offset + 4 <= FLASH_SIZE) {
+        *data = (int)paddr_read(FLASH_BASE + offset, 4);
+    } else {
+        fprintf(stderr, "[FLASH] flash_read offset 0x%08x out of bounds\n", (uint32_t)addr);
+        *data = 0;
+    }
+}
+
+int psram_read(int addr) {
+    uint32_t offset = (uint32_t)addr & (PSRAM_SIZE - 1);
+    return (int)paddr_read(PSRAM_BASE + offset, 1);
+}
+
+void psram_write(int addr, char data) {
+    uint32_t offset = (uint32_t)addr & (PSRAM_SIZE - 1);
+    paddr_write(PSRAM_BASE + offset, 1, (uint8_t)data);
+}
+
+// ==================== 2. CPU 状态同步与控制 ====================
+
+void dpi_sync_state(svBit commit_valid, int pc, int mstatus, int mtvec, int mepc, int mcause) {
+    sim_cpu.commit_valid = (commit_valid != 0);
+    sim_cpu.pc           = (uint32_t)pc;
+    sim_cpu.csr_mstatus  = (uint32_t)mstatus;
+    sim_cpu.csr_mtvec    = (uint32_t)mtvec;
+    sim_cpu.csr_mepc     = (uint32_t)mepc;
+    sim_cpu.csr_mcause   = (uint32_t)mcause;
+}
+
+void dpi_sync_gpr(int idx, int val) {
+    if (idx >= 0 && idx < 16) {
+        sim_cpu.gpr[idx] = (uint32_t)val;
+    }
+}
+
+void set_npc_state(int state) {
+    (void)state;
+    is_ebreak_hit = true;
+}
+
+// ==================== 3. Trace 与 DiffTest 钩子 ====================
+
+void trace_inst(int pc, int inst, int next_pc) {
+    itrace_record((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
+}
+
+void trace_mem(svBit is_write, int addr, int data, int len) {
+    mtrace_record(is_write != 0, (uint32_t)addr, (uint32_t)data, len);
+}
+
+void difftest_skip_mmio() {
+    difftest_skip_ref();
+}
+
+} // extern "C"
