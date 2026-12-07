@@ -3,6 +3,7 @@ ENTRY(_start)
 MEMORY {
     flash : ORIGIN = 0x30000000, LENGTH = 16M
     sram  : ORIGIN = 0x0f000000, LENGTH = 8K
+    psram : ORIGIN = 0x80000000, LENGTH = 4M
 }
 
 SECTIONS {
@@ -43,8 +44,9 @@ SECTIONS {
   } > sram
 
   _end = .;
-  _heap_start = ALIGN(0x10);
-  _heap_end   = ORIGIN(sram) + 0x1800;
-  _stack_top  = _heap_end;
+  _stack_top     = ALIGN(0x10);
   _stack_pointer = ORIGIN(sram) + LENGTH(sram);
+
+  _heap_start = ORIGIN(psram);
+  _heap_end   = ORIGIN(psram) + LENGTH(psram);
 }
