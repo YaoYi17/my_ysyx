@@ -84,9 +84,9 @@ SECTIONS {
 
   _end = .;
   _heap_start = ALIGN(0x10);
-  _heap_end   = 0xa0000000 + 0x2000000;  /* 32MB */
+  _heap_end   = 0xa0000000 + 0x8000000;  /* 128MB */
 
 }
 
 ASSERT(_essbl <= 0x0f000000 + 0x1000, "SSBL too large for SRAM!")
-ASSERT(_end   <= 0xa0000000 + 0x2000000, "SDRAM overflowed 32MB!")
+ASSERT(_end   <= 0xa0000000 + 0x8000000, "SDRAM overflowed 128MB!")
