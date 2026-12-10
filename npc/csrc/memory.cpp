@@ -123,14 +123,4 @@ void paddr_write(paddr_t addr, int len, word_t data) {
     }
 }
 
-int sdram_read(int addr) {
-    uint32_t offset = (uint32_t)addr & (SDRAM_SIZE - 1);
-    return (int)paddr_read(SDRAM_BASE + offset, 2);
-}
 
-void sdram_write(int addr, int data, char dqm) {
-    uint32_t offset = (uint32_t)addr & (SDRAM_SIZE - 1);
-    uint8_t  mask   = (uint8_t)dqm;
-    if (!(mask & 0x1)) paddr_write(SDRAM_BASE + offset,     1, (uint32_t)data & 0xff);
-    if (!(mask & 0x2)) paddr_write(SDRAM_BASE + offset + 1, 1, ((uint32_t)data >> 8) & 0xff);
-}
