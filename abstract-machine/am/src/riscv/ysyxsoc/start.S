@@ -5,6 +5,8 @@
 _start:
   mv s0, zero
   la sp, _stack_pointer
-  call _trm_init
-
+  call _bootloader
+  la t0, _trm_init
+  jalr zero, 0(t0)
+  
 .size _start, . - _start

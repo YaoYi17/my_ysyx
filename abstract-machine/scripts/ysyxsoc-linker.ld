@@ -8,21 +8,33 @@ MEMORY {
 
 SECTIONS {
   . = ORIGIN(flash);
-
-  .text : {
+  .boot : {
     *(entry)
-    *(.text*)
-  } > flash
-  etext = .;
-  _etext = .;
-
-  .rodata : {
-    *(.rodata*)
-    *(.srodata*)
+    *(.text.boot)
     . = ALIGN(4);
   } > flash
 
   . = ORIGIN(sram);
+  .text : {
+    . = ALIGN(4);
+    _text = .;
+    *(.text*)
+    . = ALIGN(4);
+    etext = .;
+    _etext = .;
+  } > sram AT> flash
+  _text_lma = LOADADDR(.text);
+
+  .rodata : {
+    . = ALIGN(4);
+    _rodata = .;
+    *(.rodata*)
+    *(.srodata*)
+    . = ALIGN(4);
+    _erodata = .;
+  } > sram AT> flash
+  _rodata_lma = LOADADDR(.rodata);
+
   .data : {
     . = ALIGN(4);
     _data = .;

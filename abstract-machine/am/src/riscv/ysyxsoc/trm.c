@@ -17,6 +17,9 @@
 extern char _heap_start, _heap_end;
 extern char _data[], _edata[], _data_lma[];
 extern char _bss_start[], _bss_end[];
+extern char _text[], _etext[], _text_lma[];
+extern char _rodata[], _erodata[], _rodata_lma[];
+
 
 int main(const char *args);
 
@@ -40,19 +43,28 @@ void halt(int code) {
   while (1);
 }
 
-static void bootloader_init() {
-  uint32_t *src = (uint32_t *)_data_lma;
-  uint32_t *dst = (uint32_t *)_data;
-  while ((uintptr_t)dst < (uintptr_t)_edata) {
-    *dst++ = *src++;
-  }
-  for (uint32_t *p = (uint32_t *)_bss_start; (uintptr_t)p < (uintptr_t)_bss_end; p++) {
-    *p = 0;
-  }
+__attribute__((section(".text.boot"), noinline))
+void _bootloader() {
+  volatile uint32_t *dst;
+  const volatile uint32_t *src;
+
+  src = (const volatile uint32_t *)_text_lma;
+  dst = (volatile uint32_t *)_text;
+  while ((uintptr_t)dst < (uintptr_t)_etext) *dst++ = *src++;
+
+  src = (const volatile uint32_t *)_rodata_lma;
+  dst = (volatile uint32_t *)_rodata;
+  while ((uintptr_t)dst < (uintptr_t)_erodata) *dst++ = *src++;
+
+  src = (const volatile uint32_t *)_data_lma;
+  dst = (volatile uint32_t *)_data;
+  while ((uintptr_t)dst < (uintptr_t)_edata) *dst++ = *src++;
+
+  dst = (volatile uint32_t *)_bss_start;
+  while ((uintptr_t)dst < (uintptr_t)_bss_end) *dst++ = 0;
 }
 
 void _trm_init() {
-  bootloader_init();
   uart_init();
 
   uint32_t mvendorid, marchid;
