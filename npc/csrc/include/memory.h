@@ -17,7 +17,7 @@
 #define PSRAM_SIZE  0x00400000u   // 4MB
 
 #define SDRAM_BASE  0xa0000000u
-#define SDRAM_SIZE  0x02000000u   // 32MB
+#define SDRAM_SIZE  0x04000000u   // 64MB
 
 // 判断地址是否属于常规存储区（非 UART/CLINT/GPIO 等 MMIO 外设）
 static inline bool is_normal_memory(paddr_t addr) {
