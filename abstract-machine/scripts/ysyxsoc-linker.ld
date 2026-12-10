@@ -1,65 +1,73 @@
 ENTRY(_start)
 
-MEMORY {
-    flash : ORIGIN = 0x30000000, LENGTH = 16M
-    sram  : ORIGIN = 0x0f000000, LENGTH = 8K
-    psram : ORIGIN = 0x80000000, LENGTH = 4M
+PHDRS {
+  boot PT_LOAD;
+  ram  PT_LOAD;
 }
 
 SECTIONS {
-  . = ORIGIN(flash);
+  . = 0x30000000;
   .boot : {
     *(entry)
     *(.text.boot)
-    . = ALIGN(4);
-  } > flash
+    . = ALIGN(8);
+  } : boot
+  _boot_end_lma = .;
 
-  . = ORIGIN(psram);
-  .text : {
-    . = ALIGN(4);
+  . = 0x80000000;
+  .text : AT(_boot_end_lma) {
+    . = ALIGN(8);
     _text = .;
     *(.text*)
-    . = ALIGN(4);
+    . = ALIGN(8);
     etext = .;
     _etext = .;
-  } > psram AT> flash
+  } : ram
   _text_lma = LOADADDR(.text);
 
   .rodata : {
-    . = ALIGN(4);
+    . = ALIGN(8);
     _rodata = .;
     *(.rodata*)
     *(.srodata*)
-    . = ALIGN(4);
+    . = ALIGN(8);
     _erodata = .;
-  } > psram AT> flash
+  } : ram
   _rodata_lma = LOADADDR(.rodata);
 
   .data : {
-    . = ALIGN(4);
+    . = ALIGN(8);
     _data = .;
     *(.data*)
     *(.sdata*)
     *(.init_array*)
-    . = ALIGN(4);
-    _edata = .;
-  } > psram AT> flash
+    . = ALIGN(8);
+  } : ram
   _data_lma = LOADADDR(.data);
 
+  .data_end : {
+    . = ALIGN(8);
+    _edata = .;
+  } : ram
+
   .bss (NOLOAD) : {
-    . = ALIGN(4);
+    . = ALIGN(8);
     _bss_start = .;
     *(.bss*)
     *(.sbss*)
     *(.scommon)
-    . = ALIGN(4);
+    . = ALIGN(8);
+  } : ram
+
+  .bss_end_sec (NOLOAD) : {
+    . = ALIGN(8);
     _bss_end = .;
-  } > psram
+  } : ram
 
   _end = .;
   _heap_start = ALIGN(0x10);
-  _heap_end   = ORIGIN(psram) + LENGTH(psram);
+  _heap_end   = 0x80000000 + 0x400000;
 
-  _stack_top     = ORIGIN(sram);
-  _stack_pointer = ORIGIN(sram) + LENGTH(sram);
+  _stack_top     = 0x0f000000;
+  _stack_pointer = 0x0f000000 + 0x2000;
 }
