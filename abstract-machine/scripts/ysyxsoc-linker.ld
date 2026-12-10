@@ -14,7 +14,7 @@ SECTIONS {
     . = ALIGN(4);
   } > flash
 
-  . = ORIGIN(sram);
+  . = ORIGIN(psram);
   .text : {
     . = ALIGN(4);
     _text = .;
@@ -22,7 +22,7 @@ SECTIONS {
     . = ALIGN(4);
     etext = .;
     _etext = .;
-  } > sram AT> flash
+  } > psram AT> flash
   _text_lma = LOADADDR(.text);
 
   .rodata : {
@@ -32,7 +32,7 @@ SECTIONS {
     *(.srodata*)
     . = ALIGN(4);
     _erodata = .;
-  } > sram AT> flash
+  } > psram AT> flash
   _rodata_lma = LOADADDR(.rodata);
 
   .data : {
@@ -40,9 +40,10 @@ SECTIONS {
     _data = .;
     *(.data*)
     *(.sdata*)
+    *(.init_array*)
     . = ALIGN(4);
     _edata = .;
-  } > sram AT> flash
+  } > psram AT> flash
   _data_lma = LOADADDR(.data);
 
   .bss (NOLOAD) : {
@@ -53,12 +54,12 @@ SECTIONS {
     *(.scommon)
     . = ALIGN(4);
     _bss_end = .;
-  } > sram
+  } > psram
 
   _end = .;
-  _stack_top     = ALIGN(0x10);
-  _stack_pointer = ORIGIN(sram) + LENGTH(sram);
-
-  _heap_start = ORIGIN(psram);
+  _heap_start = ALIGN(0x10);
   _heap_end   = ORIGIN(psram) + LENGTH(psram);
+
+  _stack_top     = ORIGIN(sram);
+  _stack_pointer = ORIGIN(sram) + LENGTH(sram);
 }
