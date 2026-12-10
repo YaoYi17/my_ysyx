@@ -13,11 +13,13 @@ struct MemRegion {
 static uint8_t mrom_mem[MROM_SIZE];
 static uint8_t flash_mem[FLASH_SIZE];
 static uint8_t psram_mem[PSRAM_SIZE];
+static uint8_t sdram_mem[SDRAM_SIZE];
 
 static const MemRegion mem_regions[] = {
     {"mrom",  MROM_BASE,  MROM_SIZE,  mrom_mem,  true },
     {"flash", FLASH_BASE, FLASH_SIZE, flash_mem, true },
     {"psram", PSRAM_BASE, PSRAM_SIZE, psram_mem, false},
+    {"sdram", SDRAM_BASE, SDRAM_SIZE, sdram_mem, false},
 };
 
 // 未指定镜像时的内置最小测试程序：向 UART16550 (0x10000000) 输出 'A' 后 ebreak
@@ -45,7 +47,7 @@ void init_mem() {
     memset(mrom_mem,  0, sizeof(mrom_mem));
     memset(flash_mem, 0, sizeof(flash_mem));
     memset(psram_mem, 0, sizeof(psram_mem));
-
+    memset(sdram_mem, 0, sizeof(sdram_mem));
     memcpy(mrom_mem,  builtin_img, sizeof(builtin_img));
     memcpy(flash_mem, builtin_img, sizeof(builtin_img));
 }
@@ -119,4 +121,16 @@ void paddr_write(paddr_t addr, int len, word_t data) {
         case 4: *(uint32_t *)p = (uint32_t)data; return;
         default: panic("Unsupported write length: %d", len);
     }
+}
+
+int sdram_read(int addr) {
+    uint32_t offset = (uint32_t)addr & (SDRAM_SIZE - 1);
+    return (int)paddr_read(SDRAM_BASE + offset, 2);
+}
+
+void sdram_write(int addr, int data, char dqm) {
+    uint32_t offset = (uint32_t)addr & (SDRAM_SIZE - 1);
+    uint8_t  mask   = (uint8_t)dqm;
+    if (!(mask & 0x1)) paddr_write(SDRAM_BASE + offset,     1, (uint32_t)data & 0xff);
+    if (!(mask & 0x2)) paddr_write(SDRAM_BASE + offset + 1, 1, ((uint32_t)data >> 8) & 0xff);
 }
