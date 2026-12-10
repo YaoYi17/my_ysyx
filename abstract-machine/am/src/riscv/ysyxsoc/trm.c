@@ -44,23 +44,13 @@ void halt(int code) {
 }
 
 __attribute__((section(".text.boot"), noinline))
-void _bootloader() {
-  volatile uint32_t *dst;
-  const volatile uint32_t *src;
+void _bootloader(void) {
+  const volatile uint32_t *src = (const volatile uint32_t *)_text_lma;
+  volatile uint32_t *dst       = (volatile uint32_t *)_text;
 
-  src = (const volatile uint32_t *)_text_lma;
-  dst = (volatile uint32_t *)_text;
-  while ((uintptr_t)dst < (uintptr_t)_etext) *dst++ = *src++;
-
-  src = (const volatile uint32_t *)_rodata_lma;
-  dst = (volatile uint32_t *)_rodata;
-  while ((uintptr_t)dst < (uintptr_t)_erodata) *dst++ = *src++;
-
-  src = (const volatile uint32_t *)_data_lma;
-  dst = (volatile uint32_t *)_data;
   while ((uintptr_t)dst < (uintptr_t)_edata) *dst++ = *src++;
 
-  dst = (volatile uint32_t *)_bss_start;
+  dst = (volatile uint32_t *)_edata;
   while ((uintptr_t)dst < (uintptr_t)_bss_end) *dst++ = 0;
 }
 
