@@ -30,7 +30,7 @@ SECTIONS {
   _stack_top     = ALIGN(0x10);
   _stack_pointer = 0x0f000000 + 0x2000;
 
-  . = 0x80000000;
+  . = 0xa0000000;
   .text : AT(_ssbl_end_lma) {
     . = ALIGN(8);
     _text = .;
@@ -84,9 +84,9 @@ SECTIONS {
 
   _end = .;
   _heap_start = ALIGN(0x10);
-  _heap_end   = 0x80000000 + 0x400000;
+  _heap_end   = 0xa0000000 + 0x2000000;  /* 32MB */
 
 }
 
 ASSERT(_essbl <= 0x0f000000 + 0x1000, "SSBL too large for SRAM!")
-ASSERT(_end   <= 0x80000000 + 0x400000, "PSRAM overflowed 4MB!")
+ASSERT(_end   <= 0xa0000000 + 0x2000000, "SDRAM overflowed 32MB!")
