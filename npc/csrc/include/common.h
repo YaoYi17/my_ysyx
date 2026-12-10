@@ -1,91 +1,77 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
-#include <stdint.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <string>
-#include <vector>
 #include <capstone/capstone.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "VysyxSoCFull.h"
 #include "verilated_vcd_c.h"
 
+typedef uint32_t  word_t;
+typedef uint32_t  paddr_t;
 
-#define panic(format, ...) \
-    do { \
-        fprintf(stderr, "\033[1;31m[PANIC] " format " at %s:%d\033[0m\n", \
-                ##__VA_ARGS__, __FILE__, __LINE__); \
-        exit(1); \
+#ifndef ARRLEN
+#define ARRLEN(arr) (int)(sizeof(arr) / sizeof(arr[0]))
+#endif
+
+#define ANSI_FG_RED    "\033[1;31m"
+#define ANSI_FG_GREEN  "\033[1;32m"
+#define ANSI_FG_YELLOW "\033[1;33m"
+#define ANSI_FG_CYAN   "\033[1;36m"
+#define ANSI_NONE      "\033[0m"
+
+#define panic(format, ...)                                                        \
+    do {                                                                          \
+        fprintf(stderr, ANSI_FG_RED "[PANIC] " format " at %s:%d" ANSI_NONE "\n", \
+                ##__VA_ARGS__, __FILE__, __LINE__);                               \
+        exit(1);                                                                  \
     } while (0)
    
-// 1. 仿真控制变量
-extern VysyxSoCFull *top;
-extern VerilatedVcdC* tfp;
-extern bool dump_wave;
-extern int cycles_count;
-extern bool trace_on;
-extern bool is_ebreak_hit;
-extern csh capstone_handle;
-extern int main_time;
 
+// CPU 架构状态快照（由 RTL 通过 DPI 每拍同步）
 struct SimCPUState {
     bool     commit_valid;
     uint32_t pc;
     uint32_t gpr[16];
-    uint32_t csr_mstatus, csr_mtvec, csr_mepc, csr_mcause;
+    uint32_t csr_mstatus;
+    uint32_t csr_mtvec;
+    uint32_t csr_mepc;
+    uint32_t csr_mcause;
 };
-extern SimCPUState sim_cpu;
 
-// 2. 符号表支持
-typedef struct {
-    char name[128];
-    uint32_t addr;
-    uint32_t size;
-} Symbol;
+// 全局仿真实例与控制状态
+extern VysyxSoCFull  *top;
+extern VerilatedVcdC *tfp;
+extern csh            capstone_handle;
+extern SimCPUState    sim_cpu;
 
-extern std::vector<Symbol> symbols;
+extern bool dump_wave;
+extern bool trace_on;
+extern bool ftrace_enabled;
+extern bool is_ebreak_hit;
+extern int  cycles_count;
+extern int  main_time;
 
-// 3. 内存与 IO (Memory)
-long load_img(const char *img_file);
-void init_mem();
-void init_time();
+// engine.cpp
+void cpu_exec(uint64_t n);
+void print_summary();
+void cleanup_sim();
+[[noreturn]] void finish_sim(int code);
 
-// 4. Trace
+// trace.cpp & ftrace.cpp
+void itrace_record(uint32_t pc, uint32_t inst, uint32_t next_pc);
+void mtrace_record(bool is_write, uint32_t addr, uint32_t data, int len);
+void display_iringbuf();
 void load_symbols(const char *elf_file);
 void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr);
-void display_iringbuf();
 
-// 5. Engine
+// difftest.cpp
+void init_difftest(const char *so_file, long img_size);
+void difftest_step();
+void difftest_skip_ref();
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-void cpu_exec(uint64_t n);
-
-#ifdef __cplusplus
-}
-#endif
-
-void print_summary();
-
-// 6. Difftest
-struct diff_context_t {
-  uint32_t gpr[16]; 
-  uint32_t pc;
-  uint32_t csr_mstatus;
-  uint32_t csr_mtvec;
-  uint32_t csr_mepc;
-  uint32_t csr_mcause;
-};
-
-extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
-extern void (*ref_difftest_regcpy)(void *dut, bool direction);
-extern void (*ref_difftest_exec)(uint64_t n);
-extern void (*ref_difftest_init)(int port);
-extern bool difftest_enabled;
-
-extern void init_difftest(char *so_file, long img_size, void *img);
-extern uint8_t* guest_mem; 
-extern long get_img_size();
 #endif

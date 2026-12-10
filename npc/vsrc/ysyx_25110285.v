@@ -109,21 +109,10 @@ module ysyx_25110285(
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
-    //wire        alu_zero;
 
     // ----PC logic----
     wire [31:0] pc_plus4    = pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
-
-    //wire [31:0] rom_inst;
-    //wire [31:0] ifu_addr;
-
-    //wire        rom_addr_valid;
-    //wire        rom_addr_ready;
-    //wire        rom_inst_valid;
-    //wire        rom_inst_ready;
-
-    //wire        ifu_valid;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
     wire [31:0] ifu_araddr;
@@ -379,8 +368,6 @@ axi_bar ysyx_25110285_xbar (
         .bready      (ifu_bready),
         .arsize      (ifu_arsize),
         .awsize      (ifu_awsize)
-    //    .intr_taken  (intr_taken),
-    //    .intr_epc    (intr_epc)
     );
 
     // ---- 译码 (IDU) ----
@@ -421,7 +408,6 @@ axi_bar ysyx_25110285_xbar (
         .alu_in2(alu_in2_actual),
         .alu_op(alu_op),
         .alu_res(alu_res)
-        //.alu_zero(alu_zero)
     );
  
     wire [31:0] mem_rdata;
@@ -462,12 +448,7 @@ axi_bar ysyx_25110285_xbar (
     // ---- CSR ----
     wire [31:0] csr_rdata;
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
-    //wire [2:0]  csr_funct3 = inst[14:12];
-    //wire [31:0] csr_src    = csr_funct3[2] ? {27'b0, inst[19:15]} : rs1_data;
-    //wire [31:0] csr_wdata  =
-    //(csr_funct3 == `F3_CSRRW || csr_funct3 == `F3_CSRRWI) ? csr_src :
-    //(csr_funct3 == `F3_CSRRS || csr_funct3 == `F3_CSRRSI) ? (csr_rdata | csr_src) :
-    //                                                         (csr_rdata & ~csr_src); 
+
     csr ysyx_25110285_csr(
         .clk(clock),
         .rst(reset),
@@ -487,9 +468,6 @@ axi_bar ysyx_25110285_xbar (
         .csr_mcause(csr_mcause),
         .csr_mstatus(csr_mstatus)
 
-        //.timer_irg(timer_irq),
-        //.intr_epc(intr_epc),
-        //.intr_taken(intr_taken)
     );
 
     // ---- 写回 (WBU) ----
@@ -539,7 +517,7 @@ end
 
 always @(negedge clock) begin
     if (reset) begin
-        dpi_sync_state(1'b0, 32'h2000_0000, 32'h1800, 32'b0, 32'b0, 32'b0);
+        dpi_sync_state(1'b0, 32'h3000_0000, 32'h1800, 32'b0, 32'b0, 32'b0);
         for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
             dpi_sync_gpr(dbg_i, 32'b0);
     end else begin

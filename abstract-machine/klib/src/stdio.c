@@ -6,7 +6,7 @@
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 
 int printf(const char *fmt, ...) {
-  static char buf[2048];
+  static char buf[512];
   va_list ap;
   va_start(ap, fmt);
   int len = vsprintf(buf, fmt, ap);
@@ -50,6 +50,32 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
 
           while (i > 0) { *p++ = buf[--i]; }
           
+          break;
+        }
+        case 'x':
+        case 'X': {
+          unsigned long n = is_l ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+          const char *digits = (*f == 'X') ? "0123456789ABCDEF" : "0123456789abcdef";
+          char buf[32]; int i = 0;
+          if (n == 0) { buf[i++] = '0'; }
+          while (n > 0) { buf[i++] = digits[n & 0xf]; n >>= 4; }
+
+          int pad = width - i;
+          char pad_ch = zero_pad ? '0' : ' ';
+          while (pad-- > 0) { *p++ = pad_ch; }
+          while (i > 0) { *p++ = buf[--i]; }
+          break;
+        }
+        case 'u': {
+          unsigned long n = is_l ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+          char buf[32]; int i = 0;
+          if (n == 0) { buf[i++] = '0'; }
+          while (n > 0) { buf[i++] = n % 10 + '0'; n /= 10; }
+
+          int pad = width - i;
+          char pad_ch = zero_pad ? '0' : ' ';
+          while (pad-- > 0) { *p++ = pad_ch; }
+          while (i > 0) { *p++ = buf[--i]; }
           break;
         }
         case 's': { 
