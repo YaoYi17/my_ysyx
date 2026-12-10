@@ -68,6 +68,7 @@ static void init_all(int argc, char **argv) {
     // 3. Verilator 模型与波形初始化
     Verilated::commandArgs(argc, argv);
     top = new VysyxSoCFull;
+    top->externalPins_uart_rx = 1;
     if (dump_wave) {
         Verilated::traceEverOn(true);
         tfp = new VerilatedVcdC;
