@@ -1,21 +1,37 @@
 ENTRY(_start)
 
 PHDRS {
-  boot PT_LOAD;
+  fsbl PT_LOAD;
+  ssbl PT_LOAD;
   ram  PT_LOAD;
 }
 
 SECTIONS {
   . = 0x30000000;
-  .boot : {
+  .fsbl : {
     *(entry)
-    *(.text.boot)
+    *(.text.fsbl)
     . = ALIGN(8);
-  } : boot
-  _boot_end_lma = .;
+  } : fsbl
+  _fsbl_end_lma = .;
+
+  /* 2. SSBL：VMA = SRAM (0x0f000000)，LMA 紧跟 FSBL 存在 Flash */
+  . = 0x0f000000;
+  .ssbl : AT(_fsbl_end_lma) {
+    . = ALIGN(8);
+    _ssbl = .;
+    *(.text.ssbl)
+    . = ALIGN(8);
+    _essbl = .;
+  } : ssbl
+  _ssbl_lma     = LOADADDR(.ssbl);
+  _ssbl_end_lma = LOADADDR(.ssbl) + SIZEOF(.ssbl);
+
+  _stack_top     = ALIGN(0x10);
+  _stack_pointer = 0x0f000000 + 0x2000;
 
   . = 0x80000000;
-  .text : AT(_boot_end_lma) {
+  .text : AT(_ssbl_end_lma) {
     . = ALIGN(8);
     _text = .;
     *(.text*)
@@ -46,7 +62,7 @@ SECTIONS {
   _data_lma = LOADADDR(.data);
 
   .data_end : {
-    LONG(0)
+    LONG(0);
     . = ALIGN(8);
     _edata = .;
   } : ram
@@ -70,6 +86,7 @@ SECTIONS {
   _heap_start = ALIGN(0x10);
   _heap_end   = 0x80000000 + 0x400000;
 
-  _stack_top     = 0x0f000000;
-  _stack_pointer = 0x0f000000 + 0x2000;
 }
+
+ASSERT(_essbl <= 0x0f000000 + 0x1000, "SSBL too large for SRAM!")
+ASSERT(_end   <= 0x80000000 + 0x400000, "PSRAM overflowed 4MB!")
