@@ -46,6 +46,7 @@ SECTIONS {
   _data_lma = LOADADDR(.data);
 
   .data_end : {
+    LONG(0)
     . = ALIGN(8);
     _edata = .;
   } : ram
@@ -60,6 +61,7 @@ SECTIONS {
   } : ram
 
   .bss_end_sec (NOLOAD) : {
+    . = . + 8;
     . = ALIGN(8);
     _bss_end = .;
   } : ram
