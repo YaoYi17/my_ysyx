@@ -58,7 +58,7 @@ extern bool ftrace_enabled;
 extern bool is_ebreak_hit;
 //extern int  cycles_count;
 //extern int  main_time;
-extern uint64_t cycle_count;
+extern uint64_t cycles_count;
 extern uint64_t inst_count;
 extern uint64_t main_time;
 
