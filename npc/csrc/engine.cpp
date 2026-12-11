@@ -19,7 +19,11 @@ void print_summary() {
             display_iringbuf();
         }
     }
-    printf("Final stats - Cycles: %d, Time steps: %d\n", cycles_count, main_time);
+    double ipc = (cycles_count > 0) ? (double)inst_count / (double)cycles_count : 0.0;
+    double cpi = (inst_count > 0)   ? (double)cycles_count / (double)inst_count : 0.0;
+    printf("Final stats - Cycles: %" PRIu64 ", Instructions: %" PRIu64 ", Time steps: %" PRIu64 "\n",
+           cycles_count, inst_count, main_time);
+    printf("Performance - IPC: %.6f, CPI: %.6f\n", ipc, cpi);
     printf("========================================\n");
 }
 
@@ -64,6 +68,7 @@ void cpu_exec(uint64_t n) {
         cycles_count++;
 
         if (is_ebreak_hit) {
+            inst_count++;
             finish_sim(sim_cpu.gpr[10] == 0 ? 0 : 1);
         }
 
@@ -79,6 +84,7 @@ void cpu_exec(uint64_t n) {
         }
 
         stall_cycles = 0;
+        inst_count++;
         n--;
 
         difftest_step();

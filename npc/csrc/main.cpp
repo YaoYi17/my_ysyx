@@ -15,8 +15,11 @@ bool dump_wave      = false;
 bool use_nvboard    = false;
 bool trace_on       = false;
 bool ftrace_enabled = false;
-int  cycles_count   = 0;
-int  main_time      = 0;
+//int  cycles_count   = 0;
+//int  main_time      = 0;
+uint64_t cycle_count = 0;
+uint64_t inst_count  = 0;
+uint64_t main_time   = 0;
 
 static bool        is_batch_mode = false;
 static const char *diff_so_file  = nullptr;
@@ -32,7 +35,7 @@ static void reset_npc() {
         top->clock = 1; top->eval();
         top->clock = 0; top->eval();
     }
-    cycles_count++;
+    //cycles_count++;
 }
 
 static void init_all(int argc, char **argv) {

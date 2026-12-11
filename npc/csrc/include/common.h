@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <inttypes.h>
+
 #include "VysyxSoCFull.h"
 #include "verilated_vcd_c.h"
 
@@ -54,8 +56,11 @@ extern bool use_nvboard;
 extern bool trace_on;
 extern bool ftrace_enabled;
 extern bool is_ebreak_hit;
-extern int  cycles_count;
-extern int  main_time;
+//extern int  cycles_count;
+//extern int  main_time;
+extern uint64_t cycle_count;
+extern uint64_t inst_count;
+extern uint64_t main_time;
 
 // engine.cpp
 void cpu_exec(uint64_t n);
