@@ -5,7 +5,9 @@ AM_SRCS := riscv/ysyxsoc/start.S \
            riscv/npc/cte.c \
            riscv/npc/trap.S \
            platform/dummy/vme.c \
-           platform/dummy/mpe.c
+           platform/dummy/mpe.c \
+           riscv/ysyxsoc/input.c \
+           riscv/ysyxsoc/gpu.c
 
 CFLAGS    += -Os -fdata-sections -ffunction-sections
 LDSCRIPTS += $(AM_HOME)/scripts/ysyxsoc-linker.ld

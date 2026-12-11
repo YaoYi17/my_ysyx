@@ -1,5 +1,6 @@
 #include "common.h"
 #include "sdb.h"
+#include <nvboard.h>
 
 #define MAX_STALL_CYCLES 10000
 
@@ -23,6 +24,8 @@ void print_summary() {
 }
 
 void cleanup_sim() {
+    if(use_nvboard) nvboard_quit();
+
     if (tfp) {
         tfp->close();
         delete tfp;
@@ -48,6 +51,8 @@ void cpu_exec(uint64_t n) {
     uint64_t stall_cycles = 0;
 
     while (n > 0) {
+        if (use_nvboard) nvboard_update();
+
         top->clock = 1;
         top->eval();
         if (dump_wave && tfp) tfp->dump(main_time++);
