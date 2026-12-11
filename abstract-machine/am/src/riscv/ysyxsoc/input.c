@@ -52,6 +52,7 @@ void __am_input_keybrd(AM_INPUT_KEYBRD_T *kbd) {
 
     while(1){
         uint8_t code = inb(KBD_BASE);
+        if (code == 0) return;
         if (code == 0xE0) {
             is_ext = true;
             continue;
