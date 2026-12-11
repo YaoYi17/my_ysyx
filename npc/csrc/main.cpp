@@ -12,6 +12,7 @@ VerilatedVcdC *tfp             = nullptr;
 csh            capstone_handle = 0;
 
 bool dump_wave      = false;
+bool use_nvboard    = false;
 bool trace_on       = false;
 bool ftrace_enabled = false;
 int  cycles_count   = 0;
@@ -36,12 +37,13 @@ static void reset_npc() {
 
 static void init_all(int argc, char **argv) {
     int opt;
-    while ((opt = getopt(argc, argv, "bdfw")) != -1) {
+    while ((opt = getopt(argc, argv, "bdfwn")) != -1) {
         switch (opt) {
             case 'b': is_batch_mode  = true;          break;
             case 'd': diff_so_file   = NEMU_SO_PATH;  break;
             case 'f': ftrace_enabled = true;          break;
             case 'w': dump_wave      = true;          break;
+            case 'n': use_nvboard    = true;          break;
             default:
                 fprintf(stderr, "Usage: %s [-b] [-d] [-f] [-w] [img_file]\n", argv[0]);
                 exit(1);
@@ -73,8 +75,10 @@ static void init_all(int argc, char **argv) {
     top = new VysyxSoCFull;
     top->externalPins_uart_rx = 1;
 
-    nvboard_bind_all_pins(top);
-    nvboard_init();
+    if (use_nvboard){
+        nvboard_bind_all_pins(top);
+        nvboard_init();
+    }
 
     if (dump_wave) {
         Verilated::traceEverOn(true);

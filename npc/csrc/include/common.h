@@ -50,6 +50,7 @@ extern csh            capstone_handle;
 extern SimCPUState    sim_cpu;
 
 extern bool dump_wave;
+extern bool use_nvboard;
 extern bool trace_on;
 extern bool ftrace_enabled;
 extern bool is_ebreak_hit;

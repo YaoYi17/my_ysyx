@@ -24,7 +24,7 @@ void print_summary() {
 }
 
 void cleanup_sim() {
-    nvboard_quit();
+    if(use_nvboard) nvboard_quit();
 
     if (tfp) {
         tfp->close();
@@ -51,7 +51,7 @@ void cpu_exec(uint64_t n) {
     uint64_t stall_cycles = 0;
 
     while (n > 0) {
-        nvboard_update();
+        if (use_nvboard) nvboard_update();
 
         top->clock = 1;
         top->eval();
