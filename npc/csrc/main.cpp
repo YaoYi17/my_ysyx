@@ -3,6 +3,9 @@
 #include "sdb.h"
 #include <getopt.h>
 #include <string>
+#include <nvboard.h>
+
+void nvboard_bind_all_pins(VysyxSoCFull *top);
 
 VysyxSoCFull  *top             = nullptr;
 VerilatedVcdC *tfp             = nullptr;
@@ -69,6 +72,10 @@ static void init_all(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
     top = new VysyxSoCFull;
     top->externalPins_uart_rx = 1;
+
+    nvboard_bind_all_pins(top);
+    nvboard_init();
+
     if (dump_wave) {
         Verilated::traceEverOn(true);
         tfp = new VerilatedVcdC;

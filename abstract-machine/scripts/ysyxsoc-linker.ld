@@ -30,7 +30,7 @@ SECTIONS {
   _stack_top     = ALIGN(0x10);
   _stack_pointer = 0x0f000000 + 0x2000;
 
-  /*. = 0xa0000000; */
+  . = 0xa0000000; 
   .text : AT(_ssbl_end_lma) {
     . = ALIGN(8);
     _text = .;
