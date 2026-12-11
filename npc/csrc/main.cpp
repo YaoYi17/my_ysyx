@@ -17,7 +17,7 @@ bool trace_on       = false;
 bool ftrace_enabled = false;
 //int  cycles_count   = 0;
 //int  main_time      = 0;
-uint64_t cycle_count = 0;
+uint64_t cycles_count = 0;
 uint64_t inst_count  = 0;
 uint64_t main_time   = 0;
 
