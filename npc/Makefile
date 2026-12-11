@@ -37,7 +37,7 @@ VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 	-I$(SOC_HOME)/perip/spi/rtl \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"'" \
-	-LDFLAGS "-lreadline -lcapstone -ldl $(LDFLAGS)"
+	-LDFLAGS "$(NVBOARD_ARCHIVE) -lreadline -lcapstone -ldl $(LDFLAGS)"
 
 IMG ?= 
 ARGS ?= 
@@ -48,7 +48,7 @@ all:sim
 sim:$(VERILOG_SOURCES) $(SOURCES) $(NVBOARD_ARCHIVE)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "+ BUILD obj_dir/V$(TOPNAME)" 
-	@$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) $(NVBOARD_ARCHIVE) --top-module $(TOPNAME)
+	@$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)
 
 run: sim
 		$(abspath ./obj_dir/V$(TOPNAME)) $(ARGS) $(IMG)
