@@ -4,6 +4,39 @@
 #include <stdio.h>
 #include <string.h>
 
+#define PERF_RESET  "\033[0m"
+#define PERF_BOLD   "\033[1m"
+#define PERF_DIM    "\033[90m"
+#define PERF_RED    "\033[1;31m"
+#define PERF_GREEN  "\033[1;32m"
+#define PERF_YELLOW "\033[1;33m"
+#define PERF_CYAN   "\033[1;36m"
+#define PERF_WHITE  "\033[1;37m"
+
+// 计算 UTF-8 字符串的终端显示宽度（ASCII=1，中文=2），防止中文表格错位
+static int utf8_display_width(const char *s) {
+    int w = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p < 0x80) w += 1;
+        else if ((*p & 0xC0) != 0x80) w += 2;
+    }
+    return w;
+}
+
+static void print_lpad(const char *color, const char *s, int width) {
+    int pad = width - utf8_display_width(s);
+    if (color && *color) printf("%s%s%s", color, s, PERF_RESET);
+    else                 printf("%s", s);
+    while (pad-- > 0) putchar(' ');
+}
+
+static void print_rpad(const char *color, const char *s, int width) {
+    int pad = width - utf8_display_width(s);
+    while (pad-- > 0) putchar(' ');
+    if (color && *color) printf("%s%s%s", color, s, PERF_RESET);
+    else                 printf("%s", s);
+}
+
 enum {
     IFU_IDLE   = 0,
     IFU_WAIT_R = 1,
@@ -31,7 +64,7 @@ enum InstCat {
 };
 
 static const char *kCatNames[CAT_NUM] = {
-    "ALU", "LOAD", "STORE", "BRANCH", "JUMP", "CSR/SYS", "OTHER"
+    "运算(ALU)", "读存(LOAD)", "写存(STORE)", "分支(BR)", "跳转(JMP)", "系统(CSR)", "其他"
 };
 
 // 地址空间分桶
@@ -214,11 +247,11 @@ void perf_on_lsu_tick(
         case LSU_IDLE:
             if (exec_valid) {
                 if (mem_re) {
-                    perf.exu_done_cnt++; // 地址计算完成并移交 LSU
+                    perf.exu_done_cnt++;
                     perf.lsu_load_start_cycles++;
                     perf.lsu_reg_load_cycles[reg]++;
                 } else if (mem_we) {
-                    perf.exu_done_cnt++; // 地址计算完成并移交 LSU
+                    perf.exu_done_cnt++;
                     perf.lsu_store_start_cycles++;
                     perf.lsu_reg_store_cycles[reg]++;
                 }
@@ -262,20 +295,35 @@ void perf_print(void) {
     const uint64_t total_cyc  = perf.total_cycles;
     const uint64_t total_inst = perf.commit_insts;
 
-    printf("\n==================== Performance Counters ====================\n");
-    printf("Total Cycles (DPI !rst) : %" PRIu64 "\n", total_cyc);
-    printf("Committed Instructions  : %" PRIu64 "\n", total_inst);
-    printf("IPC                     : %.6f\n", safe_div(total_inst, total_cyc));
-    printf("CPI                     : %.6f\n", safe_div(total_cyc, total_inst));
-    printf("Events: IFU_fetch=%" PRIu64 ", EXU_done=%" PRIu64
-           ", LSU_load=%" PRIu64 ", LSU_store=%" PRIu64 "\n",
+    printf("\n" PERF_CYAN "==================== 性能计数器统计报告 ====================" PERF_RESET "\n");
+    printf("  "); print_lpad(PERF_DIM, "总周期数 (DPI !rst)", 22);
+    printf(": " PERF_WHITE "%" PRIu64 PERF_RESET "\n", total_cyc);
+    printf("  "); print_lpad(PERF_DIM, "已提交指令数", 22);
+    printf(": " PERF_WHITE "%" PRIu64 PERF_RESET "\n", total_inst);
+    printf("  "); print_lpad(PERF_DIM, "IPC (每周期指令数)", 22);
+    printf(": " PERF_GREEN "%.6f" PERF_RESET "\n", safe_div(total_inst, total_cyc));
+    printf("  "); print_lpad(PERF_DIM, "CPI (每指令周期数)", 22);
+    printf(": " PERF_YELLOW "%.6f" PERF_RESET "\n", safe_div(total_cyc, total_inst));
+    printf("  "); print_lpad(PERF_DIM, "核心事件计数", 22);
+    printf(": IFU 取指=" PERF_WHITE "%" PRIu64 PERF_RESET
+           " | EXU 完成=" PERF_WHITE "%" PRIu64 PERF_RESET
+           " | LSU 读=" PERF_WHITE "%" PRIu64 PERF_RESET
+           " | LSU 写=" PERF_WHITE "%" PRIu64 PERF_RESET "\n",
            perf.ifu_fetch_ok_cnt, perf.exu_done_cnt,
            perf.lsu_load_cnt, perf.lsu_store_cnt);
 
     // 1. 指令分类与平均周期
-    printf("\n--- 1. Instruction Mix & Cycles per Category ---\n");
-    printf("%-8s %10s %8s %10s %10s %10s %9s\n",
-           "Category", "Count", "Inst%", "AvgTotal", "AvgFetch", "AvgExec", "Cycle%");
+    printf("\n" PERF_YELLOW "[1] 指令分类与周期分布" PERF_RESET "\n");
+    printf("  ");
+    print_lpad(PERF_DIM, "指令类别", 12); printf(" ");
+    print_rpad(PERF_DIM, "指令数",   10); printf(" ");
+    print_rpad(PERF_DIM, "指令占比",  9); printf(" ");
+    print_rpad(PERF_DIM, "总均周期", 10); printf(" ");
+    print_rpad(PERF_DIM, "取指均值", 10); printf(" ");
+    print_rpad(PERF_DIM, "执行均值", 10); printf(" ");
+    print_rpad(PERF_DIM, "周期占比",  9); printf("\n");
+    printf("  " PERF_DIM "----------------------------------------------------------------------------" PERF_RESET "\n");
+
     uint64_t sum_cat_inst = 0;
     uint64_t sum_cat_cyc  = 0;
     for (int i = 0; i < CAT_NUM; i++) {
@@ -286,8 +334,10 @@ void perf_print(void) {
         sum_cat_inst += cnt;
         sum_cat_cyc  += c_sum;
         if (cnt == 0) continue;
-        printf("%-8s %10" PRIu64 " %7.2f%% %10.2f %10.2f %10.2f %8.2f%%\n",
-               kCatNames[i], cnt, pct(cnt, total_inst),
+        printf("  ");
+        print_lpad(PERF_WHITE, kCatNames[i], 12);
+        printf(" %10" PRIu64 " %8.2f%% %10.2f %10.2f %10.2f %8.2f%%\n",
+               cnt, pct(cnt, total_inst),
                safe_div(c_sum, cnt), safe_div(f_cyc, cnt), safe_div(e_cyc, cnt),
                pct(c_sum, total_cyc));
     }
@@ -296,18 +346,21 @@ void perf_print(void) {
     const uint64_t ifu_fetch_total = perf.ifu_fetch_ok_cnt + perf.ifu_stall_ar_cycles + perf.ifu_stall_r_cycles;
     const uint64_t ifu_backend_tot = perf.ifu_stall_backend_alu_cycles + perf.ifu_stall_backend_lsu_cycles;
     const uint64_t ifu_stall_tot   = total_cyc - perf.ifu_fetch_ok_cnt;
-    printf("\n--- 2. IFU Status Breakdown (No-Fetch Rate: %.2f%%) ---\n", pct(ifu_stall_tot, total_cyc));
-    printf("  IFU Fetch OK (R fire)      : %12" PRIu64 " (%6.2f%%)\n",
-           perf.ifu_fetch_ok_cnt, pct(perf.ifu_fetch_ok_cnt, total_cyc));
-    printf("  IFU Wait AR (IFU_IDLE)     : %12" PRIu64 " (%6.2f%%)\n",
-           perf.ifu_stall_ar_cycles, pct(perf.ifu_stall_ar_cycles, total_cyc));
-    printf("  IFU Wait R  (IFU_WAIT_R)   : %12" PRIu64 " (%6.2f%%)\n",
-           perf.ifu_stall_r_cycles, pct(perf.ifu_stall_r_cycles, total_cyc));
-    printf("  Backend Busy (ALU/Non-Mem) : %12" PRIu64 " (%6.2f%%)\n",
-           perf.ifu_stall_backend_alu_cycles, pct(perf.ifu_stall_backend_alu_cycles, total_cyc));
-    printf("  Backend Busy (LSU Load/St) : %12" PRIu64 " (%6.2f%%)\n",
-           perf.ifu_stall_backend_lsu_cycles, pct(perf.ifu_stall_backend_lsu_cycles, total_cyc));
-    printf("  [Summary] Fetch Phase=%.2f%% | Backend Phase=%.2f%%\n",
+    const double   wait_r_pct      = pct(perf.ifu_stall_r_cycles, total_cyc);
+
+    printf("\n" PERF_YELLOW "[2] IFU 状态与停顿原因分析 (未取指占比: %.2f%%)" PERF_RESET "\n",
+           pct(ifu_stall_tot, total_cyc));
+    printf("  "); print_lpad(PERF_GREEN,  "取指成功 (R 通道握手)",     28);
+    printf(": %12" PRIu64 " 拍 (%6.2f%%)\n", perf.ifu_fetch_ok_cnt, pct(perf.ifu_fetch_ok_cnt, total_cyc));
+    printf("  "); print_lpad(PERF_YELLOW, "等待 AR 握手 (IFU_IDLE)",    28);
+    printf(": %12" PRIu64 " 拍 (%6.2f%%)\n", perf.ifu_stall_ar_cycles, pct(perf.ifu_stall_ar_cycles, total_cyc));
+    printf("  "); print_lpad((wait_r_pct >= 30.0) ? PERF_RED : PERF_YELLOW, "等待 R 返回 (IFU_WAIT_R)", 28);
+    printf(": %12" PRIu64 " 拍 (%6.2f%%)\n", perf.ifu_stall_r_cycles, wait_r_pct);
+    printf("  "); print_lpad(PERF_WHITE,  "后端执行阻塞 (ALU/非访存)",  28);
+    printf(": %12" PRIu64 " 拍 (%6.2f%%)\n", perf.ifu_stall_backend_alu_cycles, pct(perf.ifu_stall_backend_alu_cycles, total_cyc));
+    printf("  "); print_lpad(PERF_YELLOW, "后端访存阻塞 (LSU 读/写)",   28);
+    printf(": %12" PRIu64 " 拍 (%6.2f%%)\n", perf.ifu_stall_backend_lsu_cycles, pct(perf.ifu_stall_backend_lsu_cycles, total_cyc));
+    printf("  " PERF_CYAN "阶段汇总：取指阶段 = %.2f%%  |  后端阶段 = %.2f%%" PERF_RESET "\n",
            pct(ifu_fetch_total, total_cyc), pct(ifu_backend_tot, total_cyc));
 
     // 3. LSU 访存延迟
@@ -316,32 +369,50 @@ void perf_print(void) {
     const uint64_t lsu_all_cnt   = perf.lsu_load_cnt + perf.lsu_store_cnt;
     const uint64_t lsu_all_bus   = perf.lsu_load_bus_cycles + perf.lsu_store_bus_cycles;
     const uint64_t lsu_all_tot   = load_tot_cyc + store_tot_cyc;
-    printf("\n--- 3. LSU Latency ---\n");
-    printf("  Load  : cnt=%10" PRIu64 " | avg_bus=%8.2f cyc | avg_total(incl.IDLE)=%8.2f cyc\n",
+
+    printf("\n" PERF_YELLOW "[3] LSU 访存延迟统计" PERF_RESET "\n");
+    printf("  ");
+    print_lpad(PERF_DIM, "访存类型",     16); printf(" ");
+    print_rpad(PERF_DIM, "次数",         10); printf(" ");
+    print_rpad(PERF_DIM, "纯总线均耗",   13); printf(" ");
+    print_rpad(PERF_DIM, "含 IDLE 均耗", 13); printf("\n");
+    printf("  " PERF_DIM "-------------------------------------------------------" PERF_RESET "\n");
+    printf("  "); print_lpad(PERF_WHITE, "读操作 (Load)", 16);
+    printf(" %10" PRIu64 " %10.2f 拍 %10.2f 拍\n",
            perf.lsu_load_cnt,
            safe_div(perf.lsu_load_bus_cycles, perf.lsu_load_cnt),
            safe_div(load_tot_cyc, perf.lsu_load_cnt));
-    printf("  Store : cnt=%10" PRIu64 " | avg_bus=%8.2f cyc | avg_total(incl.IDLE)=%8.2f cyc\n",
+    printf("  "); print_lpad(PERF_WHITE, "写操作 (Store)", 16);
+    printf(" %10" PRIu64 " %10.2f 拍 %10.2f 拍\n",
            perf.lsu_store_cnt,
            safe_div(perf.lsu_store_bus_cycles, perf.lsu_store_cnt),
            safe_div(store_tot_cyc, perf.lsu_store_cnt));
-    printf("  All   : cnt=%10" PRIu64 " | avg_bus=%8.2f cyc | avg_total(incl.IDLE)=%8.2f cyc\n",
+    printf("  "); print_lpad(PERF_CYAN,  "访存合计 (All)", 16);
+    printf(" %10" PRIu64 " %10.2f 拍 %10.2f 拍\n",
            lsu_all_cnt,
            safe_div(lsu_all_bus, lsu_all_cnt),
            safe_div(lsu_all_tot, lsu_all_cnt));
 
-    // 4. 按地址空间拆解（便于后续评估 icache / dcache）
-    printf("\n--- 4. Region Breakdown (IFU Fetch & LSU Access) ---\n");
-    printf("%-6s | %10s %9s | %10s %9s | %10s %9s\n",
-           "Region", "IFU_Cnt", "IFU_Avg", "Load_Cnt", "Load_Avg", "Store_Cnt", "Store_Avg");
+    // 4. 按地址空间拆解
+    printf("\n" PERF_YELLOW "[4] 地址空间访存分布 (IFU 取指 & LSU 访存)" PERF_RESET "\n");
+    printf("  ");
+    print_lpad(PERF_DIM, "存储区域",  8); printf(" | ");
+    print_rpad(PERF_DIM, "IFU 次数", 10); printf(" ");
+    print_rpad(PERF_DIM, "IFU 均耗",  9); printf(" | ");
+    print_rpad(PERF_DIM, "读次数",   10); printf(" ");
+    print_rpad(PERF_DIM, "读均耗",    9); printf(" | ");
+    print_rpad(PERF_DIM, "写次数",   10); printf(" ");
+    print_rpad(PERF_DIM, "写均耗",    9); printf("\n");
+    printf("  " PERF_DIM "-----------------------------------------------------------------------------" PERF_RESET "\n");
     for (int r = 0; r < REG_NUM; r++) {
         if (perf.ifu_reg_cnt[r] == 0 &&
             perf.lsu_reg_load_cnt[r] == 0 &&
             perf.lsu_reg_store_cnt[r] == 0) {
             continue;
         }
-        printf("%-6s | %10" PRIu64 " %9.2f | %10" PRIu64 " %9.2f | %10" PRIu64 " %9.2f\n",
-               kRegionNames[r],
+        printf("  ");
+        print_lpad(PERF_WHITE, kRegionNames[r], 8);
+        printf(" | %10" PRIu64 " %9.2f | %10" PRIu64 " %9.2f | %10" PRIu64 " %9.2f\n",
                perf.ifu_reg_cnt[r], safe_div(perf.ifu_reg_cycles[r], perf.ifu_reg_cnt[r]),
                perf.lsu_reg_load_cnt[r], safe_div(perf.lsu_reg_load_cycles[r], perf.lsu_reg_load_cnt[r]),
                perf.lsu_reg_store_cnt[r], safe_div(perf.lsu_reg_store_cycles[r], perf.lsu_reg_store_cnt[r]));
@@ -360,23 +431,37 @@ void perf_print(void) {
     const bool chk_lsu_c  = (perf.inst_exec_cycles[CAT_LOAD]  == load_tot_cyc) &&
                             (perf.inst_exec_cycles[CAT_STORE] == store_tot_cyc);
 
-    printf("\n--- 5. Consistency Self-Check ---\n");
-    printf("  [%s] Inst count : sum_cat=%" PRIu64 ", commit=%" PRIu64 ", ifu_fetch=%" PRIu64 " (diff=%+" PRId64 " for ebreak)\n",
-           chk_inst ? "PASS" : "WARN", sum_cat_inst, total_inst, perf.ifu_fetch_ok_cnt,
+    printf("\n" PERF_YELLOW "[5] 计数器一致性自检" PERF_RESET "\n");
+    printf("  [%s%s%s] ", chk_inst ? PERF_GREEN : PERF_RED, chk_inst ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "指令计数", 10);
+    printf(": 分类之和=%" PRIu64 "，提交=%" PRIu64 "，IFU 取指=%" PRIu64 " (差值=%+" PRId64 "，末条 ebreak)\n",
+           sum_cat_inst, total_inst, perf.ifu_fetch_ok_cnt,
            (int64_t)perf.ifu_fetch_ok_cnt - (int64_t)total_inst);
-    printf("  [%s] EXU count  : exu_done=%" PRIu64 " vs commit=%" PRIu64 "\n",
-           chk_exu ? "PASS" : "WARN", perf.exu_done_cnt, total_inst);
-    printf("  [%s] LSU count  : dec(L=%" PRIu64 ",S=%" PRIu64 ") vs lsu(L=%" PRIu64 ",S=%" PRIu64 ")\n",
-           chk_lsu ? "PASS" : "WARN",
+
+    printf("  [%s%s%s] ", chk_exu ? PERF_GREEN : PERF_RED, chk_exu ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "EXU 计数", 10);
+    printf(": EXU 完成=%" PRIu64 " vs 提交=%" PRIu64 "\n", perf.exu_done_cnt, total_inst);
+
+    printf("  [%s%s%s] ", chk_lsu ? PERF_GREEN : PERF_RED, chk_lsu ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "LSU 计数", 10);
+    printf(": 译码(读=%" PRIu64 ", 写=%" PRIu64 ") vs LSU(读=%" PRIu64 ", 写=%" PRIu64 ")\n",
            perf.inst_cnt[CAT_LOAD], perf.inst_cnt[CAT_STORE],
            perf.lsu_load_cnt, perf.lsu_store_cnt);
-    printf("  [%s] IFU cycles : sum_states=%" PRIu64 " vs total=%" PRIu64 "\n",
-           chk_ifu ? "PASS" : "WARN", sum_ifu_cyc, total_cyc);
-    printf("  [%s] Cat cycles : sum_cat=%" PRIu64 " + inflight=%" PRIu64 " vs total=%" PRIu64 "\n",
-           chk_cyc ? "PASS" : "WARN", sum_cat_cyc, inflight_cyc, total_cyc);
-    printf("  [%s] LSU cycles : dec_exec(L=%" PRIu64 ",S=%" PRIu64 ") vs lsu_tot(L=%" PRIu64 ",S=%" PRIu64 ")\n",
-           chk_lsu_c ? "PASS" : "WARN",
+
+    printf("  [%s%s%s] ", chk_ifu ? PERF_GREEN : PERF_RED, chk_ifu ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "IFU 周期", 10);
+    printf(": 状态之和=%" PRIu64 " vs 总周期=%" PRIu64 "\n", sum_ifu_cyc, total_cyc);
+
+    printf("  [%s%s%s] ", chk_cyc ? PERF_GREEN : PERF_RED, chk_cyc ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "分类周期", 10);
+    printf(": 分类之和=%" PRIu64 " + 在途=%" PRIu64 " vs 总周期=%" PRIu64 "\n",
+           sum_cat_cyc, inflight_cyc, total_cyc);
+
+    printf("  [%s%s%s] ", chk_lsu_c ? PERF_GREEN : PERF_RED, chk_lsu_c ? "通过" : "警告", PERF_RESET);
+    print_lpad(PERF_WHITE, "LSU 周期", 10);
+    printf(": 译码执行(读=%" PRIu64 ", 写=%" PRIu64 ") vs LSU 总计(读=%" PRIu64 ", 写=%" PRIu64 ")\n",
            perf.inst_exec_cycles[CAT_LOAD], perf.inst_exec_cycles[CAT_STORE],
            load_tot_cyc, store_tot_cyc);
-    printf("==============================================================\n");
+
+    printf(PERF_CYAN "==============================================================" PERF_RESET "\n");
 }
