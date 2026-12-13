@@ -13,6 +13,26 @@ import "DPI-C" function void dpi_sync_state(
     input int mcause
 );
 import "DPI-C" function void dpi_sync_gpr(input int idx, input int val);
+
+import "DPI-C" function void perf_ifu_tick(
+    input int state,
+    input bit ar_fire,
+    input bit r_fire,
+    input bit inst_done,
+    input int inst,
+    input int pc
+);
+
+import "DPI-C" function void perf_lsu_tick(
+    input int lsu_state,
+    input bit exec_valid,
+    input bit mem_re,
+    input bit mem_we,
+    input bit r_fire,
+    input bit b_fire,
+    input int addr
+);
+
 `endif
 
 `endif

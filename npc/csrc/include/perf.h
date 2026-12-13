@@ -1,0 +1,30 @@
+#ifndef __PERF_H__
+#define __PERF_H__
+
+#include <stdbool.h>
+#include <stdint.h>
+
+void perf_reset(void);
+
+void perf_on_ifu_tick(
+    int state,
+    bool ar_fire,
+    bool r_fire,
+    bool inst_done,
+    uint32_t inst,
+    uint32_t pc
+);
+
+void perf_on_lsu_tick(
+    int lsu_state,
+    bool exec_valid,
+    bool mem_re,
+    bool mem_we,
+    bool r_fire,
+    bool b_fire,
+    uint32_t addr
+);
+
+void perf_print(void);
+
+#endif

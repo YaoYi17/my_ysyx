@@ -1,6 +1,7 @@
 #include "common.h"
 #include "sdb.h"
 #include <nvboard.h>
+#include "perf.h"
 
 #define MAX_STALL_CYCLES 10000
 
@@ -25,6 +26,7 @@ void print_summary() {
            cycles_count, inst_count, main_time);
     printf("Performance - IPC: %.6f, CPI: %.6f\n", ipc, cpi);
     printf("========================================\n");
+    perf_print();
 }
 
 void cleanup_sim() {
