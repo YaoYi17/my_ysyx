@@ -3,11 +3,13 @@
 #include "sdb.h"
 #include <getopt.h>
 #include <string>
+
+#ifndef NPC_SIM
 #include <nvboard.h>
+void nvboard_bind_all_pins(TopModule *top);
+#endif
 
-void nvboard_bind_all_pins(VysyxSoCFull *top);
-
-VysyxSoCFull  *top             = nullptr;
+TopModule  *top                = nullptr;
 VerilatedVcdC *tfp             = nullptr;
 csh            capstone_handle = 0;
 
@@ -30,11 +32,14 @@ static void reset_npc() {
         top->clock = 1; top->eval();
         top->clock = 0; top->eval();
     }
+
     top->reset = 0;
+    #ifndef NPC_SIM
     for (int i = 0; i < 10; i++) {
         top->clock = 1; top->eval();
         top->clock = 0; top->eval();
     }
+    #endif
     //cycles_count++;
 }
 
@@ -75,13 +80,16 @@ static void init_all(int argc, char **argv) {
 
     // 3. Verilator 模型与波形初始化
     Verilated::commandArgs(argc, argv);
-    top = new VysyxSoCFull;
+    top = new TopModule;
+    
+    #ifndef NPC_SIM
     top->externalPins_uart_rx = 1;
 
     if (use_nvboard){
         nvboard_bind_all_pins(top);
         nvboard_init();
     }
+    #endif
 
     if (dump_wave) {
         Verilated::traceEverOn(true);

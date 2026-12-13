@@ -1,12 +1,39 @@
 #include "common.h"
 #include "memory.h"
+#ifdef NPC_SIM
+#include "Vnpc_sim_top__Dpi.h"
+#else
 #include "VysyxSoCFull__Dpi.h"
+#endif
 #include "perf.h"
 
 extern "C" {
 
 // ==================== 1. 存储设备 DPI 接口 ====================
+#ifdef NPC_SIM
+int npc_pmem_read(int raddr) {
+    uint32_t addr = (uint32_t)raddr & ~0x3u;
+    if (addr == 0xa0000048u) return (int)(cycles_count & 0xffffffffu);
+    if (addr == 0xa000004cu) return (int)(cycles_count >> 32);
+    return (int)paddr_read(addr, 4);
+}
 
+void npc_pmem_write(int waddr, int wdata, char wmask) {
+    uint32_t addr = (uint32_t)waddr;
+    if ((addr & ~0x3u) == 0x10000000u) {
+        putchar(wdata & 0xff);
+        fflush(stdout);
+        return;
+    }
+    uint32_t base = addr & ~0x3u;
+    uint8_t  mask = (uint8_t)wmask;
+    for (int i = 0; i < 4; i++) {
+        if (mask & (1u << i)) {
+            paddr_write(base + (uint32_t)i, 1, ((uint32_t)wdata >> (i * 8)) & 0xffu);
+        }
+    }
+}
+#else
 void mrom_read(int raddr, int *rdata) {
     *rdata = (int)paddr_read((paddr_t)raddr & ~0x3u, 4);
 }
@@ -42,7 +69,7 @@ void sdram_write(int addr, int data, char dqm) {
     if (!(mask & 0x1)) paddr_write(SDRAM_BASE + offset,     1, (uint32_t)data & 0xff);
     if (!(mask & 0x2)) paddr_write(SDRAM_BASE + offset + 1, 1, ((uint32_t)data >> 8) & 0xff);
 }
-
+#endif
 // ==================== 2. CPU 状态同步与控制 ====================
 
 void dpi_sync_state(svBit commit_valid, int pc, int mstatus, int mtvec, int mepc, int mcause) {

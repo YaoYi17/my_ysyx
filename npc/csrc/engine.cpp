@@ -1,6 +1,10 @@
 #include "common.h"
 #include "sdb.h"
-#include <nvboard.h>
+
+#ifndef NPC_SIM
+    #include <nvboard.h>
+#endif
+
 #include "perf.h"
 
 #define MAX_STALL_CYCLES 10000
@@ -30,7 +34,9 @@ void print_summary() {
 }
 
 void cleanup_sim() {
+    #ifndef NPC_SIM
     if(use_nvboard) nvboard_quit();
+    #endif
 
     if (tfp) {
         tfp->close();
@@ -57,7 +63,9 @@ void cpu_exec(uint64_t n) {
     uint64_t stall_cycles = 0;
 
     while (n > 0) {
+        #ifndef NPC_SIM
         if (use_nvboard) nvboard_update();
+        #endif
 
         top->clock = 1;
         top->eval();

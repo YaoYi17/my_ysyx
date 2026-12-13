@@ -1,3 +1,9 @@
+`ifdef NPC_SIM
+`define RESET_PC 32'h8000_0000
+`else
+`define RESET_PC 32'h3000_0000
+`endif
+
 `define MEM_TYPE_WORD 3'b000
 `define MEM_TYPE_HALF 3'b001
 `define MEM_TYPE_BYTE 3'b010

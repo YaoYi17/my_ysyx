@@ -40,12 +40,17 @@ void init_difftest(const char *so_file, long img_size) {
 
     ref_difftest_init(1234);
 
-    uint8_t *img = guest_to_host(FLASH_BASE);
+    #ifdef NPC_SIM
+        const paddr_t entry_base = PMEM_BASE;
+    #else
+        const paddr_t entry_base = FLASH_BASE;
+    #endif
+    uint8_t *img = guest_to_host(entry_base);
     assert(img != nullptr);
-    ref_difftest_memcpy(FLASH_BASE, img, (size_t)img_size, true);
+    ref_difftest_memcpy(entry_base, img, (size_t)img_size, true);
 
     diff_context_t ctx = {};
-    ctx.pc          = FLASH_BASE;
+    ctx.pc          = entry_base;
     ctx.csr_mstatus = 0x1800;
 
     ref_difftest_regcpy(&ctx, true);

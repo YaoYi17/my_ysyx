@@ -517,7 +517,7 @@ end
 
 always @(negedge clock) begin
     if (reset) begin
-        dpi_sync_state(1'b0, 32'h3000_0000, 32'h1800, 32'b0, 32'b0, 32'b0);
+        dpi_sync_state(1'b0, `RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
         for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
             dpi_sync_gpr(dbg_i, 32'b0);
     end else begin

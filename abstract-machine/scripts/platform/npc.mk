@@ -20,6 +20,8 @@ MAINARGS_PLACEHOLDER = the_insert-arg_rule_in_Makefile_will_insert_mainargs_here
 CFLAGS += -DMAINARGS_MAX_LEN=$(MAINARGS_MAX_LEN) -DMAINARGS_PLACEHOLDER=$(MAINARGS_PLACEHOLDER)
 ARGS ?= 
 
+NPC_HOME ?= $(AM_HOME)/../npc
+
 insert-arg: image
 	@python $(AM_HOME)/tools/insert-arg.py $(IMAGE).bin $(MAINARGS_MAX_LEN) $(MAINARGS_PLACEHOLDER) "$(mainargs)"
 
@@ -29,6 +31,6 @@ image: image-dep
 	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
 
 run: insert-arg
-	/home/yao/ysyx-workbench/npc/obj_dir/Vtop $(ARGS) $(IMAGE).bin
+	$(MAKE) -C $(NPC_HOME) SIM_ENV=npc run ARGS="$(NPCFLAGS) $(ARGS)" IMG=$(IMAGE).bin
 
 .PHONY: insert-arg

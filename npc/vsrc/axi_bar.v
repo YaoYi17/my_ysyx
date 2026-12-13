@@ -114,8 +114,12 @@ module axi_bar #(
     // 凡访问非 SRAM 区域（UART / CLINT 等 MMIO），统一通知 C++ 跳过本条指令的 DiffTest
     `ifndef SYNTHESIS
     import "DPI-C" function void difftest_skip_mmio();
+    `ifdef NPC_SIM
+    wire is_mmio = hit_clint || (req_addr < 32'h8000_0000) || (req_addr >= 32'h8800_0000);
+    `else
     wire is_mmio = hit_clint || ((req_addr & 32'hffff_fffc) == 32'h1000_0000) ||
                                 ((req_addr & 32'hff00_0000) == 32'h2100_0000);
+    `endif
     always @(posedge clk) begin
         if (!rst && (state == XBAR_IDLE) && (wr_req || rd_req) && is_mmio) begin
             difftest_skip_mmio();
