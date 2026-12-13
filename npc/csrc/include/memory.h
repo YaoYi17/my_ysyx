@@ -19,6 +19,9 @@
 #define SDRAM_BASE  0xa0000000u
 #define SDRAM_SIZE  0x08000000u   // 128MB
 
+#define PMEM_BASE   0x80000000u
+#define PMEM_SIZE   0x08000000u   // 128MB (riscv32e-npc)
+
 // 判断地址是否属于常规存储区（非 UART/CLINT/GPIO 等 MMIO 外设）
 static inline bool is_normal_memory(paddr_t addr) {
     return (addr - SRAM_BASE  < SRAM_SIZE)  ||

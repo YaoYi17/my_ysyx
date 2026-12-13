@@ -10,17 +10,35 @@ struct MemRegion {
     bool        readonly;
 };
 
-static uint8_t mrom_mem[MROM_SIZE];
+
+
+#ifdef NPC_SIM 
+static uint8_t pmem_buf[PMEM_SIZE];
+static const MemRegion mem_regions[] ={
+    {"pmem", PMEM_BASE, PMEM_SIZE, pmem_buf, false},
+};
+#else
+static uint8_t mrom_mem [MROM_SIZE];
 static uint8_t flash_mem[FLASH_SIZE];
 static uint8_t psram_mem[PSRAM_SIZE];
 static uint8_t sdram_mem[SDRAM_SIZE];
-
 static const MemRegion mem_regions[] = {
     {"mrom",  MROM_BASE,  MROM_SIZE,  mrom_mem,  true },
     {"flash", FLASH_BASE, FLASH_SIZE, flash_mem, true },
     {"psram", PSRAM_BASE, PSRAM_SIZE, psram_mem, false},
     {"sdram", SDRAM_BASE, SDRAM_SIZE, sdram_mem, false},
 };
+#endif
+
+#ifdef NPC_SIM
+#define IMG_BASE  PMEM_BASE
+#define IMG_SIZE  PMEM_SIZE
+#define img_buf   pmem_buf
+#else
+#define IMG_BASE  FLASH_BASE
+#define IMG_SIZE  FLASH_SIZE
+#define img_buf   flash_mem
+#endif
 
 // 未指定镜像时的内置最小测试程序：向 UART16550 (0x10000000) 输出 'A' 后 ebreak
 static const uint32_t builtin_img[] = {
@@ -44,12 +62,17 @@ static const MemRegion *find_region(paddr_t addr, int len) {
 }
 
 void init_mem() {
+    #ifdef NPC_SIM
+    memset(pmem_buf,  0, sizeof(pmem_buf));
+    memcpy(pmem_buf, builtin_img, sizeof(builtin_img));
+    #else
     memset(mrom_mem,  0, sizeof(mrom_mem));
     memset(flash_mem, 0, sizeof(flash_mem));
     memset(psram_mem, 0, sizeof(psram_mem));
     memset(sdram_mem, 0, sizeof(sdram_mem));
     memcpy(mrom_mem,  builtin_img, sizeof(builtin_img));
     memcpy(flash_mem, builtin_img, sizeof(builtin_img));
+    #endif
 }
 
 long load_img(const char *img_file) {
@@ -67,18 +90,19 @@ long load_img(const char *img_file) {
     long size = ftell(fp);
     fseek(fp, 0, SEEK_SET);
 
-    assert(size >= 0 && (uint64_t)size <= FLASH_SIZE);
-    memset(flash_mem, 0, sizeof(flash_mem));
+    assert(size >= 0 && (uint64_t)size <= IMG_SIZE);
 
-    size_t ret = fread(flash_mem, 1, (size_t)size, fp);
+    memset(img_buf, 0, IMG_SIZE);
+
+    size_t ret = fread(img_buf, 1, (size_t)size, fp);
     fclose(fp);
 
     if (ret != (size_t)size) {
         panic("Read image error! Expected %ld bytes, got %zu", size, ret);
     }
 
-    printf("[Memory] Loaded image: %s (%ld bytes) -> Flash 0x%08x\n",
-           img_file, size, FLASH_BASE);
+    printf("[Memory] Loaded image: %s (%ld bytes) -> Mem 0x%08x\n",
+           img_file, size, IMG_BASE);
     return size;
 }
 

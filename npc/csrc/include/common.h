@@ -10,7 +10,14 @@
 
 #include <inttypes.h>
 
+#ifdef NPC_SIM
+#include "Vnpc_sim_top.h"
+typedef Vnpc_sim_top TopModule;
+#else
 #include "VysyxSoCFull.h"
+typedef VysyxSoCFull TopModule;
+#endif
+
 #include "verilated_vcd_c.h"
 
 typedef uint32_t  word_t;
@@ -46,7 +53,7 @@ struct SimCPUState {
 };
 
 // 全局仿真实例与控制状态
-extern VysyxSoCFull  *top;
+extern TopModule  *top;
 extern VerilatedVcdC *tfp;
 extern csh            capstone_handle;
 extern SimCPUState    sim_cpu;
