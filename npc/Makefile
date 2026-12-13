@@ -42,6 +42,10 @@ VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 IMG ?= 
 ARGS ?= 
 
+PERF_SCALE ?= train
+perf:
+	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc mainargs=$(PERF_SCALE) ARGS="-b" run
+
 all:sim
 #@echo "Write this Makefile by your self."
 

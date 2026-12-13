@@ -135,91 +135,31 @@ module ifu(
         end
     end
 
-    wire [31:0] pc_plus4 = pc_reg + 32'd4;
-    //wire [31:0] pc_plus4;
-
-
-    //assign addr = pc_reg;
-    //assign addr_valid = (state == IFU_IDLE);
-    //assign inst_ready = (state == IFU_WAIT);
-    //assign exec_valid = (state == IFU_WAIT) && (inst_valid && inst_ready);
-
-    //assign inst = resp_inst;
-    //assign inst_valid = (state == IFU_WAIT) && resp_valid;
-
-    //assign ifu_inst = ifu_valid ? inst : 32'h0000_0013;
-/*
+    `ifndef SYNTHESIS
     always @(posedge clk) begin
-        if (rst) begin
-            pc_reg <= 32'h8000_0000;
-            state <= IFU_IDLE;
-        end else begin
-            case (state)
-                IFU_IDLE: begin
-                    if (addr_valid && addr_ready) begin
-                        state <= IFU_WAIT;
-                    end
-                end
-                IFU_WAIT: begin
-                    if (inst_valid && inst_ready) begin
-                        pc_reg <= next_pc;
-                        state <= IFU_IDLE;
-                    end
-                end
-                default: begin
-                    pc_reg <= 32'h8000_0000;
-                    state <= IFU_IDLE;
-                end
-            endcase
+        if (!rst) begin
+            if (rvalid && rready && (rresp != 2'b00)) begin
+                $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
+            end
+            perf_ifu_tick(
+                {30'b0, state},
+                arvalid && arready,
+                rvalid && rready,
+                inst_done,
+                inst_reg,
+                pc_reg
+            );
         end
     end
-*/
-    //assign pc_plus4 = pc_reg + 4;
+    `endif
+
+    wire [31:0] pc_plus4 = pc_reg + 32'd4;
 
     // ---- next_pc优先级（异常 > mret > 跳转 > 顺序）----
     assign next_pc = (exc_taken) ? csr_mtvec :
                  (mret_taken)  ? csr_mepc  :
                  (pc_src)      ? jalr_target : pc_plus4;
 
-    //assign intr_epc = next_pc_normal;
-    //assign next_pc = intr_taken ? csr_mtvec : next_pc_normal;
-    /*    
-    `ifdef SYNTHESIS
-        sram imem(
-            .clk(clk),
-            .rst(rst),
-            .raddr(pc_reg[9:2]),
-            .rdata(inst),
-            .wen(1'b0),
-            .waddr(8'b0),
-            .wdata(32'b0),
-            .wmask(4'b0)
-        );
-    `else
-        reg [31:0] imem_rdata;
-
-        always @(posedge clk) begin
-            if (rst)
-                imem_rdata <= 32'b0;
-            else if (state == IFU_WAIT) 
-                imem_rdata <= pmem_read(pc_reg);
-            end
-
-        assign inst = imem_rdata;
-    `endif
-    */
-
-    //wire pc_en = inst_valid;
-
-    /*
-    always @(posedge clk) begin
-        if (rst) begin
-            pc_reg <= 32'h8000_0000;
-        end else if (state == IFU_WAIT) begin
-            pc_reg <= next_pc;
-        end
-    end
-    */
 
     `ifndef SYNTHESIS
     always @(posedge clk) begin

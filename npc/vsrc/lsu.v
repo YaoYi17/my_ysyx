@@ -234,6 +234,15 @@ module lsu(
                 if ((mem_we || mem_re) && lsu_done) begin
                     trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0, mem_type});
                 end
+                perf_lsu_tick(
+                    {29'b0, lsu_state},
+                    exec_valid,
+                    mem_re,
+                    mem_we,
+                    r_fire,
+                    b_fire,
+                    addr
+                );
             end
         end
     `endif

@@ -1,6 +1,7 @@
 #include "common.h"
 #include "memory.h"
 #include "VysyxSoCFull__Dpi.h"
+#include "perf.h"
 
 extern "C" {
 
@@ -78,4 +79,14 @@ void difftest_skip_mmio() {
     difftest_skip_ref();
 }
 
-} // extern "C"
+
+// ==================== 4. 性能计数器 ====================
+void perf_ifu_tick(int state, svBit ar_fire, svBit r_fire, svBit inst_done, int inst, int pc) {
+    perf_on_ifu_tick(state, ar_fire != 0, r_fire != 0, inst_done != 0, (uint32_t)inst, (uint32_t)pc);
+}
+
+void perf_lsu_tick(int lsu_state, svBit exec_valid, svBit mem_re, svBit mem_we, svBit r_fire, svBit b_fire, int addr) {
+    perf_on_lsu_tick(lsu_state, exec_valid != 0, mem_re != 0, mem_we != 0, r_fire != 0, b_fire != 0, (uint32_t)addr);
+}
+
+}
