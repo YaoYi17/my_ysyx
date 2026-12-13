@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// 柔和 256 色终端主题（适配深色终端）
+// 柔和 256 色终端主题
 #define C_RESET   "\033[0m"
 #define C_ACCENT  "\033[38;5;74m"      // 冰蓝（主分隔线）
 #define C_TITLE   "\033[1;38;5;81m"    // 亮青（主标题）
