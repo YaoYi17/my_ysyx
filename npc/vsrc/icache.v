@@ -55,12 +55,12 @@ module icache #(
     wire [TAG_WIDTH   - 1 : 0] req_tag = req_addr_q[31 : OFFSET_WIDTH + INDEX_WIDTH];
 
     // 可缓存区域与命中判断
-    wire [3:0] ar_reegion = ifu_araddr[31:28];
+    wire [3:0] ar_region = ifu_araddr[31:28];
     wire ar_cacheable = (ar_region == 4'h3) || // Flash
                         (ar_region == 4'h8) || (ar_region == 4'h9) || // PSRAM / riscv32e-npc 主存
                         (ar_region == 4'ha) || (ar_region == 4'hb);   // SDRAM
 
-    assign ar_hit = ar_cacheable && valid_arr[ar_idx] && (tag_arr[ar_idx] == ar_tag);
+    wire ar_hit = ar_cacheable && valid_arr[ar_idx] && (tag_arr[ar_idx] == ar_tag);
 
     // 对外 AXI 通道输出
     assign ifu_arready = (!rst) && (state == S_IDLE);
@@ -105,11 +105,11 @@ module icache #(
                     if (mem_rvalid && mem_rready) begin
                         if (!bypass_q && (mem_rresp == 2'b00)) begin
                             valid_arr[req_idx] <= 1'b1;
-                            tag_arr[req_idx]   <= reg_tag;
+                            tag_arr[req_idx]   <= req_tag;
                             inst_arr[req_idx]  <= mem_rdata;
                         end
                         state        <= S_RESP;
-                        resp_data_q  <= mem_rdata
+                        resp_data_q  <= mem_rdata;
                         resp_rresp_q <= mem_rresp;
                     end
                 end
