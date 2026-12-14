@@ -25,6 +25,14 @@ void perf_on_lsu_tick(
     uint32_t addr
 );
 
+void perf_on_icache_tick(
+    int state,
+    bool ar_fire,
+    bool r_fire,
+    bool cacheable,
+    bool hit
+);
+
 void perf_print(void);
 
 #endif

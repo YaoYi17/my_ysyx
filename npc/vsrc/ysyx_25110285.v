@@ -132,6 +132,15 @@ module ysyx_25110285(
     wire [1:0]  ifu_bresp;
     wire        ifu_bvalid;
     wire        ifu_bready;
+    // ---- iCache <-> axi_arbiter 读通道连线 ----
+    wire [31:0] icache_araddr;
+    wire        icache_arvalid;
+    wire [2:0]  icache_arsize;
+    wire        icache_arready;
+    wire [31:0] icache_rdata;
+    wire [1:0]  icache_rresp;
+    wire        icache_rvalid;
+    wire        icache_rready;
     // ---- LSU <-> u_dsram AXI4-Lite 总线连线 ----
     wire [31:0] lsu_araddr;
     wire        lsu_arvalid;
@@ -190,16 +199,41 @@ module ysyx_25110285(
     wire se_arvalid, se_arready, se_rvalid, se_rready;
     wire se_awvalid, se_awready, se_wvalid, se_wready, se_bvalid, se_bready;
 
+    icache #(
+        .OFFSET_WIDTH(2),
+        .INDEX_WIDTH (4)
+    ) ysyx_25110285_icache (
+        .clk         (clock),
+        .rst         (reset),
+
+        .ifu_araddr  (ifu_araddr),
+        .ifu_arvalid (ifu_arvalid),
+        .ifu_arready (ifu_arready),
+        .ifu_rdata   (ifu_rdata),
+        .ifu_rresp   (ifu_rresp),
+        .ifu_rvalid  (ifu_rvalid),
+        .ifu_rready  (ifu_rready),
+
+        .mem_araddr  (icache_araddr),
+        .mem_arvalid (icache_arvalid),
+        .mem_arsize  (icache_arsize),
+        .mem_arready (icache_arready),
+        .mem_rdata   (icache_rdata),
+        .mem_rresp   (icache_rresp),
+        .mem_rvalid  (icache_rvalid),
+        .mem_rready  (icache_rready)
+    );
+
     axi_arbiter ysyx_25110285_axi_arbiter (
         .clk     (clock),
         .rst     (reset),
-        .m0_araddr  (ifu_araddr),
-        .m0_arvalid (ifu_arvalid),
-        .m0_arready (ifu_arready),
-        .m0_radata  (ifu_rdata),
-        .m0_rresp   (ifu_rresp),
-        .m0_rvalid  (ifu_rvalid),
-        .m0_rready  (ifu_rready),
+        .m0_araddr  (icache_araddr),
+        .m0_arvalid (icache_arvalid),
+        .m0_arready (icache_arready),
+        .m0_radata  (icache_rdata),
+        .m0_rresp   (icache_rresp),
+        .m0_rvalid  (icache_rvalid),
+        .m0_rready  (icache_rready),
         .m0_awaddr  (ifu_awaddr),
         .m0_awvalid (ifu_awvalid),
         .m0_awready (ifu_awready),
