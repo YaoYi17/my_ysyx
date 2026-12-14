@@ -193,6 +193,16 @@ struct PerfCounters {
     uint64_t lsu_reg_load_cycles[REG_NUM];
     uint64_t lsu_reg_store_cnt[REG_NUM];
     uint64_t lsu_reg_store_cycles[REG_NUM];
+
+    // iCache 统计 (Hit / Miss / Bypass 与 AMAT)
+    uint64_t icache_hit_cnt;
+    uint64_t icache_hit_cycles;
+    uint64_t icache_miss_cnt;
+    uint64_t icache_miss_cycles;
+    uint64_t icache_bypass_cnt;
+    uint64_t icache_bypass_cycles;
+    int      icache_cur_type;   // 0=无, 1=Hit, 2=Miss, 3=Bypass
+    uint64_t icache_cur_cyc;
 };
 
 static PerfCounters perf = {};
@@ -360,6 +370,36 @@ void perf_on_lsu_tick(
 
         default:
             break;
+    }
+}
+
+void perf_on_icache_tick(
+    int state,
+    bool ar_fire,
+    bool r_fire,
+    bool cacheable,
+    bool hit
+) {
+    (void)state;
+    if (ar_fire) {
+        perf.icache_cur_type = !cacheable ? 3 : (hit ? 1 : 2);
+        perf.icache_cur_cyc  = 1;
+    } else if (perf.icache_cur_type != 0) {
+        perf.icache_cur_cyc++;
+        if (r_fire) {
+            if (perf.icache_cur_type == 1) {
+                perf.icache_hit_cnt++;
+                perf.icache_hit_cycles += perf.icache_cur_cyc;
+            } else if (perf.icache_cur_type == 2) {
+                perf.icache_miss_cnt++;
+                perf.icache_miss_cycles += perf.icache_cur_cyc;
+            } else if (perf.icache_cur_type == 3) {
+                perf.icache_bypass_cnt++;
+                perf.icache_bypass_cycles += perf.icache_cur_cyc;
+            }
+            perf.icache_cur_type = 0;
+            perf.icache_cur_cyc  = 0;
+        }
     }
 }
 
@@ -547,8 +587,52 @@ void perf_print(void) {
         print_region_cell(perf.lsu_reg_store_cnt[r], perf.lsu_reg_store_cycles[r]);
         putchar('\n');
     }
+    // ==================== 5. iCache 性能统计 ====================
+    const uint64_t ic_cacheable_cnt = perf.icache_hit_cnt + perf.icache_miss_cnt;
+    const uint64_t ic_total_cnt     = ic_cacheable_cnt + perf.icache_bypass_cnt;
+    const uint64_t ic_total_cyc     = perf.icache_hit_cycles + perf.icache_miss_cycles + perf.icache_bypass_cycles;
+    const double   ic_hit_rate      = pct(perf.icache_hit_cnt, ic_cacheable_cnt);
+    const double   ic_miss_rate     = pct(perf.icache_miss_cnt, ic_cacheable_cnt);
+    const double   ic_hit_time      = safe_div(perf.icache_hit_cycles, perf.icache_hit_cnt);
+    const double   ic_miss_avg      = safe_div(perf.icache_miss_cycles, perf.icache_miss_cnt);
+    const double   ic_miss_penalty  = (perf.icache_miss_cnt > 0 && perf.icache_hit_cnt > 0) ? (ic_miss_avg - ic_hit_time) : 0.0;
+    const double   ic_amat          = safe_div(perf.icache_hit_cycles + perf.icache_miss_cycles, ic_cacheable_cnt);
 
-    // ==================== 5. 计数器一致性自检 ====================
+    if (ic_total_cnt > 0) {
+        char hit_badge[48];
+        snprintf(hit_badge, sizeof(hit_badge), "命中率 %.2f%%", ic_hit_rate);
+        const char *hr_col = (ic_hit_rate >= 80.0) ? C_GREEN : (ic_hit_rate >= 50.0) ? C_AMBER : C_RED;
+
+        putchar('\n');
+        print_lpad(C_SEC, "▸ 5. iCache 性能统计 (命中率 & AMAT)", 58);
+        print_rpad(hr_col, hit_badge, 22);
+        putchar('\n');
+        printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
+
+        auto print_ic_row = [&](const char *col, const char *label, uint64_t cnt, uint64_t den, uint64_t cyc) {
+            double p = pct(cnt, den);
+            printf("  %s●%s ", col, C_RESET);
+            print_lpad(C_TEXT, label, 16);
+            print_rpad(C_BOLD, fmt_u64(cnt), 12);
+            printf(C_MUTED " 次  " C_RESET "%s%6.2f%%%s  " C_BOLD "%6.2f" C_MUTED " 拍  " C_RESET,
+                   col, p, C_RESET, safe_div(cyc, cnt));
+            print_bar(col, p, cnt, 20);
+            putchar('\n');
+        };
+
+        print_ic_row(C_GREEN, "命中 (Hit)",    perf.icache_hit_cnt,    ic_cacheable_cnt, perf.icache_hit_cycles);
+        print_ic_row(C_RED,   "缺失 (Miss)",   perf.icache_miss_cnt,   ic_cacheable_cnt, perf.icache_miss_cycles);
+        print_ic_row(C_STEEL, "旁路 (Bypass)", perf.icache_bypass_cnt, ic_total_cnt,     perf.icache_bypass_cycles);
+
+        printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
+        printf("  " C_LABEL "AMAT 汇总   " C_TEXT "HitTime " C_GREEN "%.2f"
+               C_MUTED " · " C_TEXT "MissRate " C_AMBER "%.2f%%"
+               C_MUTED " · " C_TEXT "MissPenalty " C_RED "%.2f"
+               C_MUTED " · " C_TEXT "AMAT " C_TITLE "%.2f" C_MUTED " 拍" C_RESET "\n",
+               ic_hit_time, ic_miss_rate, ic_miss_penalty, ic_amat);
+    }
+
+    // ==================== 6. 计数器一致性自检 ====================
     const uint64_t sum_ifu_cyc  = ifu_fetch_total + ifu_backend_tot;
     const uint64_t inflight_cyc = perf.cur_fetch_cycles + perf.cur_exec_cycles;
     const bool chk_inst   = (sum_cat_inst == total_inst) &&
@@ -560,16 +644,17 @@ void perf_print(void) {
     const bool chk_cyc    = (sum_cat_cyc + inflight_cyc == total_cyc);
     const bool chk_lsu_c  = (perf.inst_exec_cycles[CAT_LOAD]  == load_tot_cyc) &&
                             (perf.inst_exec_cycles[CAT_STORE] == store_tot_cyc);
+    const bool chk_icache = (ic_total_cnt == 0) ||
+                            (ic_total_cnt == perf.ifu_fetch_ok_cnt && ic_total_cyc == ifu_fetch_total);
     const int pass_cnt = (int)chk_inst + (int)chk_exu + (int)chk_lsu +
-                         (int)chk_ifu + (int)chk_cyc + (int)chk_lsu_c;
+                         (int)chk_ifu + (int)chk_cyc + (int)chk_lsu_c + (int)chk_icache;
 
     char chk_badge[48];
-    snprintf(chk_badge, sizeof(chk_badge), "%s %d/6", (pass_cnt == 6) ? "全部通过" : "存在异常", pass_cnt);
+    snprintf(chk_badge, sizeof(chk_badge), "%s %d/7", (pass_cnt == 7) ? "全部通过" : "存在异常", pass_cnt);
 
     putchar('\n');
-    print_lpad(C_SEC, "▸ 5. 计数器一致性自检", 58);
-    print_rpad((pass_cnt == 6) ? C_GREEN : C_RED, chk_badge, 22);
-    putchar('\n');
+    print_lpad(C_SEC, "▸ 6. 计数器一致性自检", 58);
+    print_rpad((pass_cnt == 7) ? C_GREEN : C_RED, chk_badge, 22);putchar('\n');
     printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
 
     printf("  %s%s%s ", chk_inst ? C_GREEN : C_RED, chk_inst ? "✓" : "✗", C_RESET);
@@ -604,6 +689,12 @@ void perf_print(void) {
     printf(C_MUTED "译码执行(读=%s, 写=%s) vs LSU(读=%s, 写=%s)" C_RESET "\n",
            fmt_u64(perf.inst_exec_cycles[CAT_LOAD]), fmt_u64(perf.inst_exec_cycles[CAT_STORE]),
            fmt_u64(load_tot_cyc), fmt_u64(store_tot_cyc));
+
+    printf("  %s%s%s ", chk_icache ? C_GREEN : C_RED, chk_icache ? "✓" : "✗", C_RESET);
+    print_lpad(C_TEXT, "iCache 计数", 10);
+    printf(C_MUTED "访问=%s (周期=%s) vs IFU=%s (周期=%s)" C_RESET "\n",
+           fmt_u64(ic_total_cnt), fmt_u64(ic_total_cyc),
+           fmt_u64(perf.ifu_fetch_ok_cnt), fmt_u64(ifu_fetch_total));
 
     print_repeat(C_ACCENT, "━", kReportWidth); putchar('\n');
 }

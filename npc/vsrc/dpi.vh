@@ -33,6 +33,14 @@ import "DPI-C" function void perf_lsu_tick(
     input int addr
 );
 
+import "DPI-C" function void perf_icache_tick(
+    input int state,
+    input bit ar_fire,
+    input bit r_fire,
+    input bit cacheable,
+    input bit hit
+);
+
 `endif
 
 `endif

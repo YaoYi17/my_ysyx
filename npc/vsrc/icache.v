@@ -1,3 +1,5 @@
+`include "dpi.vh"
+
 module icache #(
     parameter OFFSET_WIDTH = 2,
     parameter INDEX_WIDTH  = 4
@@ -122,5 +124,19 @@ module icache #(
             endcase
         end
     end
+
+    `ifndef SYNTHESIS
+    always @(posedge clk) begin
+        if (!rst) begin
+            perf_icache_tick(
+                {30'b0, state},
+                ifu_arvalid && ifu_arready,
+                ifu_rvalid  && ifu_rready,
+                ar_cacheable,
+                ar_hit
+            );
+        end
+    end
+    `endif
 
 endmodule

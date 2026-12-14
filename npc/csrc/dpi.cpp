@@ -116,4 +116,7 @@ void perf_lsu_tick(int lsu_state, svBit exec_valid, svBit mem_re, svBit mem_we, 
     perf_on_lsu_tick(lsu_state, exec_valid != 0, mem_re != 0, mem_we != 0, r_fire != 0, b_fire != 0, (uint32_t)addr);
 }
 
+void perf_icache_tick(int state, svBit ar_fire, svBit r_fire, svBit cacheable, svBit hit) {
+    perf_on_icache_tick(state, ar_fire != 0, r_fire != 0, cacheable != 0, hit != 0);
+}
 }
