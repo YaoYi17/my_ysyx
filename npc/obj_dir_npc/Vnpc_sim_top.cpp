@@ -221,6 +221,6 @@ VL_ATTR_COLD void Vnpc_sim_top::traceBaseModel(VerilatedTraceBaseC* tfp, int lev
             " use --trace-fst with VerilatedFst object, and --trace-vcd with VerilatedVcd object");
     }
     stfp->spTrace()->addModel(this);
-    stfp->spTrace()->addInitCb(&trace_init, &(vlSymsp->TOP), name(), false, 287);
+    stfp->spTrace()->addInitCb(&trace_init, &(vlSymsp->TOP), name(), false, 342);
     Vnpc_sim_top___024root__trace_register(&(vlSymsp->TOP), stfp->spTrace());
 }

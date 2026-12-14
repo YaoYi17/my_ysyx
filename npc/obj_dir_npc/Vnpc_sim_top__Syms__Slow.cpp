@@ -12,7 +12,7 @@ Vnpc_sim_top__Syms::Vnpc_sim_top__Syms(VerilatedContext* contextp, const char* n
     , TOP{this, namep}
 {
     // Check resources
-    Verilated::stackCheck(471);
+    Verilated::stackCheck(492);
     // Setup sub module instances
     TOP____024unit.ctor(this, "$unit");
     // Configure time unit / time precision

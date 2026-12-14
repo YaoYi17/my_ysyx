@@ -182,39 +182,60 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___stl_sequent__TOP__0(Vnpc_sim_top___02
     Vnpc_sim_top__Syms* const __restrict vlSymsp VL_ATTR_UNUSED = vlSelf->vlSymsp;
     auto& vlSelfRef = std::ref(*vlSelf).get();
     // Body
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arvalid 
+        = ((~ (IData)(vlSelfRef.reset)) & (0U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state)));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arready 
+        = ((~ (IData)(vlSelfRef.reset)) & (0U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state)));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rvalid 
+        = ((~ (IData)(vlSelfRef.reset)) & (3U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state)));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rready 
+        = ((~ (IData)(vlSelfRef.reset)) & (1U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state)));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__io_master_rlast 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__r_beat_q) 
            == (IData)(vlSelfRef.npc_sim_top__DOT__r_len_q));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_cacheable 
+        = ((3U == (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                   >> 0x0000001cU)) | ((8U == (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                               >> 0x0000001cU)) 
+                                       | ((9U == (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                                  >> 0x0000001cU)) 
+                                          | ((0x0aU 
+                                              == (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                                  >> 0x0000001cU)) 
+                                             | (0x0bU 
+                                                == 
+                                                (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                                 >> 0x0000001cU))))));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_arready 
+        = (1U & (~ ((IData)(vlSelfRef.reset) | (IData)(vlSelfRef.npc_sim_top__DOT__r_busy))));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_radata 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__target_q)
             ? vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__clint_rdata
             : vlSelfRef.npc_sim_top__DOT__r_data_q);
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rready 
-        = ((~ (IData)(vlSelfRef.reset)) & (1U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state)));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_arready 
-        = (1U & (~ ((IData)(vlSelfRef.reset) | (IData)(vlSelfRef.npc_sim_top__DOT__r_busy))));
+        = ((~ (IData)(vlSelfRef.reset)) & (2U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state)));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arvalid 
-        = ((~ (IData)(vlSelfRef.reset)) & (0U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state)));
+        = ((~ (IData)(vlSelfRef.reset)) & (1U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state)));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_arvalid 
         = ((~ (IData)(vlSelfRef.reset)) & (1U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_state)));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_rready 
         = ((~ (IData)(vlSelfRef.reset)) & (2U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_state)));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_rvalid 
+        = ((~ (IData)(vlSelfRef.reset)) & (IData)(vlSelfRef.npc_sim_top__DOT__r_busy));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_bready 
         = ((~ (IData)(vlSelfRef.reset)) & (4U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_state)));
     vlSelfRef.__VdfgRegularize_h6e95ff9d_0_10 = ((IData)(vlSelfRef.reset) 
                                                  | (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_clint__DOT__b_pending));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_rvalid 
-        = ((~ (IData)(vlSelfRef.reset)) & (IData)(vlSelfRef.npc_sim_top__DOT__r_busy));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_bvalid 
         = ((~ (IData)(vlSelfRef.reset)) & (IData)(vlSelfRef.npc_sim_top__DOT__w_resp_busy));
     vlSelfRef.__VdfgRegularize_h6e95ff9d_0_11 = ((IData)(vlSelfRef.reset) 
                                                  | (IData)(vlSelfRef.npc_sim_top__DOT__w_resp_busy));
-    vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1 = ((~ (IData)(vlSelfRef.reset)) 
-                                                & (3U 
-                                                   == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_state)));
     vlSelfRef.__VdfgRegularize_h6e95ff9d_0_5 = ((~ (IData)(vlSelfRef.reset)) 
                                                 & (1U 
                                                    == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__arb_state)));
+    vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1 = ((~ (IData)(vlSelfRef.reset)) 
+                                                & (3U 
+                                                   == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_state)));
     vlSelfRef.__VdfgRegularize_h6e95ff9d_0_7 = ((~ (IData)(vlSelfRef.reset)) 
                                                 & (2U 
                                                    == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__arb_state)));
@@ -224,6 +245,16 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___stl_sequent__TOP__0(Vnpc_sim_top___02
         = ((2U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state))
             ? vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__inst_reg
             : 0x00000013U);
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_hit 
+        = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_cacheable) 
+           & (((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__valid_arr) 
+               >> (0x0000000fU & (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                  >> 2U))) & ((vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                               >> 6U) 
+                                              == vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__tag_arr
+                                              [(0x0000000fU 
+                                                & (vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg 
+                                                   >> 2U))])));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_clint__DOT__awready 
         = (1U & (~ ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_clint__DOT__aw_got) 
                     | (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_10))));
@@ -236,18 +267,18 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___stl_sequent__TOP__0(Vnpc_sim_top___02
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__s0_wready 
         = (1U & (~ ((IData)(vlSelfRef.npc_sim_top__DOT__w_seen) 
                     | (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_11))));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_wvalid 
-        = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__w_done)) 
-           & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_awvalid 
-        = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__aw_done)) 
-           & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_rd 
         = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__lock_write)) 
            & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_5));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_wr 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__lock_write) 
            & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_5));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_wvalid 
+        = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__w_done)) 
+           & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1));
+    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_awvalid 
+        = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__aw_done)) 
+           & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_1));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_rd 
         = ((~ (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__lock_write)) 
            & (IData)(vlSelfRef.__VdfgRegularize_h6e95ff9d_0_7));
@@ -809,12 +840,6 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___stl_sequent__TOP__0(Vnpc_sim_top___02
                                                        & (- (IData)(
                                                                     (0x0300U 
                                                                      == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__csr_addr))))))))))));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arready 
-        = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_arready) 
-           & (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_rd));
-    vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rvalid 
-        = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_rvalid) 
-           & (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_rd));
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__r_done 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_rvalid) 
            & (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_rready));
@@ -994,7 +1019,7 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___stl_sequent__TOP__0(Vnpc_sim_top___02
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_araddr 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_rd)
             ? vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_araddr
-            : vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__pc_reg);
+            : vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__req_addr_q);
     vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__inst_valid 
         = ((IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__lsu_done) 
            & (2U == (IData)(vlSelfRef.npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_ifu__DOT__state)));
@@ -1211,9 +1236,7 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___ctor_var_reset(Vnpc_sim_top___024root
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__sel_s0_wr = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__sel_s1_wr = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arvalid = 0;
-    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arready = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_radata = 0;
-    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rvalid = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rready = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_araddr = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_arvalid = 0;
@@ -1248,6 +1271,24 @@ VL_ATTR_COLD void Vnpc_sim_top___024root___ctor_var_reset(Vnpc_sim_top___024root
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_wr = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_rd = 0;
     vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_wr = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arvalid = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arready = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rvalid = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rready = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__bypass_q = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__req_addr_q = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__resp_data_q = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__resp_rresp_q = 0;
+    for (int __Vi0 = 0; __Vi0 < 16; ++__Vi0) {
+        vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__inst_arr[__Vi0] = 0;
+    }
+    for (int __Vi0 = 0; __Vi0 < 16; ++__Vi0) {
+        vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__tag_arr[__Vi0] = 0;
+    }
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__valid_arr = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_cacheable = 0;
+    vlSelf->npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_hit = 0;
     vlSelf->__VdfgRegularize_h6e95ff9d_0_1 = 0;
     vlSelf->__VdfgRegularize_h6e95ff9d_0_2 = 0;
     vlSelf->__VdfgRegularize_h6e95ff9d_0_3 = 0;

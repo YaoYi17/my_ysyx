@@ -136,8 +136,6 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__sel_s0_wr;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_xbar__DOT__sel_s1_wr;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arvalid;
-        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_arready;
-        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rvalid;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m0_rready;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_arvalid;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__m1_rready;
@@ -149,10 +147,10 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_rvalid;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_rready;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_awvalid;
-    };
-    struct {
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_awready;
         CData/*3:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_wstrb;
+    };
+    struct {
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_wvalid;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_wready;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_bvalid;
@@ -169,6 +167,15 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m0_wr;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_rd;
         CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__sel_m1_wr;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arvalid;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_arready;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rvalid;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ifu_rready;
+        CData/*1:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__state;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__bypass_q;
+        CData/*1:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__resp_rresp_q;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_cacheable;
+        CData/*0:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__ar_hit;
         CData/*0:0*/ __VdfgRegularize_h6e95ff9d_0_1;
         CData/*0:0*/ __VdfgRegularize_h6e95ff9d_0_2;
         CData/*0:0*/ __VdfgRegularize_h6e95ff9d_0_3;
@@ -184,6 +191,7 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         CData/*0:0*/ __Vtrigprevexpr___TOP__clock__1;
         SData/*11:0*/ npc_sim_top__DOT__u_cpu__DOT__csr_addr;
         SData/*15:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_lsu__DOT__unnamedblk1__DOT__half_data;
+        SData/*15:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__valid_arr;
         IData/*31:0*/ npc_sim_top__DOT__r_next_addr;
         IData/*31:0*/ npc_sim_top__DOT__r_data_q;
         IData/*31:0*/ npc_sim_top__DOT__aw_addr_q;
@@ -207,6 +215,8 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__s2_wdata;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__se_araddr;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__se_rdata;
+    };
+    struct {
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__se_awaddr;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__se_wdata;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__clint_rdata;
@@ -215,8 +225,6 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_rf__DOT__i;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__csr_rdata;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__r_mtvec;
-    };
-    struct {
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__r_mepc;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__r_mcause;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__r_mstatus;
@@ -235,9 +243,13 @@ class alignas(VL_CACHE_LINE_BYTES) Vnpc_sim_top___024root final {
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_araddr;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_awaddr;
         IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_axi_arbiter__DOT__s_wdata;
+        IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__req_addr_q;
+        IData/*31:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__resp_data_q;
         QData/*63:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_csr__DOT__mcycle;
         QData/*63:0*/ npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_clint__DOT__mtime;
         VlUnpacked<IData/*31:0*/, 16> npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_rf__DOT__rf;
+        VlUnpacked<IData/*31:0*/, 16> npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__inst_arr;
+        VlUnpacked<IData/*25:0*/, 16> npc_sim_top__DOT__u_cpu__DOT__ysyx_25110285_icache__DOT__tag_arr;
         VlUnpacked<QData/*63:0*/, 1> __VstlTriggered;
         VlUnpacked<QData/*63:0*/, 2> __VicoTriggered;
         VlUnpacked<QData/*63:0*/, 1> __VactTriggered;
