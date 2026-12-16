@@ -10,60 +10,60 @@ module ysyx_25110285(
     input         io_master_awready,
     output        io_master_awvalid,
     output [31:0] io_master_awaddr,
-    output [3:0]  io_master_awid,  
-    output [7:0]  io_master_awlen,  
-    output [2:0]  io_master_awsize,  
-    output [1:0]  io_master_awburst, 
-    input         io_master_wready,  
-    output        io_master_wvalid, 
-    output [31:0] io_master_wdata,  
-    output [3:0]  io_master_wstrb,  
-    output        io_master_wlast,   
-    output        io_master_bready,  
-    input         io_master_bvalid,  
-    input  [1:0]  io_master_bresp,  
-    input  [3:0]  io_master_bid,  
-    input         io_master_arready, 
-    output        io_master_arvalid, 
-    output [31:0] io_master_araddr, 
-    output [3:0]  io_master_arid,    
-    output [7:0]  io_master_arlen,   
-    output [2:0]  io_master_arsize,  
-    output [1:0]  io_master_arburst, 
-    output        io_master_rready,  
-    input         io_master_rvalid,  
-    input  [1:0]  io_master_rresp,   
-    input  [31:0] io_master_rdata,   
-    input         io_master_rlast,   
+    output [3:0]  io_master_awid,
+    output [7:0]  io_master_awlen,
+    output [2:0]  io_master_awsize,
+    output [1:0]  io_master_awburst,
+    input         io_master_wready,
+    output        io_master_wvalid,
+    output [31:0] io_master_wdata,
+    output [3:0]  io_master_wstrb,
+    output        io_master_wlast,
+    output        io_master_bready,
+    input         io_master_bvalid,
+    input  [1:0]  io_master_bresp,
+    input  [3:0]  io_master_bid,
+    input         io_master_arready,
+    output        io_master_arvalid,
+    output [31:0] io_master_araddr,
+    output [3:0]  io_master_arid,
+    output [7:0]  io_master_arlen,
+    output [2:0]  io_master_arsize,
+    output [1:0]  io_master_arburst,
+    output        io_master_rready,
+    input         io_master_rvalid,
+    input  [1:0]  io_master_rresp,
+    input  [31:0] io_master_rdata,
+    input         io_master_rlast,
     input  [3:0]  io_master_rid,
 
  //AXI4 Slave总线
-    output        io_slave_awready, 
-    input         io_slave_awvalid, 
-    input  [31:0] io_slave_awaddr,  
-    input  [3:0]  io_slave_awid,    
-    input  [7:0]  io_slave_awlen,   
-    input  [2:0]  io_slave_awsize,  
-    input  [1:0]  io_slave_awburst, 
-    output        io_slave_wready,  
-    input         io_slave_wvalid,  
-    input  [31:0] io_slave_wdata,   
-    input  [3:0]  io_slave_wstrb,   
-    input         io_slave_wlast,   
-    input         io_slave_bready, 
-    output        io_slave_bvalid, 
-    output [1:0]  io_slave_bresp,  
-    output [3:0]  io_slave_bid,     
+    output        io_slave_awready,
+    input         io_slave_awvalid,
+    input  [31:0] io_slave_awaddr,
+    input  [3:0]  io_slave_awid,
+    input  [7:0]  io_slave_awlen,
+    input  [2:0]  io_slave_awsize,
+    input  [1:0]  io_slave_awburst,
+    output        io_slave_wready,
+    input         io_slave_wvalid,
+    input  [31:0] io_slave_wdata,
+    input  [3:0]  io_slave_wstrb,
+    input         io_slave_wlast,
+    input         io_slave_bready,
+    output        io_slave_bvalid,
+    output [1:0]  io_slave_bresp,
+    output [3:0]  io_slave_bid,
     output        io_slave_arready,
-    input         io_slave_arvalid, 
-    input  [31:0] io_slave_araddr,  
-    input  [3:0]  io_slave_arid,    
-    input  [7:0]  io_slave_arlen,   
-    input  [2:0]  io_slave_arsize,  
+    input         io_slave_arvalid,
+    input  [31:0] io_slave_araddr,
+    input  [3:0]  io_slave_arid,
+    input  [7:0]  io_slave_arlen,
+    input  [2:0]  io_slave_arsize,
     input  [1:0]  io_slave_arburst,
-    input         io_slave_rready,  
-    output        io_slave_rvalid, 
-    output [1:0]  io_slave_rresp,  
+    input         io_slave_rready,
+    output        io_slave_rvalid,
+    output [1:0]  io_slave_rresp,
     output [31:0] io_slave_rdata,
     output        io_slave_rlast,
     output [3:0]  io_slave_rid
@@ -132,15 +132,20 @@ module ysyx_25110285(
     wire [1:0]  ifu_bresp;
     wire        ifu_bvalid;
     wire        ifu_bready;
+
     // ---- iCache <-> axi_arbiter 读通道连线 ----
     wire [31:0] icache_araddr;
     wire        icache_arvalid;
     wire [2:0]  icache_arsize;
+    wire [7:0]  icache_arlen;
+    wire [1:0]  icache_arburst;
     wire        icache_arready;
     wire [31:0] icache_rdata;
     wire [1:0]  icache_rresp;
     wire        icache_rvalid;
+    wire        icache_rlast;
     wire        icache_rready;
+
     // ---- LSU <-> u_dsram AXI4-Lite 总线连线 ----
     wire [31:0] lsu_araddr;
     wire        lsu_arvalid;
@@ -148,6 +153,7 @@ module ysyx_25110285(
     wire [31:0] lsu_rdata;
     wire [1:0]  lsu_rresp;
     wire        lsu_rvalid;
+    wire        lsu_rlast;
     wire        lsu_rready;
     wire [31:0] lsu_awaddr;
     wire        lsu_awvalid;
@@ -160,12 +166,16 @@ module ysyx_25110285(
     wire        lsu_bvalid;
     wire        lsu_bready;
 
+    // ---- axi_arbiter <-> axi_bar 总线连线 ----
     wire [31:0] s_araddr;
+    wire [7:0]  s_arlen;
+    wire [1:0]  s_arburst;
     wire        s_arvalid;
     wire        s_arready;
     wire [31:0] s_rdata;
-    wire [1:0]  s_rresp;    
+    wire [1:0]  s_rresp;
     wire        s_rvalid;
+    wire        s_rlast;
     wire        s_rready;
     wire [31:0] s_awaddr;
     wire        s_awvalid;
@@ -178,29 +188,8 @@ module ysyx_25110285(
     wire        s_bvalid;
     wire        s_bready;
 
-    // ---- Xbar 下游 4 组 AXI4-Lite 连线 ----
-    wire [31:0] s0_araddr, s0_rdata, s0_awaddr, s0_wdata;
-    wire [3:0]  s0_wstrb;  wire [1:0] s0_rresp, s0_bresp;
-    wire s0_arvalid, s0_arready, s0_rvalid, s0_rready;
-    wire s0_awvalid, s0_awready, s0_wvalid, s0_wready, s0_bvalid, s0_bready;
-
-    wire [31:0] s1_araddr, s1_rdata, s1_awaddr, s1_wdata;
-    wire [3:0]  s1_wstrb;  wire [1:0] s1_rresp, s1_bresp;
-    wire s1_arvalid, s1_arready, s1_rvalid, s1_rready;
-    wire s1_awvalid, s1_awready, s1_wvalid, s1_wready, s1_bvalid, s1_bready;
-
-    wire [31:0] s2_araddr, s2_rdata, s2_awaddr, s2_wdata;
-    wire [3:0]  s2_wstrb;  wire [1:0] s2_rresp, s2_bresp;
-    wire s2_arvalid, s2_arready, s2_rvalid, s2_rready;
-    wire s2_awvalid, s2_awready, s2_wvalid, s2_wready, s2_bvalid, s2_bready;
-
-    wire [31:0] se_araddr, se_rdata, se_awaddr, se_wdata;
-    wire [3:0]  se_wstrb;  wire [1:0] se_rresp, se_bresp;
-    wire se_arvalid, se_arready, se_rvalid, se_rready;
-    wire se_awvalid, se_awready, se_wvalid, se_wready, se_bvalid, se_bready;
-
     icache #(
-        .OFFSET_WIDTH(2),
+        .OFFSET_WIDTH(4),
         .INDEX_WIDTH (4)
     ) ysyx_25110285_icache (
         .clk         (clock),
@@ -217,22 +206,26 @@ module ysyx_25110285(
         .mem_araddr  (icache_araddr),
         .mem_arvalid (icache_arvalid),
         .mem_arsize  (icache_arsize),
+        .mem_arlen   (icache_arlen),
+        .mem_arburst (icache_arburst),
         .mem_arready (icache_arready),
         .mem_rdata   (icache_rdata),
         .mem_rresp   (icache_rresp),
         .mem_rvalid  (icache_rvalid),
+        .mem_rlast   (icache_rlast),
         .mem_rready  (icache_rready)
     );
 
     axi_arbiter ysyx_25110285_axi_arbiter (
-        .clk     (clock),
-        .rst     (reset),
+        .clk        (clock),
+        .rst        (reset),
         .m0_araddr  (icache_araddr),
         .m0_arvalid (icache_arvalid),
         .m0_arready (icache_arready),
         .m0_radata  (icache_rdata),
         .m0_rresp   (icache_rresp),
         .m0_rvalid  (icache_rvalid),
+        .m0_rlast   (icache_rlast),
         .m0_rready  (icache_rready),
         .m0_awaddr  (ifu_awaddr),
         .m0_awvalid (ifu_awvalid),
@@ -244,7 +237,9 @@ module ysyx_25110285(
         .m0_bresp   (ifu_bresp),
         .m0_bvalid  (ifu_bvalid),
         .m0_bready  (ifu_bready),
-        .m0_arsize  (ifu_arsize),
+        .m0_arsize  (icache_arsize),
+        .m0_arlen   (icache_arlen),
+        .m0_arburst (icache_arburst),
         .m0_awsize  (ifu_awsize),
 
         .m1_araddr  (lsu_araddr),
@@ -253,6 +248,7 @@ module ysyx_25110285(
         .m1_radata  (lsu_rdata),
         .m1_rresp   (lsu_rresp),
         .m1_rvalid  (lsu_rvalid),
+        .m1_rlast   (lsu_rlast),
         .m1_rready  (lsu_rready),
         .m1_awaddr  (lsu_awaddr),
         .m1_awvalid (lsu_awvalid),
@@ -265,27 +261,32 @@ module ysyx_25110285(
         .m1_bvalid  (lsu_bvalid),
         .m1_bready  (lsu_bready),
         .m1_arsize  (lsu_arsize),
+        .m1_arlen   (8'd0),
+        .m1_arburst (2'b01),
         .m1_awsize  (lsu_awsize),
 
-        .s_araddr  (s_araddr),
-        .s_arvalid (s_arvalid),
-        .s_arready (s_arready), 
-        .s_rdata   (s_rdata),
-        .s_rresp   (s_rresp),
-        .s_rvalid  (s_rvalid),
-        .s_rready  (s_rready),
-        .s_awaddr  (s_awaddr),
-        .s_awvalid (s_awvalid),
-        .s_awready (s_awready),
-        .s_wdata   (s_wdata),
-        .s_wstrb   (s_wstrb),
-        .s_wvalid  (s_wvalid),
-        .s_wready  (s_wready),
-        .s_bresp   (s_bresp),
-        .s_bvalid  (s_bvalid),
-        .s_bready  (s_bready),
-        .s_arsize  (s_arsize),
-        .s_awsize  (s_awsize)
+        .s_araddr   (s_araddr),
+        .s_arvalid  (s_arvalid),
+        .s_arready  (s_arready),
+        .s_rdata    (s_rdata),
+        .s_rresp    (s_rresp),
+        .s_rvalid   (s_rvalid),
+        .s_rlast    (s_rlast),
+        .s_rready   (s_rready),
+        .s_awaddr   (s_awaddr),
+        .s_awvalid  (s_awvalid),
+        .s_awready  (s_awready),
+        .s_wdata    (s_wdata),
+        .s_wstrb    (s_wstrb),
+        .s_wvalid   (s_wvalid),
+        .s_wready   (s_wready),
+        .s_bresp    (s_bresp),
+        .s_bvalid   (s_bvalid),
+        .s_bready   (s_bready),
+        .s_arsize   (s_arsize),
+        .s_arlen    (s_arlen),
+        .s_arburst  (s_arburst),
+        .s_awsize   (s_awsize)
     );
 
     wire [31:0] clint_araddr, clint_rdata, clint_awaddr, clint_wdata;
@@ -294,39 +295,41 @@ module ysyx_25110285(
     wire        clint_arvalid, clint_arready, clint_rvalid, clint_rready;
     wire        clint_awvalid, clint_awready, clint_wvalid, clint_wready, clint_bvalid, clint_bready;
 
-axi_bar ysyx_25110285_xbar (
-    .clk        (clock),
-    .rst        (reset),
-    // 上游接 u_axi_arbiter
-    .m_araddr   (s_araddr),  .m_arsize   (s_arsize),  .m_arvalid  (s_arvalid),  .m_arready  (s_arready),
-    .m_rdata    (s_rdata),   .m_rresp    (s_rresp),   .m_rvalid   (s_rvalid),   .m_rready   (s_rready),
-    .m_awaddr   (s_awaddr),  .m_awsize   (s_awsize),  .m_awvalid  (s_awvalid),  .m_awready  (s_awready),
-    .m_wdata    (s_wdata),   .m_wstrb    (s_wstrb),   .m_wvalid   (s_wvalid),   .m_wready   (s_wready),
-    .m_bresp    (s_bresp),   .m_bvalid   (s_bvalid),   .m_bready   (s_bready),
+    axi_bar ysyx_25110285_xbar (
+        .clk        (clock),
+        .rst        (reset),
+        // 上游接 u_axi_arbiter
+        .m_araddr   (s_araddr),  .m_arsize   (s_arsize),
+        .m_arlen    (s_arlen),   .m_arburst  (s_arburst),
+        .m_arvalid  (s_arvalid), .m_arready  (s_arready),
+        .m_rdata    (s_rdata),   .m_rresp    (s_rresp),
+        .m_rvalid   (s_rvalid),  .m_rlast    (s_rlast),   .m_rready   (s_rready),
+        .m_awaddr   (s_awaddr),  .m_awsize   (s_awsize),  .m_awvalid  (s_awvalid),  .m_awready  (s_awready),
+        .m_wdata    (s_wdata),   .m_wstrb    (s_wstrb),   .m_wvalid   (s_wvalid),   .m_wready   (s_wready),
+        .m_bresp    (s_bresp),   .m_bvalid   (s_bvalid),  .m_bready   (s_bready),
 
-    // S0 -> 直接接顶层 io_master_* (去往 ysyxSoC)
-    .s0_araddr  (io_master_araddr),  .s0_arsize  (io_master_arsize),
-    .s0_arvalid (io_master_arvalid), .s0_arready (io_master_arready),
-    .s0_rdata   (io_master_rdata),   .s0_rresp   (io_master_rresp),
-    .s0_rvalid  (io_master_rvalid),  .s0_rready  (io_master_rready),
-    .s0_awaddr  (io_master_awaddr),  .s0_awsize  (io_master_awsize),
-    .s0_awvalid (io_master_awvalid), .s0_awready (io_master_awready),
-    .s0_wdata   (io_master_wdata),   .s0_wstrb   (io_master_wstrb),
-    .s0_wvalid  (io_master_wvalid),  .s0_wready  (io_master_wready),
-    .s0_bresp   (io_master_bresp),   .s0_bvalid  (io_master_bvalid),  .s0_bready  (io_master_bready),
+        // S0 -> 直接接顶层 io_master_* (去往 ysyxSoC)
+        .s0_araddr  (io_master_araddr),  .s0_arsize  (io_master_arsize),
+        .s0_arlen   (io_master_arlen),   .s0_arburst (io_master_arburst),
+        .s0_arvalid (io_master_arvalid), .s0_arready (io_master_arready),
+        .s0_rdata   (io_master_rdata),   .s0_rresp   (io_master_rresp),
+        .s0_rvalid  (io_master_rvalid),  .s0_rlast   (io_master_rlast),  .s0_rready  (io_master_rready),
+        .s0_awaddr  (io_master_awaddr),  .s0_awsize  (io_master_awsize),
+        .s0_awvalid (io_master_awvalid), .s0_awready (io_master_awready),
+        .s0_wdata   (io_master_wdata),   .s0_wstrb   (io_master_wstrb),
+        .s0_wvalid  (io_master_wvalid),  .s0_wready  (io_master_wready),
+        .s0_bresp   (io_master_bresp),   .s0_bvalid  (io_master_bvalid), .s0_bready  (io_master_bready),
 
-    // S1 -> 核内 CLINT
-    .s1_araddr  (clint_araddr),  .s1_arvalid (clint_arvalid), .s1_arready (clint_arready),
-    .s1_rdata   (clint_rdata),   .s1_rresp   (clint_rresp),   .s1_rvalid  (clint_rvalid),  .s1_rready (clint_rready),
-    .s1_awaddr  (clint_awaddr),  .s1_awvalid (clint_awvalid), .s1_awready (clint_awready),
-    .s1_wdata   (clint_wdata),   .s1_wstrb   (clint_wstrb),   .s1_wvalid  (clint_wvalid),  .s1_wready (clint_wready),
-    .s1_bresp   (clint_bresp),   .s1_bvalid  (clint_bvalid),  .s1_bready  (clint_bready)
-);
+        // S1 -> 核内 CLINT
+        .s1_araddr  (clint_araddr),  .s1_arvalid (clint_arvalid), .s1_arready (clint_arready),
+        .s1_rdata   (clint_rdata),   .s1_rresp   (clint_rresp),   .s1_rvalid  (clint_rvalid),  .s1_rready (clint_rready),
+        .s1_awaddr  (clint_awaddr),  .s1_awvalid (clint_awvalid), .s1_awready (clint_awready),
+        .s1_wdata   (clint_wdata),   .s1_wstrb   (clint_wstrb),   .s1_wvalid  (clint_wvalid),  .s1_wready (clint_wready),
+        .s1_bresp   (clint_bresp),   .s1_bvalid  (clint_bvalid),  .s1_bready  (clint_bready)
+    );
 
     // 补齐 AXI4 扩展常量信号
     assign io_master_arid    = 4'd0;
-    assign io_master_arlen   = 8'd0;
-    assign io_master_arburst = 2'b01; // INCR
     assign io_master_awid    = 4'd0;
     assign io_master_awlen   = 8'd0;
     assign io_master_awburst = 2'b01; // INCR

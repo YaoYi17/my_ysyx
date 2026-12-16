@@ -14,6 +14,7 @@ module axi_arbiter #(
     output [31:0] m0_radata,
     output [1:0]  m0_rresp,
     output        m0_rvalid,
+    output        m0_rlast,
     input         m0_rready,
 
     input  [31:0] m0_awaddr,
@@ -37,6 +38,7 @@ module axi_arbiter #(
     output [31:0] m1_radata,
     output [1:0]  m1_rresp,
     output        m1_rvalid,
+    output        m1_rlast,
     input         m1_rready,
 
     input  [31:0] m1_awaddr,
@@ -60,6 +62,7 @@ module axi_arbiter #(
     input  [31:0] s_rdata,
     input  [1:0]  s_rresp,
     input         s_rvalid,
+    input         s_rlast,
     output        s_rready,
 
     output [31:0] s_awaddr,
@@ -76,10 +79,16 @@ module axi_arbiter #(
     output        s_bready,
 
     output [2:0]  s_arsize,
+    output [7:0]  s_arlen,
+    output [1:0]  s_arburst,
     output [2:0]  s_awsize,
     input  [2:0]  m0_arsize,
+    input  [7:0]  m0_arlen,
+    input  [1:0]  m0_arburst,
     input  [2:0]  m0_awsize,
     input  [2:0]  m1_arsize,
+    input  [7:0]  m1_arlen,
+    input  [1:0]  m1_arburst,
     input  [2:0]  m1_awsize
 );
 
@@ -103,7 +112,7 @@ module axi_arbiter #(
     wire grant_m1_on_tie = (ROUND_ROBIN == 0) ? 1'b1 : !last_grant;
     wire choose_m1 = m1_req && (!m0_req || grant_m1_on_tie);
 
-    wire r_done = s_rvalid && s_rready;
+    wire r_done = s_rvalid && s_rready && s_rlast;
     wire b_done = s_bvalid && s_bready;
 
     always @(posedge clk) begin
@@ -142,23 +151,27 @@ module axi_arbiter #(
 
 //ar M->S
     assign s_araddr  = sel_m1_rd ? m1_araddr : m0_araddr;
-    assign s_arvalid = sel_m0_rd ? m0_arvalid : 
+    assign s_arvalid = sel_m0_rd ? m0_arvalid :
                        sel_m1_rd ? m1_arvalid : 1'b0;
     assign m0_arready = sel_m0_rd ? s_arready : 1'b0;
     assign m1_arready = sel_m1_rd ? s_arready : 1'b0;
 
-    assign s_arsize  = sel_m1_rd ? m1_arsize : m0_arsize;
+    assign s_arsize  = sel_m1_rd ? m1_arsize  : m0_arsize;
+    assign s_arlen   = sel_m1_rd ? m1_arlen   : m0_arlen;
+    assign s_arburst = sel_m1_rd ? m1_arburst : m0_arburst;
 
 //r S->M
     assign m0_radata = s_rdata;
     assign m0_rresp  = s_rresp;
     assign m0_rvalid = sel_m0_rd ? s_rvalid : 1'b0;
+    assign m0_rlast  = s_rlast;
 
     assign m1_radata = s_rdata;
     assign m1_rresp  = s_rresp;
     assign m1_rvalid = sel_m1_rd ? s_rvalid : 1'b0;
+    assign m1_rlast  = s_rlast;
 
-    assign s_rready  = sel_m0_rd ? m0_rready : 
+    assign s_rready  = sel_m0_rd ? m0_rready :
                        sel_m1_rd ? m1_rready : 1'b0;
 
 //aw M->S

@@ -8,11 +8,14 @@ module axi_bar #(
     // ================= 上游入口 (接 u_axi_arbiter) =================
     input  [31:0] m_araddr,
     input  [2:0]  m_arsize,
+    input  [7:0]  m_arlen,
+    input  [1:0]  m_arburst,
     input         m_arvalid,
     output        m_arready,
     output [31:0] m_rdata,
     output [1:0]  m_rresp,
     output        m_rvalid,
+    output        m_rlast,
     input         m_rready,
     input  [31:0] m_awaddr,
     input  [2:0]  m_awsize,
@@ -29,11 +32,14 @@ module axi_bar #(
     // ================= S0: 外部 SoC (接 io_master_*) =================
     output [31:0] s0_araddr,
     output [2:0]  s0_arsize,
+    output [7:0]  s0_arlen,
+    output [1:0]  s0_arburst,
     output        s0_arvalid,
     input         s0_arready,
     input  [31:0] s0_rdata,
     input  [1:0]  s0_rresp,
     input         s0_rvalid,
+    input         s0_rlast,
     output        s0_rready,
     output [31:0] s0_awaddr,
     output [2:0]  s0_awsize,
@@ -85,7 +91,7 @@ module axi_bar #(
     wire        hit_clint   = ((req_addr & CLINT_MASK) == CLINT_BASE);
     wire        dec_sel  = hit_clint ? SEL_CLINT : SEL_SOC;
 
-    wire r_done = m_rvalid && m_rready;
+    wire r_done = m_rvalid && m_rready && m_rlast;
     wire b_done = m_bvalid && m_bready;
 
     always @(posedge clk) begin
@@ -136,6 +142,8 @@ module axi_bar #(
     // 1. AR
     assign s0_araddr  = m_araddr;
     assign s0_arsize  = m_arsize;
+    assign s0_arlen   = m_arlen;
+    assign s0_arburst = m_arburst;
     assign s1_araddr  = m_araddr;
     assign s0_arvalid = sel_s0_rd ? m_arvalid : 1'b0;
     assign s1_arvalid = sel_s1_rd ? m_arvalid : 1'b0;
@@ -145,6 +153,7 @@ module axi_bar #(
     // 2. R
     assign m_rdata    = (target_q == SEL_CLINT) ? s1_rdata : s0_rdata;
     assign m_rresp    = (target_q == SEL_CLINT) ? s1_rresp : s0_rresp;
+    assign m_rlast    = (target_q == SEL_CLINT) ? 1'b1     : s0_rlast;
     assign m_rvalid   = sel_s0_rd ? s0_rvalid :
                         sel_s1_rd ? s1_rvalid : 1'b0;
     assign s0_rready  = sel_s0_rd ? m_rready : 1'b0;
