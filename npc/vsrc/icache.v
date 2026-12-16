@@ -1,7 +1,7 @@
 `include "dpi.vh"
 
 module icache #(
-    parameter OFFSET_WIDTH = 4,// 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
+    parameter OFFSET_WIDTH = 4, // 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
     parameter INDEX_WIDTH  = 4
 )(
     input clk,
@@ -37,9 +37,9 @@ module icache #(
     localparam S_MEM_R  = 2'b10;
     localparam S_RESP   = 2'b11;
 
-    localparam TAG_WIDTH  = 32 - INDEX_WIDTH - OFFSET_WIDTH;
-    localparam BLOCK_NUM  = 1 << INDEX_WIDTH;
-    localparam BLOCK_BITS = (1 << OFFSET_WIDTH) * 8;
+    localparam TAG_WIDTH       = 32 - INDEX_WIDTH - OFFSET_WIDTH;
+    localparam BLOCK_NUM       = 1 << INDEX_WIDTH;
+    localparam BLOCK_BITS      = (1 << OFFSET_WIDTH) * 8;
     localparam WORDS_PER_BLOCK = 1 << (OFFSET_WIDTH - 2);
     localparam WORD_OFF_W      = (OFFSET_WIDTH > 2) ? (OFFSET_WIDTH - 2) : 1;
     localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
@@ -70,7 +70,7 @@ module icache #(
     wire [31:0]               hit_rdata;
 
     wire cache_fill_we = !rst && (state == S_MEM_R) && mem_rvalid && mem_rready && !bypass_q;
-        
+
     generate
         if (OFFSET_WIDTH > 2) begin : gen_multi_word
             assign ar_word_off     = ifu_araddr[OFFSET_WIDTH - 1 : 2];
@@ -116,7 +116,7 @@ module icache #(
     assign mem_arsize  = 3'b010;
     assign mem_araddr  = bypass_q ? req_addr_q : block_base_addr;
     assign mem_arlen   = bypass_q ? 8'd0 : BURST_LEN;
-    assign mem_arburst = 2'b01; //INCR
+    assign mem_arburst = 2'b01; // INCR
     assign mem_arvalid = (!rst) && (state == S_MEM_AR);
     assign mem_rready  = (!rst) && (state == S_MEM_R);
 
@@ -136,7 +136,7 @@ module icache #(
                     if (ifu_arready && ifu_arvalid) begin
                         if (ar_hit) begin
                             state        <= S_RESP;
-                            resp_data_q  <= inst_arr[ar_idx];
+                            resp_data_q  <= hit_rdata;
                             resp_rresp_q <= 2'b00;
                         end else begin
                             state         <= S_MEM_AR;
@@ -144,9 +144,9 @@ module icache #(
                             bypass_q      <= !ar_cacheable;
                             burst_rresp_q <= 2'b00;
                             beat_cnt      <= {WORD_OFF_W{1'b0}};
-                        end                
+                        end
                     end
-                end 
+                end
                 S_MEM_AR: begin
                     if (mem_arvalid && mem_arready) begin
                         state <= S_MEM_R;
@@ -154,12 +154,12 @@ module icache #(
                 end
                 S_MEM_R: begin
                     if (mem_rvalid && mem_rready) begin
-                        if(bypass_q) begin
+                        if (bypass_q) begin
                             resp_data_q  <= mem_rdata;
                             resp_rresp_q <= mem_rresp;
                             state        <= S_RESP;
                         end else begin
-                            if(beat_cnt == req_word_off)begin
+                            if (beat_cnt == req_word_off) begin
                                 resp_data_q <= mem_rdata;
                             end
                             burst_rresp_q <= cur_rresp;
@@ -177,10 +177,10 @@ module icache #(
                                 beat_cnt <= beat_cnt + {{(WORD_OFF_W - 1){1'b0}}, 1'b1};
                             end
                         end
-                    end                
+                    end
                 end
                 S_RESP: begin
-                    if(ifu_rvalid && ifu_rready) begin
+                    if (ifu_rvalid && ifu_rready) begin
                         state <= S_IDLE;
                     end
                 end
