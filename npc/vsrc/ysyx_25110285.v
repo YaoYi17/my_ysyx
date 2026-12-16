@@ -153,6 +153,7 @@ module ysyx_25110285(
     wire [31:0] lsu_rdata;
     wire [1:0]  lsu_rresp;
     wire        lsu_rvalid;
+    wire        lsu_rlast;
     wire        lsu_rready;
     wire [31:0] lsu_awaddr;
     wire        lsu_awvalid;

@@ -14,6 +14,7 @@ module axi_arbiter #(
     output [31:0] m0_radata,
     output [1:0]  m0_rresp,
     output        m0_rvalid,
+    output        m0_rlast,
     input         m0_rready,
 
     input  [31:0] m0_awaddr,
@@ -158,7 +159,7 @@ module axi_arbiter #(
     assign s_arsize  = sel_m1_rd ? m1_arsize  : m0_arsize;
     assign s_arlen   = sel_m1_rd ? m1_arlen   : m0_arlen;
     assign s_arburst = sel_m1_rd ? m1_arburst : m0_arburst;
-    
+
 //r S->M
     assign m0_radata = s_rdata;
     assign m0_rresp  = s_rresp;
