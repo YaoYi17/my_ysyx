@@ -112,7 +112,7 @@ module axi_arbiter #(
     wire grant_m1_on_tie = (ROUND_ROBIN == 0) ? 1'b1 : !last_grant;
     wire choose_m1 = m1_req && (!m0_req || grant_m1_on_tie);
 
-    wire r_done = s_rvalid && s_rready;
+    wire r_done = s_rvalid && s_rready && s_rlast;
     wire b_done = s_bvalid && s_bready;
 
     always @(posedge clk) begin

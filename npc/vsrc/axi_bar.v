@@ -91,7 +91,7 @@ module axi_bar #(
     wire        hit_clint   = ((req_addr & CLINT_MASK) == CLINT_BASE);
     wire        dec_sel  = hit_clint ? SEL_CLINT : SEL_SOC;
 
-    wire r_done = m_rvalid && m_rready;
+    wire r_done = m_rvalid && m_rready && m_rlast;
     wire b_done = m_bvalid && m_bready;
 
     always @(posedge clk) begin
@@ -182,5 +182,5 @@ module axi_bar #(
                         sel_s1_wr ? s1_bvalid : 1'b0;
     assign s0_bready  = sel_s0_wr ? m_bready : 1'b0;
     assign s1_bready  = sel_s1_wr ? m_bready : 1'b0;
-    
+
 endmodule
