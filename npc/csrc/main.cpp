@@ -47,7 +47,7 @@ static void reset_npc() {
 
 static void init_all(int argc, char **argv) {
     int opt;
-    while ((opt = getopt(argc, argv, "bdfwnt")) != -1) {
+    while ((opt = getopt(argc, argv, "bdfwnt:")) != -1) {
         switch (opt) {
             case 'b': is_batch_mode  = true;          break;
             case 'd': diff_so_file   = NEMU_SO_PATH;  break;
