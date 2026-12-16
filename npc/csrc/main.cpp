@@ -3,6 +3,7 @@
 #include "sdb.h"
 #include <getopt.h>
 #include <string>
+#include "perf.h"
 
 #ifndef NPC_SIM
 #include <nvboard.h>
@@ -25,6 +26,7 @@ uint64_t main_time   = 0;
 
 static bool        is_batch_mode = false;
 static const char *diff_so_file  = nullptr;
+static const char *pc_trace_file = nullptr;
 
 static void reset_npc() {
     top->reset = 1;
@@ -45,15 +47,16 @@ static void reset_npc() {
 
 static void init_all(int argc, char **argv) {
     int opt;
-    while ((opt = getopt(argc, argv, "bdfwn")) != -1) {
+    while ((opt = getopt(argc, argv, "bdfwnt")) != -1) {
         switch (opt) {
             case 'b': is_batch_mode  = true;          break;
             case 'd': diff_so_file   = NEMU_SO_PATH;  break;
             case 'f': ftrace_enabled = true;          break;
             case 'w': dump_wave      = true;          break;
             case 'n': use_nvboard    = true;          break;
+            case 't': pc_trace_file  = optarg;        break;
             default:
-                fprintf(stderr, "Usage: %s [-b] [-d] [-f] [-w] [img_file]\n", argv[0]);
+                fprintf(stderr, "Usage: %s [-b] [-d] [-f] [-w] [-n] [-t trace_file] [img_file]\n", argv[0]);
                 exit(1);
         }
     }
@@ -102,6 +105,10 @@ static void init_all(int argc, char **argv) {
     if (diff_so_file != nullptr) {
         init_difftest(diff_so_file, img_size);
         printf("[NPC] DiffTest enabled using: %s\n", diff_so_file);
+    }
+
+    if(pc_trace_file != nullptr){
+        perf_trace_open(pc_trace_file);
     }
 
     reset_npc();

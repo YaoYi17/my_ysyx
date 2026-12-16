@@ -35,4 +35,7 @@ void perf_on_icache_tick(
 
 void perf_print(void);
 
+void perf_trace_open(const char *path);
+void perf_trace_close(void);
+
 #endif

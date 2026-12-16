@@ -1,4 +1,5 @@
 #include "perf.h"
+#include <errno.h>
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -207,6 +208,54 @@ struct PerfCounters {
 
 static PerfCounters perf = {};
 
+// ==================== 二进制取指 PC Trace 导出（供 cachesim 使用） ====================
+static constexpr size_t kPcTraceBufCap = 65536; // 256 KB 缓冲，几乎零仿真开销
+static FILE     *pc_trace_fp    = nullptr;
+static uint32_t  pc_trace_buf[kPcTraceBufCap];
+static size_t    pc_trace_len   = 0;
+static uint64_t  pc_trace_total = 0;
+static char      pc_trace_path[512] = "";
+
+static void pc_trace_flush_buf(void) {
+    if (pc_trace_fp && pc_trace_len > 0) {
+        fwrite(pc_trace_buf, sizeof(uint32_t), pc_trace_len, pc_trace_fp);
+        pc_trace_len = 0;
+    }
+}
+
+static inline void pc_trace_push(uint32_t pc) {
+    if (!pc_trace_fp) return;
+    pc_trace_buf[pc_trace_len++] = pc;
+    pc_trace_total++;
+    if (pc_trace_len >= kPcTraceBufCap) {
+        pc_trace_flush_buf();
+    }
+}
+
+void perf_trace_open(const char *path) {
+    if (!path || !*path) return;
+    if (pc_trace_fp) perf_trace_close();
+    pc_trace_fp = fopen(path, "wb");
+    if (!pc_trace_fp) {
+        fprintf(stderr, "[PCTrace] Failed to open '%s' for writing: %s\n", path, strerror(errno));
+        return;
+    }
+    pc_trace_len   = 0;
+    pc_trace_total = 0;
+    snprintf(pc_trace_path, sizeof(pc_trace_path), "%s", path);
+    printf("[PCTrace] Recording binary IFU fetch trace to: %s\n", pc_trace_path);
+}
+
+void perf_trace_close(void) {
+    if (!pc_trace_fp) return;
+    pc_trace_flush_buf();
+    fclose(pc_trace_fp);
+    pc_trace_fp = nullptr;
+    double mb = (double)(pc_trace_total * sizeof(uint32_t)) / (1024.0 * 1024.0);
+    printf("[PCTrace] Saved %" PRIu64 " fetches (%.2f MB) to %s\n",
+           pc_trace_total, mb, pc_trace_path);
+}
+
 static inline double safe_div(uint64_t num, uint64_t den) {
     return (den > 0) ? ((double)num / (double)den) : 0.0;
 }
@@ -279,6 +328,7 @@ void perf_on_ifu_tick(
             if (r_fire) {
                 perf.ifu_fetch_ok_cnt++;
                 perf.ifu_reg_cnt[pc_reg]++;
+                pc_trace_push(pc);
             } else {
                 perf.ifu_stall_r_cycles++;
             }
