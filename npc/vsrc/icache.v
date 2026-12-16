@@ -42,11 +42,12 @@ module icache #(
     localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
 
     // 状态机与控制/暂存寄存器
-    reg [1:0]  state;
-    reg        bypass_q;
-    reg [31:0] req_addr_q;
-    reg [31:0] resp_data_q;
-    reg [1:0]  resp_rresp_q;
+    reg [1:0]              state;
+    reg                    bypass_q;
+    reg [31:0]             req_addr_q;
+    reg [31:0]             resp_data_q;
+    reg [1:0]              resp_rresp_q;
+    reg [1:0]              burst_rresp_q;
     reg [WORD_OFF_W - 1:0] beat_cnt;
 
     // Cache 存储阵列
