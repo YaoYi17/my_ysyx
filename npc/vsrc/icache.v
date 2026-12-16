@@ -21,11 +21,14 @@ module icache #(
     output [31:0] mem_araddr,
     output        mem_arvalid,
     output [2:0]  mem_arsize,
+    output [7:0]  mem_arlen,
+    output [1:0]  mem_arburst,
     input         mem_arready,
 
     input [31:0] mem_rdata,
     input [1:0]  mem_rresp,
     input        mem_rvalid,
+    input        mem_rlast,
     output       mem_rready
 );
 
