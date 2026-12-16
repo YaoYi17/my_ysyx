@@ -39,7 +39,7 @@ module icache #(
     localparam BLOCK_BITS = (1 << OFFSET_WIDTH) * 8;
     localparam WORDS_PER_BLOCK = 1 << (OFFSET_WIDTH - 2);
     localparam WORD_OFF_W      = (OFFSET_WIDTH > 2) ? (OFFSET_WIDTH - 2) : 1;
-    localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1
+    localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
 
     // 状态机与控制/暂存寄存器
     reg [1:0]  state;
