@@ -1,8 +1,8 @@
 include $(AM_HOME)/scripts/isa/riscv.mk
 include $(AM_HOME)/scripts/platform/npc.mk
 
-COMMON_CFLAGS += -march=rv32e_zicsr -mabi=ilp32e
-ASFLAGS       += -march=rv32e_zicsr -mabi=ilp32e
+COMMON_CFLAGS += -march=rv32e_zicsr_zifencei -mabi=ilp32e
+ASFLAGS       += -march=rv32e_zicsr_zifencei -mabi=ilp32e
 LDFLAGS       += -melf32lriscv
 
 AM_SRCS += riscv/npc/libgcc/div.S \
