@@ -16,7 +16,7 @@
 
 extern char _heap_start, _heap_end;
 extern char _ssbl[], _essbl[], _ssbl_lma[];
-extern char _text[], _etext[], _text_lma[], _edata[], _bss_end[];
+extern char _text[],  _text_lma[], _edata[], _bss_end[];
 
 
 int main(const char *args);
