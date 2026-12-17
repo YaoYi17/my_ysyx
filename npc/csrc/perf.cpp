@@ -124,6 +124,13 @@ enum {
     LSU_WRITE_B   = 4
 };
 
+enum {
+    ICACHE_IDLE   = 0,
+    ICACHE_MEM_AR = 1,
+    ICACHE_MEM_R  = 2,
+    ICACHE_RESP   = 3
+};
+
 // 指令分类
 enum InstCat {
     CAT_ALU = 0,   // R / I-IMM / LUI / AUIPC
@@ -195,15 +202,25 @@ struct PerfCounters {
     uint64_t lsu_reg_store_cnt[REG_NUM];
     uint64_t lsu_reg_store_cycles[REG_NUM];
 
-    // iCache 统计 (Hit / Miss / Bypass 与 AMAT)
+    // iCache 统计 (Hit / Miss / Bypass 与分区域 SDRAM TMT)
     uint64_t icache_hit_cnt;
     uint64_t icache_hit_cycles;
     uint64_t icache_miss_cnt;
     uint64_t icache_miss_cycles;
+    uint64_t icache_miss_mem_cycles;
     uint64_t icache_bypass_cnt;
     uint64_t icache_bypass_cycles;
-    int      icache_cur_type;   // 0=无, 1=Hit, 2=Miss, 3=Bypass
+
+    uint64_t icache_reg_hit_cnt[REG_NUM];
+    uint64_t icache_reg_hit_cycles[REG_NUM];
+    uint64_t icache_reg_miss_cnt[REG_NUM];
+    uint64_t icache_reg_miss_cycles[REG_NUM];
+    uint64_t icache_reg_miss_mem_cycles[REG_NUM];
+
+    int      icache_cur_type;    // 0=无, 1=Hit, 2=Miss, 3=Bypass
+    int      icache_cur_region;
     uint64_t icache_cur_cyc;
+    uint64_t icache_cur_mem_cyc;
 };
 
 static PerfCounters perf = {};
@@ -428,27 +445,40 @@ void perf_on_icache_tick(
     bool ar_fire,
     bool r_fire,
     bool cacheable,
-    bool hit
+    bool hit,
+    uint32_t araddr
 ) {
-    (void)state;
     if (ar_fire) {
-        perf.icache_cur_type = !cacheable ? 3 : (hit ? 1 : 2);
-        perf.icache_cur_cyc  = 1;
+        perf.icache_cur_type    = !cacheable ? 3 : (hit ? 1 : 2);
+        perf.icache_cur_region  = (int)classify_region(araddr);
+        perf.icache_cur_cyc     = 1;
+        perf.icache_cur_mem_cyc = 0;
     } else if (perf.icache_cur_type != 0) {
         perf.icache_cur_cyc++;
+        if (state == ICACHE_MEM_AR || state == ICACHE_MEM_R) {
+            perf.icache_cur_mem_cyc++;
+        }
         if (r_fire) {
+            int r = perf.icache_cur_region;
             if (perf.icache_cur_type == 1) {
                 perf.icache_hit_cnt++;
                 perf.icache_hit_cycles += perf.icache_cur_cyc;
+                perf.icache_reg_hit_cnt[r]++;
+                perf.icache_reg_hit_cycles[r] += perf.icache_cur_cyc;
             } else if (perf.icache_cur_type == 2) {
                 perf.icache_miss_cnt++;
                 perf.icache_miss_cycles += perf.icache_cur_cyc;
+                perf.icache_miss_mem_cycles += perf.icache_cur_mem_cyc;
+                perf.icache_reg_miss_cnt[r]++;
+                perf.icache_reg_miss_cycles[r] += perf.icache_cur_cyc;
+                perf.icache_reg_miss_mem_cycles[r] += perf.icache_cur_mem_cyc;
             } else if (perf.icache_cur_type == 3) {
                 perf.icache_bypass_cnt++;
                 perf.icache_bypass_cycles += perf.icache_cur_cyc;
             }
-            perf.icache_cur_type = 0;
-            perf.icache_cur_cyc  = 0;
+            perf.icache_cur_type    = 0;
+            perf.icache_cur_cyc     = 0;
+            perf.icache_cur_mem_cyc = 0;
         }
     }
 }
@@ -680,6 +710,24 @@ void perf_print(void) {
                C_MUTED " · " C_TEXT "MissPenalty " C_RED "%.2f"
                C_MUTED " · " C_TEXT "AMAT " C_TITLE "%.2f" C_MUTED " 拍" C_RESET "\n",
                ic_hit_time, ic_miss_rate, ic_miss_penalty, ic_amat);
+    }
+
+    const uint64_t sd_hit_cnt  = perf.icache_reg_hit_cnt[REG_SDRAM];
+    const uint64_t sd_hit_cyc  = perf.icache_reg_hit_cycles[REG_SDRAM];
+    const uint64_t sd_miss_cnt = perf.icache_reg_miss_cnt[REG_SDRAM];
+    const uint64_t sd_miss_cyc = perf.icache_reg_miss_cycles[REG_SDRAM];
+    const uint64_t sd_tmt      = perf.icache_reg_miss_mem_cycles[REG_SDRAM];
+    if (sd_hit_cnt + sd_miss_cnt > 0) {
+        printf("  " C_LABEL "SDRAM 专项  "
+                    C_TEXT "Hit=" C_GREEN "%s" C_MUTED "(%.2f拍) · "
+                    C_TEXT "Miss=" C_RED "%s" C_MUTED " · "
+                    C_TEXT "TMT=" C_BOLD "%s" C_MUTED "拍 · "
+                    C_TEXT "AvgMissPenalty=" C_RED "%.4f" C_MUTED "拍 "
+                   "(含Hit=%.4f拍)" C_RESET "\n",
+                   fmt_u64(sd_hit_cnt), safe_div(sd_hit_cyc, sd_hit_cnt),
+                   fmt_u64(sd_miss_cnt), fmt_u64(sd_tmt),
+                   safe_div(sd_tmt, sd_miss_cnt),
+                   safe_div(sd_miss_cyc, sd_miss_cnt));
     }
 
     // ==================== 6. 计数器一致性自检 ====================

@@ -38,7 +38,8 @@ import "DPI-C" function void perf_icache_tick(
     input bit ar_fire,
     input bit r_fire,
     input bit cacheable,
-    input bit hit
+    input bit hit,
+    input int araddr
 );
 
 `endif

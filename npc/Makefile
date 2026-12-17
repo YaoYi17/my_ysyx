@@ -43,13 +43,17 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 VERILATOR = verilator
 
+ICACHE_OFFSET_WIDTH ?= 4
+ICACHE_INDEX_WIDTH  ?= 4
+ICACHE_VFLAGS = -DICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -DICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
+
 VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 	--timescale "1ns/1ns" --no-timing --autoflush \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(MDIR) \
 	-I$(VSRC_PATH) \
-	$(ENV_VFLAGS) \
+	$(ENV_VFLAGS) $(ICACHE_VFLAGS) \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS)" \
 	-LDFLAGS "$(ENV_LDFLAGS) -lreadline -lcapstone -ldl $(LDFLAGS)"

@@ -30,7 +30,8 @@ void perf_on_icache_tick(
     bool ar_fire,
     bool r_fire,
     bool cacheable,
-    bool hit
+    bool hit,
+    uint32_t araddr
 );
 
 void perf_print(void);

@@ -7,7 +7,7 @@
 
 #include "perf.h"
 
-#define MAX_STALL_CYCLES 10000
+#define MAX_STALL_CYCLES 100000
 
 SimCPUState sim_cpu       = {};
 bool        is_ebreak_hit = false;

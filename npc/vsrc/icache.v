@@ -1,8 +1,9 @@
 `include "dpi.vh"
+`include "defines.v"
 
 module icache #(
-    parameter OFFSET_WIDTH = 4, // 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
-    parameter INDEX_WIDTH  = 4
+    parameter OFFSET_WIDTH = `ICACHE_OFFSET_WIDTH, // 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
+    parameter INDEX_WIDTH  = `ICACHE_INDEX_WIDTH
 )(
     input clk,
     input rst,
@@ -43,6 +44,7 @@ module icache #(
     localparam WORDS_PER_BLOCK = 1 << (OFFSET_WIDTH - 2);
     localparam WORD_OFF_W      = (OFFSET_WIDTH > 2) ? (OFFSET_WIDTH - 2) : 1;
     localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
+    localparam [WORD_OFF_W - 1:0] BEAT_ONE = 1;
 
     // 状态机与控制/暂存寄存器
     reg [1:0]              state;
@@ -174,7 +176,7 @@ module icache #(
                                 resp_rresp_q <= cur_rresp;
                                 state        <= S_RESP;
                             end else begin
-                                beat_cnt <= beat_cnt + {{(WORD_OFF_W - 1){1'b0}}, 1'b1};
+                                beat_cnt <= beat_cnt + BEAT_ONE;
                             end
                         end
                     end
@@ -197,7 +199,8 @@ module icache #(
                 ifu_arvalid && ifu_arready,
                 ifu_rvalid  && ifu_rready,
                 ar_cacheable,
-                ar_hit
+                ar_hit,
+                ifu_araddr
             );
         end
     end

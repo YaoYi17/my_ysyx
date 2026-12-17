@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <map>
 
 // ==================== ANSI 终端配色 ====================
 static bool g_use_color = true;
@@ -145,6 +146,11 @@ static inline bool is_cacheable_ysyxsoc(uint32_t addr) {
            (region == 0xau) || (region == 0xbu);   // SDRAM (0xa000_0000)
 }
 
+static inline bool is_sdram_ysyxsoc(uint32_t addr) {
+    uint32_t region = addr >> 28;
+    return (region == 0xau) || (region == 0xbu);
+}
+
 // ==================== Trace 加载器 ====================
 enum class TraceFormat { AUTO, BIN, TXT };
 
@@ -259,6 +265,7 @@ struct CacheConfig {
     uint32_t ways        = 1;    // 相联度
     ReplPolicy policy    = ReplPolicy::LRU;
     bool region_filter   = true; // true = 按 ysyxSoC 过滤可缓存区域
+    bool sdram_only      = false;
 
     uint32_t num_blocks() const { return size_bytes / block_bytes; }
     uint32_t num_sets()   const { return num_blocks() / ways; }
@@ -301,11 +308,14 @@ struct CacheConfig {
 };
 
 struct LatencyModel {
-    double hit_time     = 2.0;  // 对应当前 icache.v 的实测 HitTime (拍)
-    double miss_penalty = 30.0; // 单字 Miss 的额外惩罚 (拍)，建议填入 perf.cpp 实测 MissPenalty
-    double burst_beat   = 2.0;  // AXI4 INCR Burst 每多传 1 个 32-bit word 的额外拍数
+    double hit_time     = 2.0;
+    double miss_penalty = 30.0;
+    double burst_beat   = 2.0;
+    std::map<uint32_t, double> penalty_table; // block_bytes -> 实测平均缺失代价 (拍)
 
     double effective_miss_penalty(uint32_t block_bytes) const {
+        auto it = penalty_table.find(block_bytes);
+        if (it != penalty_table.end()) return it->second;
         uint32_t words = block_bytes / 4;
         return miss_penalty + (double)(words - 1) * burst_beat;
     }
@@ -316,10 +326,11 @@ struct SimResult {
     uint64_t hits          = 0;
     uint64_t misses        = 0;
     uint64_t bypasses      = 0;
-    double   hit_rate      = 0.0; // [0, 1]
-    double   miss_rate     = 0.0; // [0, 1]
+    double   hit_rate      = 0.0;
+    double   miss_rate     = 0.0;
     double   eff_penalty   = 0.0;
-    double   amat          = 0.0; // HitTime + MissRate * EffMissPenalty
+    double   tmt           = 0.0; // Total Miss Time = misses * eff_penalty
+    double   amat          = 0.0;
 };
 
 // ==================== 高性能 Cache 模拟核心 ====================
@@ -394,7 +405,8 @@ static SimResult simulate_cache(const CacheConfig &cfg,
     // 直接映射 (ways == 1) 专用极速路径
     if (ways == 1) {
         for (uint32_t pc : pcs) {
-            if (cfg.region_filter && !is_cacheable_ysyxsoc(pc)) {
+            if (cfg.sdram_only ? !is_sdram_ysyxsoc(pc)
+                               : (cfg.region_filter && !is_cacheable_ysyxsoc(pc))) {
                 res.bypasses++;
                 continue;
             }
@@ -410,7 +422,8 @@ static SimResult simulate_cache(const CacheConfig &cfg,
         }
     } else {
         for (uint32_t pc : pcs) {
-            if (cfg.region_filter && !is_cacheable_ysyxsoc(pc)) {
+            if (cfg.sdram_only ? !is_sdram_ysyxsoc(pc)
+                               : (cfg.region_filter && !is_cacheable_ysyxsoc(pc))) {
                 res.bypasses++;
                 continue;
             }
@@ -483,6 +496,7 @@ static SimResult simulate_cache(const CacheConfig &cfg,
     res.hit_rate    = (cacheable > 0) ? (double)res.hits   / (double)cacheable : 0.0;
     res.miss_rate   = (cacheable > 0) ? (double)res.misses / (double)cacheable : 0.0;
     res.eff_penalty = lat.effective_miss_penalty(cfg.block_bytes);
+    res.tmt         = (double)res.misses * res.eff_penalty;    
     res.amat        = lat.hit_time + res.miss_rate * res.eff_penalty;
     return res;
 }
@@ -567,6 +581,10 @@ static void print_single_report(const CacheConfig &cfg,
                   << (r.total_fetches ? 100.0 * (double)r.bypasses / (double)r.total_fetches : 0.0)
                   << "%" << C_RESET << "\n";
         print_rule(84);
+        std::cout << "    " << C_LABEL << "预估 TMT    "
+                  << C_BOLD << std::fixed << std::setprecision(1) << r.tmt << " 拍" << C_RESET
+                  << C_MUTED << "  (= " << fmt_u64(r.misses) << " 次 × "
+                  << std::setprecision(4) << r.eff_penalty << " 拍)" << C_RESET << "\n";
         std::cout << "    " << C_LABEL << "预估 AMAT   "
                   << C_TITLE << std::fixed << std::setprecision(3) << r.amat << " 拍" << C_RESET
                   << C_MUTED << "  (= " << std::setprecision(2) << lat.hit_time
@@ -610,10 +628,11 @@ static void print_help(const char *prog) {
 }
 
 int main(int argc, char **argv) {
-    bool force_single = false;
-    bool force_sweep  = false;
-    bool pareto_only  = false;
+    bool force_single  = false;
+    bool force_sweep   = false;
+    bool pareto_only   = false;
     bool all_cacheable = false;
+    bool sdram_only    = false;   
     TraceFormat fmt   = TraceFormat::AUTO;
     uint64_t limit    = 0;
     uint32_t rng_seed = 0x25110285u;
@@ -698,6 +717,19 @@ int main(int argc, char **argv) {
             lat.burst_beat = std::stod(need_val(arg));
         } else if (arg == "--all-cacheable") {
             all_cacheable = true;
+        } else if (arg == "--penalty-table") {
+            for (const auto &item : split_csv(need_val(arg))) {
+                size_t sep = item.find(':');
+                if (sep == std::string::npos) {
+                    std::cerr << "[Error] Invalid --penalty-table entry (expect B:val): " << item << "\n";
+                    return 1;
+                }
+                uint32_t blk = parse_size_u32(item.substr(0, sep));
+                double   pen = std::stod(item.substr(sep + 1));
+                lat.penalty_table[blk] = pen;
+            }
+        } else if (arg == "--sdram-only") {
+            sdram_only = true;
         } else if (arg == "--format") {
             std::string f = need_val(arg);
             if (f == "auto") fmt = TraceFormat::AUTO;
@@ -742,6 +774,7 @@ int main(int argc, char **argv) {
     bool run_single = force_single && !force_sweep;
     if (run_single) {
         single_cfg.region_filter = !all_cacheable;
+        single_cfg.sdram_only = sdram_only;
         if (!single_cfg.valid()) {
             std::cerr << "[Error] Invalid cache configuration: " << single_cfg.label() << "\n";
             return 1;
@@ -763,6 +796,7 @@ int main(int argc, char **argv) {
     base_cfg.ways          = 1;
     base_cfg.policy        = ReplPolicy::LRU;
     base_cfg.region_filter = !all_cacheable;
+    base_cfg.sdram_only = sdram_only;
 
     std::vector<SimResult> base_res;
     base_res.reserve(traces.size());
@@ -776,11 +810,11 @@ int main(int argc, char **argv) {
         for (uint32_t blk : sweep_blocks) {
             for (uint32_t w : sweep_ways) {
                 if (w == 1) {
-                    CacheConfig c{sz, blk, w, ReplPolicy::LRU, !all_cacheable};
+                    CacheConfig c{sz, blk, w, ReplPolicy::LRU, !all_cacheable, sdram_only};
                     if (c.valid()) configs.push_back(c);
                 } else {
                     for (ReplPolicy rp : sweep_policies) {
-                        CacheConfig c{sz, blk, w, rp, !all_cacheable};
+                        CacheConfig c{sz, blk, w, rp, !all_cacheable, sdram_only};
                         if (c.valid()) configs.push_back(c);
                     }
                 }

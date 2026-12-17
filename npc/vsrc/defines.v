@@ -4,6 +4,14 @@
 `define RESET_PC 32'h3000_0000
 `endif
 
+`ifndef ICACHE_OFFSET_WIDTH
+`define ICACHE_OFFSET_WIDTH 4
+`endif
+
+`ifndef ICACHE_INDEX_WIDTH
+`define ICACHE_INDEX_WIDTH 4
+`endif
+
 `define MEM_TYPE_WORD 3'b000
 `define MEM_TYPE_HALF 3'b001
 `define MEM_TYPE_BYTE 3'b010

@@ -189,8 +189,8 @@ module ysyx_25110285(
     wire        s_bready;
 
     icache #(
-        .OFFSET_WIDTH(4),
-        .INDEX_WIDTH (4)
+        .OFFSET_WIDTH(`ICACHE_OFFSET_WIDTH),
+        .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
         .clk         (clock),
         .rst         (reset),
