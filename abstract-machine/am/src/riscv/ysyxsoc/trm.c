@@ -16,7 +16,7 @@
 
 extern char _heap_start, _heap_end;
 extern char _ssbl[], _essbl[], _ssbl_lma[];
-extern char _text[],  _text_lma[], _edata[], _bss_end[];
+extern char _text[], _etext[], _text_lma[], _edata[], _bss_end[];
 
 
 int main(const char *args);
@@ -54,13 +54,13 @@ void _fsbl(void) {
 // 第二级（运行在 SRAM）
 __attribute__((section(".text.ssbl"), noinline, noreturn))
 void _ssbl_entry(void) {
-/*
+
   volatile uint32_t *p   = (volatile uint32_t *)_text;
   volatile uint32_t *end = (volatile uint32_t *)_etext;
   while (p < end - 1) *p++ = 0x00000013; 
   *p = 0x00008067;                       
   ((void (*)(void))_text)();
-*/
+
   const volatile uint32_t *src = (const volatile uint32_t *)_text_lma;
   volatile uint32_t *dst       = (volatile uint32_t *)_text;
   while ((uintptr_t)dst < (uintptr_t)_edata) *dst++ = *src++;
