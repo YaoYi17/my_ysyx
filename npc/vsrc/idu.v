@@ -28,7 +28,7 @@ module idu(
     output reg        ecall_taken,
     output reg        mret_taken,
 
-    output reg        fance_i_taken,
+    output reg        fence_i_taken,
 
     output reg [2:0]  csr_funct3
 );
