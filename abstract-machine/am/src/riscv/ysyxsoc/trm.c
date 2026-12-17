@@ -68,6 +68,8 @@ void _ssbl_entry(void) {
   dst = (volatile uint32_t *)_edata;
   while ((uintptr_t)dst < (uintptr_t)_bss_end) *dst++ = 0;
 
+  asm volatile("fence.i");
+
   // 直接远跳至 PSRAM 中的 _trm_init
   asm volatile("jr %0" :: "r"(_trm_init));
   __builtin_unreachable();
