@@ -75,10 +75,10 @@ module idu(
         csr_funct3     = 3'b0;
 
         case(opcode)
-        
+
             `OP_FENCE:begin
                 if(funct3 == `F3_FENCE_I)begin
-                    fence_i_taken == 1'b1;
+                    fence_i_taken = 1'b1;
                 end
             end
 
