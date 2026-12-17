@@ -27,6 +27,9 @@ module idu(
 
     output reg        ecall_taken,
     output reg        mret_taken,
+
+    output reg        fance_i_taken,
+
     output reg [2:0]  csr_funct3
 );
     wire [6:0] opcode = inst[6:0];
@@ -50,6 +53,9 @@ module idu(
     wire [31:0] j_imm = {{11{inst[31]}}, inst[31], inst[19:12], inst[20], inst[30:21], 1'b0};
 
     always @* begin
+
+        fence_i_taken  = 1'b0;
+
         imm            = 32'b0;
         alu_op         = `ALU_OP_ADD; 
         alu_in1        = 32'b0;
@@ -69,6 +75,13 @@ module idu(
         csr_funct3     = 3'b0;
 
         case(opcode)
+        
+            `OP_FENCE:begin
+                if(funct3 == `F3_FENCE_I)begin
+                    fence_i_taken == 1'b1;
+                end
+            end
+
             `OP_I_IMM:begin 
                 imm = i_imm;
                 reg_write_en = 1'b1;

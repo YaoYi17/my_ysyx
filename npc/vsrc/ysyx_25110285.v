@@ -188,10 +188,15 @@ module ysyx_25110285(
     wire        s_bvalid;
     wire        s_bready;
 
+    wire fence_i_taken;
+
     icache #(
         .OFFSET_WIDTH(`ICACHE_OFFSET_WIDTH),
         .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
+
+        .fence_i_flush(inst_done && fence_i_taken),
+
         .clk         (clock),
         .rst         (reset),
 
@@ -409,6 +414,7 @@ module ysyx_25110285(
 
     // ---- 译码 (IDU) ----
     idu ysyx_25110285_idu(
+        .fence_i_taken(fence_i_taken),
         .inst(inst),
         .rs1_data(rs1_data),
         .rs2_data(rs2_data),

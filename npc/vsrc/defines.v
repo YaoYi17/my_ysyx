@@ -33,6 +33,8 @@
 `define OP_B        7'b1100011  // BEQ, BNE, BLT, BGE, BLTU, BGEU
 `define OP_SYSEMTE  7'b1110011  // ebreak, ecall
 
+`define OP_FENCE    7'b0001111
+`define F3_FENCE_I  3'b001
 //I_IMM
 `define F3_ADDI      3'b000
 `define F3_XORI      3'b100

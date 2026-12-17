@@ -5,6 +5,9 @@ module icache #(
     parameter OFFSET_WIDTH = `ICACHE_OFFSET_WIDTH, // 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
     parameter INDEX_WIDTH  = `ICACHE_INDEX_WIDTH
 )(
+
+    input fence_i_flush,
+
     input clk,
     input rst,
 
@@ -188,6 +191,9 @@ module icache #(
                 end
                 default: state <= S_IDLE;
             endcase
+            if(fence_i_flush) begin
+                valid_arr <= {BLOCK_NUM{1'b0}};
+            end
         end
     end
 
