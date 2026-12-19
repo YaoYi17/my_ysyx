@@ -38,5 +38,7 @@ void perf_print(void);
 
 void perf_trace_open(const char *path);
 void perf_trace_close(void);
+void perf_mtrace_open(const char *path);
+void perf_mtrace_close(void);
 
 #endif

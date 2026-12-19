@@ -34,6 +34,12 @@ static inline const char *col(const char *code) { return g_use_color ? code : ""
 // ==================== 基础类型与工具函数 ====================
 enum class ReplPolicy { LRU, PLRU, FIFO, RANDOM };
 
+enum class WritePolicy { WB_WA, WT_WNA };
+
+static const char *wpolicy_name(WritePolicy wp) {
+    return (wp == WritePolicy::WB_WA) ? "WB-WA" : "WT-WNA";
+}
+
 static const char *policy_name(ReplPolicy p) {
     switch (p) {
         case ReplPolicy::LRU:    return "LRU";
@@ -154,11 +160,17 @@ static inline bool is_sdram_ysyxsoc(uint32_t addr) {
 // ==================== Trace 加载器 ====================
 enum class TraceFormat { AUTO, BIN, TXT };
 
+struct MemOp {
+    uint32_t addr;
+    bool     is_write;
+};
+
 struct TraceData {
     std::string name;
     std::string path;
     double weight = 1.0;
     std::vector<uint32_t> pcs;
+    std::vector<MemOp>    mem_ops; // dCache 模式使用
 };
 
 static bool detect_is_binary(const std::string &path) {
@@ -258,6 +270,43 @@ static bool load_trace(const std::string &spec, TraceFormat fmt, uint64_t limit,
     return true;
 }
 
+static bool load_mtrace(const std::string &spec, uint64_t limit, TraceData &out) {
+    std::string path = spec;
+    double weight = 1.0;
+    size_t colon = spec.rfind(':');
+    if (colon != std::string::npos && colon > 1 && colon + 1 < spec.size()) {
+        std::string tail = spec.substr(colon + 1);
+        bool all_num = true;
+        for (char c : tail) if (!std::isdigit((unsigned char)c) && c != '.') { all_num = false; break; }
+        if (all_num) { path = spec.substr(0, colon); weight = std::stod(tail); if (weight <= 0.0) weight = 1.0; }
+    }
+
+    out.path = path;
+    out.name = basename_of(path);
+    out.weight = weight;
+    out.mem_ops.clear();
+
+    std::ifstream fin(path, std::ios::binary | std::ios::ate);
+    if (!fin) { std::cerr << "[Error] Cannot open mtrace: " << path << "\n"; return false; }
+    std::streamsize bytes = fin.tellg();
+    if (bytes <= 0 || (bytes % 8) != 0) {
+        std::cerr << "[Error] Invalid binary mtrace size (" << bytes << " bytes): " << path << "\n";
+        return false;
+    }
+    uint64_t count = (uint64_t)bytes / 8;
+    if (limit > 0 && count > limit) count = limit;
+    fin.seekg(0);
+
+    struct RawRec { uint32_t addr; uint32_t flags; };
+    std::vector<RawRec> raw((size_t)count);
+    fin.read(reinterpret_cast<char *>(raw.data()), (std::streamsize)(count * 8));
+    out.mem_ops.reserve((size_t)count);
+    for (const auto &r : raw) {
+        out.mem_ops.push_back({ r.addr, (r.flags & 1u) != 0 });
+    }
+    return !out.mem_ops.empty();
+}
+
 // ==================== Cache 参数、延迟与面积模型 ====================
 struct CacheConfig {
     uint32_t size_bytes  = 64;   // 总数据容量 (Bytes)
@@ -266,6 +315,16 @@ struct CacheConfig {
     ReplPolicy policy    = ReplPolicy::LRU;
     bool region_filter   = true; // true = 按 ysyxSoC 过滤可缓存区域
     bool sdram_only      = false;
+
+    bool is_dcache       = false;
+    WritePolicy wpolicy  = WritePolicy::WB_WA;
+
+    uint64_t dirty_bits() const {
+        return (is_dcache && wpolicy == WritePolicy::WB_WA) ? (uint64_t)num_blocks() : 0;
+    }
+    uint64_t total_bits() const {
+        return data_bits() + tag_bits_total() + valid_bits() + dirty_bits() + repl_bits();
+    }
 
     uint32_t num_blocks() const { return size_bytes / block_bytes; }
     uint32_t num_sets()   const { return num_blocks() / ways; }
@@ -295,22 +354,23 @@ struct CacheConfig {
         }
         return 0;
     }
-    uint64_t total_bits() const {
-        return data_bits() + tag_bits_total() + valid_bits() + repl_bits();
-    }
-
     std::string label() const {
         std::ostringstream oss;
         oss << fmt_size(size_bytes) << " / " << block_bytes << "B / "
             << ways << "W / " << (ways == 1 ? "DIR" : policy_name(policy));
+        if (is_dcache) oss << " / " << wpolicy_name(wpolicy);
         return oss.str();
     }
+    
 };
 
 struct LatencyModel {
     double hit_time     = 2.0;
     double miss_penalty = 30.0;
     double burst_beat   = 2.0;
+    double write_penalty = 20.0; // WT 单次写主存均耗
+    double wb_penalty    = 20.0; // WB 写回首字代价
+    double wb_burst_beat = 2.0;  // WB 写回每多 1 字增量
     std::map<uint32_t, double> penalty_table; // block_bytes -> 实测平均缺失代价 (拍)
 
     double effective_miss_penalty(uint32_t block_bytes) const {
@@ -318,6 +378,11 @@ struct LatencyModel {
         if (it != penalty_table.end()) return it->second;
         uint32_t words = block_bytes / 4;
         return miss_penalty + (double)(words - 1) * burst_beat;
+    }
+
+    double effective_wb_penalty(uint32_t block_bytes) const {
+        uint32_t words = block_bytes / 4;
+        return wb_penalty + (double)(words - 1) * wb_burst_beat;
     }
 };
 
@@ -331,6 +396,13 @@ struct SimResult {
     double   eff_penalty   = 0.0;
     double   tmt           = 0.0; // Total Miss Time = misses * eff_penalty
     double   amat          = 0.0;
+
+    uint64_t read_hits    = 0;
+    uint64_t read_misses  = 0;
+    uint64_t write_hits   = 0;
+    uint64_t write_misses = 0;
+    uint64_t writebacks   = 0;
+    double   total_cycles = 0.0;
 };
 
 // ==================== 高性能 Cache 模拟核心 ====================
@@ -501,6 +573,157 @@ static SimResult simulate_cache(const CacheConfig &cfg,
     return res;
 }
 
+static SimResult simulate_dcache(const CacheConfig &cfg,
+                                 const LatencyModel &lat,
+                                 const std::vector<MemOp> &ops,
+                                 uint32_t rng_seed) {
+    const uint32_t num_sets    = cfg.num_sets();
+    const uint32_t ways        = cfg.ways;
+    const uint32_t offset_bits = cfg.offset_bits();
+    const uint32_t index_bits  = cfg.index_bits();
+    const uint32_t index_mask  = num_sets - 1;
+    const uint32_t tag_shift   = offset_bits + index_bits;
+    const uint32_t way_levels  = log2_u32(ways);
+
+    std::vector<uint32_t> tags((size_t)num_sets * ways, 0);
+    std::vector<uint8_t>  valids((size_t)num_sets * ways, 0);
+    std::vector<uint8_t>  dirtys((size_t)num_sets * ways, 0);
+
+    std::vector<uint64_t> lru_stamp;
+    std::vector<uint8_t>  plru_bits;
+    std::vector<uint32_t> fifo_ptr;
+    if (ways > 1) {
+        if (cfg.policy == ReplPolicy::LRU)       lru_stamp.assign((size_t)num_sets * ways, 0);
+        else if (cfg.policy == ReplPolicy::PLRU) plru_bits.assign((size_t)num_sets * (ways - 1), 0);
+        else if (cfg.policy == ReplPolicy::FIFO) fifo_ptr.assign(num_sets, 0);
+    }
+
+    uint64_t tick      = 0;
+    uint32_t rng_state = (rng_seed == 0) ? 0x25110285u : rng_seed;
+    auto next_rand = [&]() -> uint32_t {
+        uint32_t x = rng_state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; rng_state = x; return x;
+    };
+    auto plru_update = [&](uint32_t set_idx, uint32_t way) {
+        uint8_t *tree = &plru_bits[(size_t)set_idx * (ways - 1)];
+        uint32_t node = 1;
+        for (int lv = (int)way_levels - 1; lv >= 0; lv--) {
+            uint32_t dir = (way >> lv) & 1u;
+            tree[node - 1] = (uint8_t)(dir ^ 1u);
+            node = (node << 1) | dir;
+        }
+    };
+    auto plru_victim = [&](uint32_t set_idx) -> uint32_t {
+        const uint8_t *tree = &plru_bits[(size_t)set_idx * (ways - 1)];
+        uint32_t node = 1, way = 0;
+        for (int lv = (int)way_levels - 1; lv >= 0; lv--) {
+            uint32_t dir = tree[node - 1];
+            way = (way << 1) | dir;
+            node = (node << 1) | dir;
+        }
+        return way;
+    };
+
+    const double eff_read_pen = lat.effective_miss_penalty(cfg.block_bytes);
+    const double eff_wb_pen   = lat.effective_wb_penalty(cfg.block_bytes);
+    const bool   is_wb        = (cfg.wpolicy == WritePolicy::WB_WA);
+
+    SimResult res;
+    res.total_fetches = ops.size();
+    res.eff_penalty   = eff_read_pen;
+
+    for (const auto &op : ops) {
+        if (cfg.sdram_only ? !is_sdram_ysyxsoc(op.addr)
+                           : (cfg.region_filter && !is_cacheable_ysyxsoc(op.addr))) {
+            res.bypasses++;
+            continue;
+        }
+
+        uint32_t idx  = (op.addr >> offset_bits) & index_mask;
+        uint32_t tag  = op.addr >> tag_shift;
+        size_t   base = (size_t)idx * ways;
+
+        uint32_t hit_way = ways, empty_way = ways;
+        for (uint32_t w = 0; w < ways; w++) {
+            if (valids[base + w]) {
+                if (tags[base + w] == tag) { hit_way = w; break; }
+            } else if (empty_way == ways) {
+                empty_way = w;
+            }
+        }
+
+        if (hit_way < ways) {
+            res.hits++;
+            if (ways > 1) {
+                if (cfg.policy == ReplPolicy::LRU)       lru_stamp[base + hit_way] = ++tick;
+                else if (cfg.policy == ReplPolicy::PLRU) plru_update(idx, hit_way);
+            }
+            if (!op.is_write) {
+                res.read_hits++;
+                res.total_cycles += lat.hit_time;
+            } else {
+                res.write_hits++;
+                if (is_wb) {
+                    dirtys[base + hit_way] = 1;
+                    res.total_cycles += lat.hit_time;
+                } else {
+                    res.total_cycles += lat.write_penalty; // WT: 直写主存
+                }
+            }
+        } else {
+            res.misses++;
+            if (op.is_write && !is_wb) {
+                // WT-WNA: 写缺失不分配，直接写主存
+                res.write_misses++;
+                res.total_cycles += lat.write_penalty;
+                continue;
+            }
+
+            // 选牺牲路（Read Miss 或 WB-WA 的 Write Miss）
+            uint32_t victim = (ways == 1) ? 0 : empty_way;
+            if (ways > 1 && victim == ways) {
+                switch (cfg.policy) {
+                    case ReplPolicy::LRU: {
+                        uint64_t best_t = std::numeric_limits<uint64_t>::max();
+                        victim = 0;
+                        for (uint32_t w = 0; w < ways; w++)
+                            if (lru_stamp[base + w] < best_t) { best_t = lru_stamp[base + w]; victim = w; }
+                        break;
+                    }
+                    case ReplPolicy::PLRU:   victim = plru_victim(idx); break;
+                    case ReplPolicy::FIFO:   victim = fifo_ptr[idx]; fifo_ptr[idx] = (victim + 1) & (ways - 1); break;
+                    case ReplPolicy::RANDOM: victim = next_rand() & (ways - 1); break;
+                }
+            }
+
+            // WB-WA 脏块先写回
+            if (is_wb && valids[base + victim] && dirtys[base + victim]) {
+                res.writebacks++;
+                res.total_cycles += eff_wb_pen;
+            }
+
+            // 填充新块
+            valids[base + victim] = 1;
+            tags[base + victim]   = tag;
+            dirtys[base + victim] = (is_wb && op.is_write) ? 1 : 0;
+            if (ways > 1) {
+                if (cfg.policy == ReplPolicy::LRU)       lru_stamp[base + victim] = ++tick;
+                else if (cfg.policy == ReplPolicy::PLRU) plru_update(idx, victim);
+            }
+
+            res.total_cycles += lat.hit_time + eff_read_pen;
+            if (op.is_write) res.write_misses++;
+            else             res.read_misses++;
+        }
+    }
+
+    uint64_t cacheable = res.hits + res.misses;
+    res.hit_rate  = (cacheable > 0) ? (double)res.hits   / (double)cacheable : 0.0;
+    res.miss_rate = (cacheable > 0) ? (double)res.misses / (double)cacheable : 0.0;
+    res.amat      = (cacheable > 0) ? (res.total_cycles  / (double)cacheable) : 0.0;
+    res.tmt       = res.total_cycles - (double)cacheable * lat.hit_time;
+    return res;
+}
+
 // ==================== 报表打印与汇总结构 ====================
 struct EvalRow {
     CacheConfig            cfg;
@@ -546,17 +769,28 @@ static void print_single_report(const CacheConfig &cfg,
               << "Data=" << fmt_u64(cfg.data_bits()) << "b"
               << " · Tag=" << fmt_u64(cfg.tag_bits_total()) << "b"
               << " · Valid=" << fmt_u64(cfg.valid_bits()) << "b"
-              << " · Repl=" << fmt_u64(cfg.repl_bits()) << "b"
-              << " → " << C_BOLD << "总计 " << fmt_u64(cfg.total_bits()) << " bits" << C_RESET
+              << " · Repl=" << fmt_u64(cfg.repl_bits()) << "b";
+    if (cfg.is_dcache)
+        std::cout << " · Dirty=" << fmt_u64(cfg.dirty_bits()) << "b";
+    std::cout << " → " << C_BOLD << "总计 " << fmt_u64(cfg.total_bits()) << " bits" << C_RESET
               << C_MUTED << " (元数据占比 " << std::fixed << std::setprecision(1) << meta_pct << "%)"
               << C_RESET << "\n";
     std::cout << "  " << C_LABEL << "延迟模型    " << C_TEXT
               << "HitTime=" << std::fixed << std::setprecision(2) << lat.hit_time
               << " · BaseMissPenalty=" << lat.miss_penalty
-              << " · BurstBeat=" << lat.burst_beat
-              << " → EffMissPenalty=" << C_BOLD << lat.effective_miss_penalty(cfg.block_bytes)
-              << " 拍" << C_RESET
-              << C_MUTED << " · 区域过滤=" << (cfg.region_filter ? "ysyxSoC" : "OFF")
+              << " · BurstBeat=" << lat.burst_beat;
+    if (cfg.is_dcache) {
+        std::cout << " · WritePenalty=" << lat.write_penalty
+                  << " · WbPenalty=" << lat.wb_penalty
+                  << " · WbBurstBeat=" << lat.wb_burst_beat;
+    }
+    std::cout << " → EffMissPenalty=" << C_BOLD << lat.effective_miss_penalty(cfg.block_bytes)
+              << " 拍" << C_RESET;
+    if (cfg.is_dcache && cfg.wpolicy == WritePolicy::WB_WA) {
+        std::cout << C_TEXT << " · EffWbPenalty=" << C_BOLD
+                  << lat.effective_wb_penalty(cfg.block_bytes) << " 拍" << C_RESET;
+    }
+    std::cout << C_MUTED << " · 区域过滤=" << (cfg.region_filter ? "ysyxSoC" : "OFF")
               << C_RESET << "\n";
 
     for (size_t i = 0; i < traces.size(); i++) {
@@ -564,7 +798,8 @@ static void print_single_report(const CacheConfig &cfg,
         const auto &r  = results[i];
         uint64_t cacheable = r.hits + r.misses;
         std::cout << "\n  " << C_SEC << "▸ Trace: " << tr.name << C_RESET
-                  << C_MUTED << " (总取指 " << fmt_u64(r.total_fetches)
+                  << C_MUTED << " (总" << (cfg.is_dcache ? "访存" : "取指") << " "
+                  << fmt_u64(r.total_fetches)
                   << ", 可缓存 " << fmt_u64(cacheable) << ")" << C_RESET << "\n";
         print_rule(84);
         std::cout << "    " << C_GREEN << "● 命中 (Hit)    " << C_BOLD
@@ -580,16 +815,33 @@ static void print_single_report(const CacheConfig &cfg,
                   << C_LABEL << std::setw(6) << std::fixed << std::setprecision(2)
                   << (r.total_fetches ? 100.0 * (double)r.bypasses / (double)r.total_fetches : 0.0)
                   << "%" << C_RESET << "\n";
+        if (cfg.is_dcache) {
+            std::cout << "    " << C_LABEL << "细分统计    " << C_TEXT
+                      << "Read(H/M)=" << fmt_u64(r.read_hits) << "/" << fmt_u64(r.read_misses)
+                      << " · Write(H/M)=" << fmt_u64(r.write_hits) << "/" << fmt_u64(r.write_misses)
+                      << " · WriteBack=" << C_AMBER << fmt_u64(r.writebacks) << C_RESET << "\n";
+        }
         print_rule(84);
         std::cout << "    " << C_LABEL << "预估 TMT    "
-                  << C_BOLD << std::fixed << std::setprecision(1) << r.tmt << " 拍" << C_RESET
-                  << C_MUTED << "  (= " << fmt_u64(r.misses) << " 次 × "
-                  << std::setprecision(4) << r.eff_penalty << " 拍)" << C_RESET << "\n";
+                  << C_BOLD << std::fixed << std::setprecision(1) << r.tmt << " 拍" << C_RESET;
+        if (cfg.is_dcache) {
+            std::cout << C_MUTED << "  (= 总访存拍数 " << std::setprecision(1) << r.total_cycles
+                      << " - " << fmt_u64(cacheable) << " 次 × " << std::setprecision(2)
+                      << lat.hit_time << " 拍)" << C_RESET << "\n";
+        } else {
+            std::cout << C_MUTED << "  (= " << fmt_u64(r.misses) << " 次 × "
+                      << std::setprecision(4) << r.eff_penalty << " 拍)" << C_RESET << "\n";
+        }
         std::cout << "    " << C_LABEL << "预估 AMAT   "
-                  << C_TITLE << std::fixed << std::setprecision(3) << r.amat << " 拍" << C_RESET
-                  << C_MUTED << "  (= " << std::setprecision(2) << lat.hit_time
-                  << " + " << (r.miss_rate * 100.0) << "% × " << r.eff_penalty << ")"
-                  << C_RESET << "\n";
+                  << C_TITLE << std::fixed << std::setprecision(3) << r.amat << " 拍" << C_RESET;
+        if (cfg.is_dcache) {
+            std::cout << C_MUTED << "  (= " << std::setprecision(1) << r.total_cycles
+                      << " / " << fmt_u64(cacheable) << ")" << C_RESET << "\n";
+        } else {
+            std::cout << C_MUTED << "  (= " << std::setprecision(2) << lat.hit_time
+                      << " + " << (r.miss_rate * 100.0) << "% × " << r.eff_penalty << ")"
+                      << C_RESET << "\n";
+        }
     }
     print_heavy_rule(84);
 }
@@ -618,6 +870,12 @@ static void print_help(const char *prog) {
         "  --burst-beat <F>        Extra cycles per extra 32-bit word in AXI4 burst (default: 2.0)\n"
         "                          (Tip: set equal to --miss-penalty to model non-burst reads)\n"
         "  --all-cacheable         Disable ysyxSoC region filter (treat all PCs as cacheable)\n\n"
+        "dCache Options:\n"
+        "  --dcache                Simulate data cache using binary LSU mtrace input\n"
+        "  --wpolicy <wb|wt>       Write policy: wb (WB-WA) or wt (WT-WNA) (default: wb)\n"
+        "  --write-penalty <F>     WT write-to-memory cost per write in cycles (default: 20.0)\n"
+        "  --wb-penalty <F>        WB writeback first-word cost in cycles (default: 20.0)\n"
+        "  --wb-burst-beat <F>     Extra cycles per extra 32-bit word in writeback burst (default: 2.0)\n\n"
         "I/O Options:\n"
         "  --format <F>            Trace format: auto | bin | txt (default: auto)\n"
         "  --limit <N>             Read at most N fetches per trace (default: 0 = unlimited)\n"
@@ -632,7 +890,9 @@ int main(int argc, char **argv) {
     bool force_sweep   = false;
     bool pareto_only   = false;
     bool all_cacheable = false;
-    bool sdram_only    = false;   
+    bool sdram_only    = false;
+    bool is_dcache     = false;
+    WritePolicy wpolicy = WritePolicy::WB_WA;
     TraceFormat fmt   = TraceFormat::AUTO;
     uint64_t limit    = 0;
     uint32_t rng_seed = 0x25110285u;
@@ -730,6 +990,23 @@ int main(int argc, char **argv) {
             }
         } else if (arg == "--sdram-only") {
             sdram_only = true;
+        } else if (arg == "--dcache") {
+            is_dcache = true;
+        } else if (arg == "--wpolicy") {
+            std::string wp = need_val(arg);
+            for (char &ch : wp) ch = (char)std::tolower((unsigned char)ch);
+            if (wp == "wb") wpolicy = WritePolicy::WB_WA;
+            else if (wp == "wt") wpolicy = WritePolicy::WT_WNA;
+            else {
+                std::cerr << "[Error] Unknown write policy: " << wp << " (expect wb|wt)\n";
+                return 1;
+            }
+        } else if (arg == "--write-penalty") {
+            lat.write_penalty = std::stod(need_val(arg));
+        } else if (arg == "--wb-penalty") {
+            lat.wb_penalty = std::stod(need_val(arg));
+        } else if (arg == "--wb-burst-beat") {
+            lat.wb_burst_beat = std::stod(need_val(arg));
         } else if (arg == "--format") {
             std::string f = need_val(arg);
             if (f == "auto") fmt = TraceFormat::AUTO;
@@ -767,7 +1044,8 @@ int main(int argc, char **argv) {
     traces.reserve(trace_specs.size());
     for (const auto &spec : trace_specs) {
         TraceData td;
-        if (!load_trace(spec, fmt, limit, td)) return 1;
+        if (is_dcache ? !load_mtrace(spec, limit, td)
+                      : !load_trace(spec, fmt, limit, td)) return 1;
         traces.push_back(std::move(td));
     }
 
@@ -775,6 +1053,8 @@ int main(int argc, char **argv) {
     if (run_single) {
         single_cfg.region_filter = !all_cacheable;
         single_cfg.sdram_only = sdram_only;
+        single_cfg.is_dcache = is_dcache;
+        single_cfg.wpolicy = wpolicy;
         if (!single_cfg.valid()) {
             std::cerr << "[Error] Invalid cache configuration: " << single_cfg.label() << "\n";
             return 1;
@@ -782,7 +1062,8 @@ int main(int argc, char **argv) {
         std::vector<SimResult> results;
         results.reserve(traces.size());
         for (const auto &tr : traces) {
-            results.push_back(simulate_cache(single_cfg, lat, tr.pcs, rng_seed));
+            results.push_back(is_dcache ? simulate_dcache(single_cfg, lat, tr.mem_ops, rng_seed)
+                                        : simulate_cache(single_cfg, lat, tr.pcs, rng_seed));
         }
         print_single_report(single_cfg, lat, traces, results);
         return 0;
@@ -797,11 +1078,34 @@ int main(int argc, char **argv) {
     base_cfg.policy        = ReplPolicy::LRU;
     base_cfg.region_filter = !all_cacheable;
     base_cfg.sdram_only = sdram_only;
+    base_cfg.is_dcache = is_dcache;
+    base_cfg.wpolicy = wpolicy;
 
     std::vector<SimResult> base_res;
     base_res.reserve(traces.size());
     for (const auto &tr : traces) {
-        base_res.push_back(simulate_cache(base_cfg, lat, tr.pcs, rng_seed));
+        if (is_dcache) {
+            // 无 dCache 的直连访存基准：可缓存区读/写占比加权
+            SimResult br;
+            br.total_fetches = tr.mem_ops.size();
+            uint64_t rd = 0, wr = 0;
+            for (const auto &op : tr.mem_ops) {
+                if (base_cfg.sdram_only ? !is_sdram_ysyxsoc(op.addr)
+                                        : (base_cfg.region_filter && !is_cacheable_ysyxsoc(op.addr))) {
+                    br.bypasses++;
+                    continue;
+                }
+                if (op.is_write) wr++;
+                else             rd++;
+            }
+            uint64_t cacheable = rd + wr;
+            double r_rd = cacheable ? (double)rd / (double)cacheable : 0.0;
+            double r_wr = cacheable ? (double)wr / (double)cacheable : 0.0;
+            br.amat = r_rd * lat.miss_penalty + r_wr * lat.write_penalty;
+            base_res.push_back(br);
+        } else {
+            base_res.push_back(simulate_cache(base_cfg, lat, tr.pcs, rng_seed));
+        }
     }
 
     // 构建合法且去重的候选配置列表
@@ -810,11 +1114,27 @@ int main(int argc, char **argv) {
         for (uint32_t blk : sweep_blocks) {
             for (uint32_t w : sweep_ways) {
                 if (w == 1) {
-                    CacheConfig c{sz, blk, w, ReplPolicy::LRU, !all_cacheable, sdram_only};
+                    CacheConfig c;
+                    c.size_bytes = sz;
+                    c.block_bytes = blk;
+                    c.ways = w;
+                    c.policy = ReplPolicy::LRU;
+                    c.region_filter = !all_cacheable;
+                    c.sdram_only = sdram_only;
+                    c.is_dcache = is_dcache;
+                    c.wpolicy = wpolicy;
                     if (c.valid()) configs.push_back(c);
                 } else {
                     for (ReplPolicy rp : sweep_policies) {
-                        CacheConfig c{sz, blk, w, rp, !all_cacheable, sdram_only};
+                        CacheConfig c;
+                        c.size_bytes = sz;
+                        c.block_bytes = blk;
+                        c.ways = w;
+                        c.policy = rp;
+                        c.region_filter = !all_cacheable;
+                        c.sdram_only = sdram_only;
+                        c.is_dcache = is_dcache;
+                        c.wpolicy = wpolicy;
                         if (c.valid()) configs.push_back(c);
                     }
                 }
@@ -844,7 +1164,8 @@ int main(int argc, char **argv) {
         double min_hit         = 1.0;
 
         for (size_t i = 0; i < traces.size(); i++) {
-            SimResult r = simulate_cache(c, lat, traces[i].pcs, rng_seed);
+            SimResult r = is_dcache ? simulate_dcache(c, lat, traces[i].mem_ops, rng_seed)
+                                    : simulate_cache(c, lat, traces[i].pcs, rng_seed);
             double w = traces[i].weight;
             log_amat_sum    += w * std::log(std::max(r.amat, 1e-9));
             double sp        = base_res[i].amat / std::max(r.amat, 1e-9);
@@ -935,16 +1256,27 @@ int main(int argc, char **argv) {
     std::cout << "  " << C_LABEL << "延迟模型  " << C_TEXT
               << "Hit=" << std::fixed << std::setprecision(2) << lat.hit_time
               << " · BaseMissPenalty=" << lat.miss_penalty
-              << " · BurstBeat=" << lat.burst_beat
-              << " · 区域过滤=" << (all_cacheable ? "OFF" : "ysyxSoC") << C_RESET << "\n";
+              << " · BurstBeat=" << lat.burst_beat;
+    if (is_dcache) {
+        std::cout << " · WritePenalty=" << lat.write_penalty
+                  << " · WbPenalty=" << lat.wb_penalty
+                  << " · WbBurstBeat=" << lat.wb_burst_beat
+                  << " · WritePolicy=" << wpolicy_name(wpolicy);
+    }
+    std::cout << " · 区域过滤=" << (all_cacheable ? "OFF" : "ysyxSoC") << C_RESET << "\n";
     std::cout << "  " << C_LABEL << "基准配置  " << C_TEXT
-              << "64B / 4B / 1W (当前 icache.v)  →  ";
+              << (is_dcache ? "无 dCache 直连访存 (rd×Miss + wr×Write)"
+                            : "64B / 4B / 1W (当前 icache.v)") << "  →  ";
     for (size_t i = 0; i < traces.size(); i++) {
         if (i > 0) std::cout << C_MUTED << " | " << C_TEXT;
         std::cout << traces[i].name << "(w=" << std::setprecision(1) << traces[i].weight
-                  << ", " << fmt_u64(traces[i].pcs.size()) << "条, Hit="
-                  << std::setprecision(2) << (base_res[i].hit_rate * 100.0)
-                  << "%, AMAT=" << base_res[i].amat << ")";
+                  << ", " << fmt_u64(is_dcache ? traces[i].mem_ops.size() : traces[i].pcs.size())
+                  << (is_dcache ? "条访存" : "条");
+        if (!is_dcache) {
+            std::cout << ", Hit=" << std::setprecision(2) << (base_res[i].hit_rate * 100.0)
+                      << "%";
+        }
+        std::cout << ", AMAT=" << base_res[i].amat << ")";
     }
     std::cout << C_RESET << "\n\n";
 

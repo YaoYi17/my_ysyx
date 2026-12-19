@@ -273,6 +273,59 @@ void perf_trace_close(void) {
            pc_trace_total, mb, pc_trace_path);
 }
 
+// ==================== 二进制 LSU mtrace 导出（供 cachesim dCache 使用） ====================
+struct MtraceRec {
+    uint32_t addr;
+    uint32_t flags; // bit0: 1=write, 0=read
+};
+
+static constexpr size_t kMtraceBufCap = 32768; // 256 KB 缓冲
+static FILE     *mtrace_fp    = nullptr;
+static MtraceRec mtrace_buf[kMtraceBufCap];
+static size_t    mtrace_len   = 0;
+static uint64_t  mtrace_total = 0;
+static char      mtrace_path[512] = "";
+
+static void mtrace_flush_buf(void) {
+    if (mtrace_fp && mtrace_len > 0) {
+        fwrite(mtrace_buf, sizeof(MtraceRec), mtrace_len, mtrace_fp);
+        mtrace_len = 0;
+    }
+}
+
+static inline void mtrace_push(uint32_t addr, bool is_write) {
+    if (!mtrace_fp) return;
+    mtrace_buf[mtrace_len++] = { addr, is_write ? 1u : 0u };
+    mtrace_total++;
+    if (mtrace_len >= kMtraceBufCap) {
+        mtrace_flush_buf();
+    }
+}
+
+void perf_mtrace_open(const char *path) {
+    if (!path || !*path) return;
+    if (mtrace_fp) perf_mtrace_close();
+    mtrace_fp = fopen(path, "wb");
+    if (!mtrace_fp) {
+        fprintf(stderr, "[MTrace] Failed to open '%s': %s\n", path, strerror(errno));
+        return;
+    }
+    mtrace_len   = 0;
+    mtrace_total = 0;
+    snprintf(mtrace_path, sizeof(mtrace_path), "%s", path);
+    printf("[MTrace] Recording binary LSU mtrace to: %s\n", mtrace_path);
+}
+
+void perf_mtrace_close(void) {
+    if (!mtrace_fp) return;
+    mtrace_flush_buf();
+    fclose(mtrace_fp);
+    mtrace_fp = nullptr;
+    double mb = (double)(mtrace_total * sizeof(MtraceRec)) / (1024.0 * 1024.0);
+    printf("[MTrace] Saved %" PRIu64 " mem ops (%.2f MB) to %s\n",
+           mtrace_total, mb, mtrace_path);
+}
+
 static inline double safe_div(uint64_t num, uint64_t den) {
     return (den > 0) ? ((double)num / (double)den) : 0.0;
 }
@@ -418,6 +471,7 @@ void perf_on_lsu_tick(
             if (r_fire) {
                 perf.lsu_load_cnt++;
                 perf.lsu_reg_load_cnt[reg]++;
+                mtrace_push(addr, false);
             }
             break;
 
@@ -432,6 +486,7 @@ void perf_on_lsu_tick(
             if (b_fire) {
                 perf.lsu_store_cnt++;
                 perf.lsu_reg_store_cnt[reg]++;
+                mtrace_push(addr, true);
             }
             break;
 
@@ -710,6 +765,43 @@ void perf_print(void) {
                C_MUTED " · " C_TEXT "MissPenalty " C_RED "%.2f"
                C_MUTED " · " C_TEXT "AMAT " C_TITLE "%.2f" C_MUTED " 拍" C_RESET "\n",
                ic_hit_time, ic_miss_rate, ic_miss_penalty, ic_amat);
+    }
+
+    // ==================== 5.5 理想优化收益估算 (Amdahl) ====================
+    if (total_cyc > 0 && total_inst > 0) {
+        const uint64_t sd_mem_cnt = perf.lsu_reg_load_cnt[REG_SDRAM] + perf.lsu_reg_store_cnt[REG_SDRAM];
+        const uint64_t sd_mem_cyc = perf.lsu_reg_load_cycles[REG_SDRAM] + perf.lsu_reg_store_cycles[REG_SDRAM];
+
+        // 1) 理想 dCache (仅缓存 SDRAM；对比 0拍上界 / 1拍命中 / 2拍命中)
+        const double t_dc_0 = (double)(total_cyc - sd_mem_cyc);
+        const double t_dc_1 = (double)(total_cyc - sd_mem_cyc + sd_mem_cnt * 1);
+        const double t_dc_2 = (double)(total_cyc - sd_mem_cyc + sd_mem_cnt * 2);
+
+        // 2) 理想流水线 (非访存 1 IPC + 当前 iCache 缺失停顿 + 当前 LSU 访存停顿)
+        const uint64_t non_mem_insts = total_inst - lsu_all_cnt;
+        const uint64_t ic_bypass_extra = (perf.icache_bypass_cycles > perf.icache_bypass_cnt)
+                                       ? (perf.icache_bypass_cycles - perf.icache_bypass_cnt) : 0;
+        const uint64_t ic_stall_cyc = perf.icache_miss_mem_cycles + ic_bypass_extra;
+
+        const double t_pipe_a = (double)(non_mem_insts + lsu_all_tot + ic_stall_cyc);
+        const double t_pipe_b = (double)(non_mem_insts + lsu_all_bus + ic_stall_cyc);
+
+        printf("\n" C_SEC "▸ 理想性能收益估算 (基于当前 256B iCache 实测)" C_RESET "\n");
+        printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
+        printf("  " C_LABEL "理想 dCache (SDRAM) " C_TEXT
+               "0拍上界 " C_GREEN "%.3fx" C_MUTED " · "
+               C_TEXT "1拍命中 " C_GREEN "%.3fx" C_MUTED " · "
+               C_TEXT "2拍命中 " C_AMBER "%.3fx" C_MUTED
+               " (SDRAM访存占 %.2f%%)\n" C_RESET,
+               (double)total_cyc / t_dc_0,
+               (double)total_cyc / t_dc_1,
+               (double)total_cyc / t_dc_2,
+               pct(sd_mem_cyc, total_cyc));
+        printf("  " C_LABEL "理想流水线 (1 IPC)  " C_TEXT
+               "含IDLE " C_GREEN "%.3fx" C_MUTED " (CPI=%.2f) · "
+               C_TEXT "去IDLE " C_GREEN "%.3fx" C_MUTED " (CPI=%.2f)\n" C_RESET,
+               (double)total_cyc / t_pipe_a, t_pipe_a / (double)total_inst,
+               (double)total_cyc / t_pipe_b, t_pipe_b / (double)total_inst);
     }
 
     const uint64_t sd_hit_cnt  = perf.icache_reg_hit_cnt[REG_SDRAM];
