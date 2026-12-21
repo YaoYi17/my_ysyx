@@ -6,33 +6,11 @@ module ifu(
 
     input clk,
     input rst,
-    input pc_src,
-    input [31:0] jalr_target,
-    input exc_taken,
-    input mret_taken,
-    input [31:0] csr_mtvec,
-    input [31:0] csr_mepc,
 
-    input         inst_done,
-
-    output [31:0] pc,
+    output [31:0] ifu_pc,
     output [31:0] ifu_inst,
-    output [31:0] next_pc,
-    
-    output        exec_valid,
+    output ifu_fault,
 
-    output reg ifu_fault,
-/*
-    //请求通道 IFU -> IROM
-    output [31:0] addr,
-    output        addr_valid,
-    input         addr_ready,
-
-    //响应通道 IROM -> IFU
-    input [31:0]  inst,
-    input         inst_valid,
-    output        inst_ready
-*/
 //ar读地址
     output [31:0] araddr,
     output        arvalid,
@@ -60,76 +38,97 @@ module ifu(
     input         bvalid,
     output        bready,
 
-    //input intr_taken,
-    //output [31:0] intr_epc
-    
     output [2:0] arsize,
-    output [2:0] awsize
+    output [2:0] awsize,
+
+    output in_if_id_valid,
+    input  in_if_id_ready,
+
+    input flush,
+    input [31:0]redirect_pc
 );
 
     assign arsize = 3'b010; 
     assign awsize = 3'b000; 
 
-    localparam IFU_IDLE   = 2'b00;
-    localparam IFU_WAIT_R = 2'b01;
-    localparam IFU_EXEC   = 2'b10;
+    localparam IFU_IDLE = 1'b0;
+    localparam IFU_BUSY = 1'b1;
+    //localparam IFU_EXEC   = 2'b10;
 
-    reg [1:0] state;
+    reg state;
+    reg drop_resp;
     reg [31:0] pc_reg;
-    reg [31:0] inst_reg;
+    //reg [31:0] inst_reg;
 
-    assign pc = pc_reg;
-    assign exec_valid = (state == IFU_EXEC);
-    assign ifu_inst = exec_valid ? inst_reg : 32'h0000_0013;
+    assign ifu_pc = pc_reg;
 
-    assign awaddr = 32'b0;
+    assign ifu_fault = (rresp == 2'b00) ? 1'b0 : 1'b1; 
+    assign ifu_inst  = (ifu_fault == 1'b1) ? 32'h0000_0013 : rdata;
+
+    assign awaddr  = 32'b0;
     assign awvalid = 1'b0;
-    assign wdata = 32'b0;
-    assign wstrb = 4'b0;
-    assign wvalid = 1'b0;
-    assign bready = 1'b0;
+    assign wdata   = 32'b0;
+    assign wstrb   = 4'b0;
+    assign wvalid  = 1'b0;
+    assign bready  = 1'b0;
 
-    assign araddr = pc_reg;
-    assign arvalid = !rst && (state == IFU_IDLE);
-    assign rready = !rst && (state == IFU_WAIT_R);
-    
+    assign araddr   = pc_reg;
+    assign arvalid  = !rst && (state == IFU_IDLE);
+    assign rready   = !rst && (state == IFU_BUSY) && (in_if_id_ready  || drop_resp || flush);
+    wire   get_inst = !rst && (state == IFU_BUSY) && rvalid;
+    assign in_if_id_valid = get_inst && !drop_resp && !flush;
+
+    wire [31:0] pc_plus4 = pc_reg + 32'd4;
+
     always @(posedge clk) begin
         if (rst) begin
             pc_reg <= `RESET_PC;
-            inst_reg <= 32'h0000_0013;
-            ifu_fault <= 1'b0;
+            //ifu_fault <= 1'b0;
             state <= IFU_IDLE;
+            drop_resp <= 1'b0;
         end else begin
             case (state)
                 IFU_IDLE: begin
-                    if(arvalid && arready) begin
-                        state <= IFU_WAIT_R;
-                    end
-                end
-                IFU_WAIT_R: begin
-                    if(rvalid && rready) begin
-                        if (rresp != 2'b00) begin
-                            inst_reg <= 32'h0000_0013;
-                            ifu_fault <= 1'b1;
+                     if(arvalid && arready) begin
+                        if (flush) begin
+                            drop_resp <= 1'b1;
+                            pc_reg <= redirect_pc;
+                            state <= IFU_BUSY;
                         end else begin
-                            inst_reg <= rdata;
-                            ifu_fault <= 1'b0;
-                        end
-                        state <= IFU_EXEC;
-                    end
-                end
-                IFU_EXEC: begin
-                    if(inst_done) begin
-                        pc_reg <= next_pc;
-                        ifu_fault <= 1'b0;
+                            drop_resp <= 1'b0;
+                            state <= IFU_BUSY;
+                        end 
+                     end else if (flush) begin
+                        drop_resp <= 1'b0;
+                        pc_reg <= redirect_pc;
                         state <= IFU_IDLE;
+                     end
+                end
+                IFU_BUSY: begin 
+                    if(rvalid && rready) begin
+                        if (flush) begin
+                            drop_resp <= 1'b0;
+                            pc_reg <= redirect_pc;
+                            state <= IFU_IDLE;
+                        end else if (drop_resp) begin
+                            drop_resp <= 1'b0;
+                            state     <= IFU_IDLE;
+                        end else begin
+                            pc_reg <= pc_plus4;
+                            state  <= IFU_IDLE;
+                        end
+                    end else if (flush) begin
+                        drop_resp <= 1'b1;
+                        pc_reg    <= redirect_pc;
+                        state     <= IFU_BUSY;
                     end
                 end
                 default: begin
                     pc_reg <= 32'h2000_0000;
-                    inst_reg <= 32'h0000_0013;
-                    ifu_fault <= 1'b0;
+                    //inst_reg <= 32'h0000_0013;
+                    //ifu_fault <= 1'b0;
                     state <= IFU_IDLE;
+                    drop_resp <= 1'b0;
                 end
             endcase
         end
@@ -142,25 +141,18 @@ module ifu(
                 $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
             end
             perf_ifu_tick(
-                {30'b0, state},
+                {31'b0, state},
                 arvalid && arready,
                 rvalid && rready,
-                inst_done,
-                inst_reg,
+                drop_resp || flush,
+                rvalid,
                 pc_reg
             );
         end
     end
     `endif
 
-    wire [31:0] pc_plus4 = pc_reg + 32'd4;
-
-    // ---- next_pc优先级（异常 > mret > 跳转 > 顺序）----
-    assign next_pc = (exc_taken) ? csr_mtvec :
-                 (mret_taken)  ? csr_mepc  :
-                 (pc_src)      ? jalr_target : pc_plus4;
-
-
+/*
     `ifndef SYNTHESIS
     always @(posedge clk) begin
         if (!rst && rvalid && rready && (rresp != 2'b00)) begin
@@ -168,6 +160,7 @@ module ifu(
         end
     end
     `endif
+*/
 
     // 消除 Verilator -Wall 未使用输入告警
     wire _unused_ok = &{1'b0, rresp, awready, wready, bresp, bvalid};

@@ -96,6 +96,7 @@ void set_npc_state(int state) {
 
 void trace_inst(int pc, int inst, int next_pc) {
     itrace_record((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
+    perf_on_commit((uint32_t)inst);
 }
 
 void trace_mem(svBit is_write, int addr, int data, int len) {
@@ -108,15 +109,15 @@ void difftest_skip_mmio() {
 
 
 // ==================== 4. 性能计数器 ====================
-void perf_ifu_tick(int state, svBit ar_fire, svBit r_fire, svBit inst_done, int inst, int pc) {
-    perf_on_ifu_tick(state, ar_fire != 0, r_fire != 0, inst_done != 0, (uint32_t)inst, (uint32_t)pc);
+void perf_ifu_tick(int state, svBit ar_fire, svBit r_fire, svBit is_drop, svBit rvalid, int pc) {
+    perf_on_ifu_tick(state, ar_fire != 0, r_fire != 0, is_drop != 0, rvalid != 0, (uint32_t)pc);
 }
 
 void perf_lsu_tick(int lsu_state, svBit exec_valid, svBit mem_re, svBit mem_we, svBit r_fire, svBit b_fire, int addr) {
     perf_on_lsu_tick(lsu_state, exec_valid != 0, mem_re != 0, mem_we != 0, r_fire != 0, b_fire != 0, (uint32_t)addr);
 }
 
-void perf_icache_tick(int state, svBit ar_fire, svBit r_fire, svBit cacheable, svBit hit) {
-    perf_on_icache_tick(state, ar_fire != 0, r_fire != 0, cacheable != 0, hit != 0);
+void perf_icache_tick(int state, svBit ar_fire, svBit r_fire, svBit cacheable, svBit hit, int araddr) {
+    perf_on_icache_tick(state, ar_fire != 0, r_fire != 0, cacheable != 0, hit != 0, (uint32_t)araddr);
 }
 }

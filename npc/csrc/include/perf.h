@@ -6,12 +6,14 @@
 
 void perf_reset(void);
 
+void perf_on_commit(uint32_t inst);
+
 void perf_on_ifu_tick(
     int state,
     bool ar_fire,
     bool r_fire,
-    bool inst_done,
-    uint32_t inst,
+    bool is_drop,
+    bool rvalid,
     uint32_t pc
 );
 
@@ -30,12 +32,15 @@ void perf_on_icache_tick(
     bool ar_fire,
     bool r_fire,
     bool cacheable,
-    bool hit
+    bool hit,
+    uint32_t araddr
 );
 
 void perf_print(void);
 
 void perf_trace_open(const char *path);
 void perf_trace_close(void);
+void perf_mtrace_open(const char *path);
+void perf_mtrace_close(void);
 
 #endif

@@ -13,13 +13,14 @@ import "DPI-C" function void dpi_sync_state(
     input int mcause
 );
 import "DPI-C" function void dpi_sync_gpr(input int idx, input int val);
+import "DPI-C" function void set_npc_state(input int state);
 
 import "DPI-C" function void perf_ifu_tick(
     input int state,
     input bit ar_fire,
     input bit r_fire,
-    input bit inst_done,
-    input int inst,
+    input bit is_drop,
+    input bit rvalid,
     input int pc
 );
 
@@ -38,7 +39,8 @@ import "DPI-C" function void perf_icache_tick(
     input bit ar_fire,
     input bit r_fire,
     input bit cacheable,
-    input bit hit
+    input bit hit,
+    input int araddr
 );
 
 `endif

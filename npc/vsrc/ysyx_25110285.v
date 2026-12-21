@@ -69,13 +69,26 @@ module ysyx_25110285(
     output [3:0]  io_slave_rid
 
 );
-    wire exec_valid;
     wire lsu_done;
-    wire inst_done = exec_valid && lsu_done;
+    wire inst_done;
 
-    wire [31:0] pc;
-    wire [31:0] inst;
-    wire [31:0] next_pc;
+    // ---- IF 级信号 (IFU -> IDU) ----
+    wire [31:0] ifu_pc;
+    wire [31:0] ifu_inst;
+    wire        ifu_fault;
+    wire        in_if_id_valid;
+    wire        in_if_id_ready;
+
+    // ---- ID/后端信号 (IDU -> 后端) ----
+    wire        id_valid;
+    wire [31:0] id_pc;
+    wire [31:0] id_inst;
+    wire        id_ifu_fault;
+    wire        ebreak_taken;
+    wire        fence_i_taken;
+
+    assign inst_done = id_valid && lsu_done;
+
     `ifndef SYNTHESIS
         wire [31:0] gpr [15:0];
     `endif
@@ -100,19 +113,25 @@ module ysyx_25110285(
     wire        mret_taken;
     wire [2:0]  csr_funct3;
 
-    wire ifu_fault, load_fault, store_fault;
-    wire exc_taken = ifu_fault || load_fault || store_fault || ecall_taken;
-    wire [31:0] exc_cause = ifu_fault ? 32'd1    : 
-                            ecall_taken ? 32'd11 : 
-                            load_fault ? 32'd5   : 32'd7;
+    wire load_fault, store_fault;
+    wire exc_taken = id_ifu_fault || load_fault || store_fault || ecall_taken;
+    wire [31:0] exc_cause = id_ifu_fault ? 32'd1    :
+                            ecall_taken  ? 32'd11 :
+                            load_fault   ? 32'd5  : 32'd7;
 
     wire        mem_we;
     wire [2:0]  mem_type; //0:word, 1:half, 2:byte
     wire        mem_re;
 
-    // ----PC logic----
-    wire [31:0] pc_plus4    = pc + 4;
+    // ----PC logic (后端提交级)----
+    wire [31:0] pc_plus4    = id_pc + 4;
     wire [31:0] jalr_target = alu_res & 32'hfffffffe;
+    wire [31:0] commit_next_pc = exc_taken  ? csr_mtvec :
+                                 mret_taken ? csr_mepc  :
+                                 pc_src     ? jalr_target :
+                                              pc_plus4;
+    wire        flush       = inst_done && (exc_taken || mret_taken || pc_src || fence_i_taken);
+    wire [31:0] redirect_pc = commit_next_pc;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
     wire [31:0] ifu_araddr;
@@ -189,9 +208,12 @@ module ysyx_25110285(
     wire        s_bready;
 
     icache #(
-        .OFFSET_WIDTH(4),
-        .INDEX_WIDTH (4)
+        .OFFSET_WIDTH(`ICACHE_OFFSET_WIDTH),
+        .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
+
+        .fence_i_flush(inst_done && fence_i_taken),
+
         .clk         (clock),
         .rst         (reset),
 
@@ -372,67 +394,75 @@ module ysyx_25110285(
 
     // ---- 指令获取 (IFU) ----
     ifu ysyx_25110285_ifu(
-        .clk         (clock),
-        .rst         (reset),
-        .pc_src      (pc_src),
-        .jalr_target (jalr_target),
-        .exc_taken   (exc_taken),
-        .ifu_fault   (ifu_fault),
-        .mret_taken  (mret_taken),
-        .csr_mtvec   (csr_mtvec),
-        .csr_mepc    (csr_mepc),
-        .inst_done   (inst_done),
-        .pc          (pc),
-        .ifu_inst    (inst),
-        .next_pc     (next_pc),
-        .exec_valid  (exec_valid),
-        .araddr      (ifu_araddr),
-        .arvalid     (ifu_arvalid),
-        .arready     (ifu_arready),
-        .rdata       (ifu_rdata),
-        .rresp       (ifu_rresp),
-        .rvalid      (ifu_rvalid),
-        .rready      (ifu_rready),
-        .awaddr      (ifu_awaddr),
-        .awvalid     (ifu_awvalid),
-        .awready     (ifu_awready),
-        .wdata       (ifu_wdata),
-        .wstrb       (ifu_wstrb),
-        .wvalid      (ifu_wvalid),
-        .wready      (ifu_wready),
-        .bresp       (ifu_bresp),
-        .bvalid      (ifu_bvalid),
-        .bready      (ifu_bready),
-        .arsize      (ifu_arsize),
-        .awsize      (ifu_awsize)
+        .clk            (clock),
+        .rst            (reset),
+        .ifu_pc         (ifu_pc),
+        .ifu_inst       (ifu_inst),
+        .ifu_fault      (ifu_fault),
+        .araddr         (ifu_araddr),
+        .arvalid        (ifu_arvalid),
+        .arready        (ifu_arready),
+        .rdata          (ifu_rdata),
+        .rresp          (ifu_rresp),
+        .rvalid         (ifu_rvalid),
+        .rready         (ifu_rready),
+        .awaddr         (ifu_awaddr),
+        .awvalid        (ifu_awvalid),
+        .awready        (ifu_awready),
+        .wdata          (ifu_wdata),
+        .wstrb          (ifu_wstrb),
+        .wvalid         (ifu_wvalid),
+        .wready         (ifu_wready),
+        .bresp          (ifu_bresp),
+        .bvalid         (ifu_bvalid),
+        .bready         (ifu_bready),
+        .arsize         (ifu_arsize),
+        .awsize         (ifu_awsize),
+
+        .in_if_id_valid (in_if_id_valid),
+        .in_if_id_ready (in_if_id_ready),
+        .flush          (flush),
+        .redirect_pc    (redirect_pc)
     );
 
     // ---- 译码 (IDU) ----
     idu ysyx_25110285_idu(
-        .inst(inst),
-        .rs1_data(rs1_data),
-        .rs2_data(rs2_data),
-        .pc(pc),
-        .rs1_addr(rs1_addr),
-        .rs2_addr(rs2_addr),
-        .rd_addr(rd_addr),
-        //.imm(imm),
-        .alu_op(alu_op),
-        .reg_write_en(reg_write_en),
-        .alu_in1(alu_in1),
-        .alu_in2(alu_in2),
-        .pc_src(pc_src),
-        .wb_src(wb_src),
-        .mem_write_en(mem_we),
-        .mem_read_en(mem_re),
-        .mem_type(mem_type),
-        .csr_addr(csr_addr),
-        .csr_write_en(csr_write_en),
-        .ecall_taken(ecall_taken),
-        .mret_taken(mret_taken),
-        .csr_funct3(csr_funct3)
-    );
+        .rst            (reset),
+        .clk            (clock),
+        .lsu_done       (lsu_done),
+        .ifu_pc         (ifu_pc),
+        .ifu_inst       (ifu_inst),
+        .ifu_fault      (ifu_fault),
+        .in_if_id_valid (in_if_id_valid),
+        .in_if_id_ready (in_if_id_ready),
+        .id_valid       (id_valid),
+        .id_pc          (id_pc),
+        .id_inst        (id_inst),
+        .id_ifu_fault   (id_ifu_fault),
+        .ebreak_taken   (ebreak_taken),
 
+        .fence_i_taken  (fence_i_taken),
+        .rs1_data       (rs1_data),
+        .rs2_data       (rs2_data),
+        .rs1_addr       (rs1_addr),
+        .rs2_addr       (rs2_addr),
+        .rd_addr        (rd_addr),
+        //.imm(imm),
+        .alu_op         (alu_op),
+        .reg_write_en   (reg_write_en),
+        .alu_in1        (alu_in1),
+        .alu_in2        (alu_in2),
+        .pc_src         (pc_src),
+        .wb_src         (wb_src),
+        .mem_write_en   (mem_we),
+        .mem_read_en    (mem_re),
+        .mem_type       (mem_type),
+        .csr_addr       (csr_addr),
+        .csr_write_en   (csr_write_en),
+        .ecall_taken    (ecall_taken),
+        .mret_taken     (mret_taken),
+        .csr_funct3     (csr_funct3)
+    );
 
 
     // ---- ALU in2 覆盖(CSR 指令时用 csr_rdata 代替) ----
@@ -456,7 +486,7 @@ module ysyx_25110285(
         .mem_type   (mem_type),
         .mem_we     (mem_we),
         .mem_re     (mem_re),
-        .exec_valid (exec_valid),
+        .exec_valid (id_valid),
         .lsu_done   (lsu_done),
         .mem_rdata  (mem_rdata),
         .araddr     (lsu_araddr),
@@ -494,7 +524,7 @@ module ysyx_25110285(
         .exc_taken(exc_taken),
         .exc_cause(exc_cause),
         .mret_taken(mret_taken),
-        .pc(pc),
+        .pc(id_pc),
         .alu_res(alu_res),
 
         .inst_valid(inst_done),
@@ -539,16 +569,23 @@ module ysyx_25110285(
 
     // ---- Debug and Trace ----
 reg commit_valid_reg;
+reg [31:0] commit_dnpc_reg;
 always @(posedge clock) begin
-    if (reset) commit_valid_reg <= 1'b0;
-    else       commit_valid_reg <= inst_done;
+    if (reset) begin
+        commit_valid_reg <= 1'b0;
+        commit_dnpc_reg  <= `RESET_PC;
+    end else begin
+        commit_valid_reg <= inst_done;
+        if (inst_done) commit_dnpc_reg <= commit_next_pc;
+    end
 end
 
 `ifndef SYNTHESIS
 integer dbg_i;
 always @(posedge clock) begin
     if (!reset && inst_done) begin
-        trace_inst(pc, inst, next_pc);
+        if (ebreak_taken) set_npc_state(0);
+        trace_inst(id_pc, id_inst, commit_next_pc);
     end
 end
 
@@ -558,7 +595,7 @@ always @(negedge clock) begin
         for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
             dpi_sync_gpr(dbg_i, 32'b0);
     end else begin
-        dpi_sync_state(commit_valid_reg, pc, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
+        dpi_sync_state(commit_valid_reg, commit_dnpc_reg, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
         if (commit_valid_reg) begin
             for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                 dpi_sync_gpr(dbg_i, gpr[dbg_i]);
