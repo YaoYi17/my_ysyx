@@ -7,7 +7,7 @@
 
 #include "perf.h"
 
-#define MAX_STALL_CYCLES 10000
+#define MAX_STALL_CYCLES 100000
 
 SimCPUState sim_cpu       = {};
 bool        is_ebreak_hit = false;
@@ -35,6 +35,7 @@ void print_summary() {
 
 void cleanup_sim() {
     perf_trace_close();
+    perf_mtrace_close();
 
     #ifndef NPC_SIM
     if(use_nvboard) nvboard_quit();

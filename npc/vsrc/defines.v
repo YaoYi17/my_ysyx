@@ -4,6 +4,14 @@
 `define RESET_PC 32'h3000_0000
 `endif
 
+`ifndef ICACHE_OFFSET_WIDTH
+`define ICACHE_OFFSET_WIDTH 4
+`endif
+
+`ifndef ICACHE_INDEX_WIDTH
+`define ICACHE_INDEX_WIDTH 4
+`endif
+
 `define MEM_TYPE_WORD 3'b000
 `define MEM_TYPE_HALF 3'b001
 `define MEM_TYPE_BYTE 3'b010
@@ -25,6 +33,8 @@
 `define OP_B        7'b1100011  // BEQ, BNE, BLT, BGE, BLTU, BGEU
 `define OP_SYSEMTE  7'b1110011  // ebreak, ecall
 
+`define OP_FENCE    7'b0001111
+`define F3_FENCE_I  3'b001
 //I_IMM
 `define F3_ADDI      3'b000
 `define F3_XORI      3'b100

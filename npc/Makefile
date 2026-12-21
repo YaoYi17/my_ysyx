@@ -43,13 +43,17 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 VERILATOR = verilator
 
+ICACHE_OFFSET_WIDTH ?= 4
+ICACHE_INDEX_WIDTH  ?= 4
+ICACHE_VFLAGS = -DICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -DICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
+
 VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 	--timescale "1ns/1ns" --no-timing --autoflush \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(MDIR) \
 	-I$(VSRC_PATH) \
-	$(ENV_VFLAGS) \
+	$(ENV_VFLAGS) $(ICACHE_VFLAGS) \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS)" \
 	-LDFLAGS "$(ENV_LDFLAGS) -lreadline -lcapstone -ldl $(LDFLAGS)"
@@ -59,10 +63,13 @@ ARGS ?=
 
 PERF_SCALE ?= train
 TRACE_FILE ?=
-PERF_TRACE_ARG = $(if $(TRACE_FILE),-t $(abspath $(TRACE_FILE)),)
+MTRACE_FILE ?=
+PERF_MTRACE_ARG = $(if $(MTRACE_FILE),-m $(abspath $(MTRACE_FILE)),)
 perf:
 	$(if $(TRACE_FILE),@mkdir -p $(dir $(abspath $(TRACE_FILE))),)
-	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG)" run
+	$(if $(MTRACE_FILE),@mkdir -p $(dir $(abspath $(MTRACE_FILE))),)
+	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc \
+  mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG) $(PERF_MTRACE_ARG)" run run
 all:sim
 #@echo "Write this Makefile by your self."
 
