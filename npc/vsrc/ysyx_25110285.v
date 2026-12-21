@@ -396,7 +396,6 @@ module ysyx_25110285(
     ifu ysyx_25110285_ifu(
         .clk            (clock),
         .rst            (reset),
-        .inst_done      (inst_done),
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),

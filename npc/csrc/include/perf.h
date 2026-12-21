@@ -6,12 +6,14 @@
 
 void perf_reset(void);
 
+void perf_on_commit(uint32_t inst);
+
 void perf_on_ifu_tick(
     int state,
     bool ar_fire,
     bool r_fire,
-    bool inst_done,
-    uint32_t inst,
+    bool is_drop,
+    bool rvalid,
     uint32_t pc
 );
 

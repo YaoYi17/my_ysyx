@@ -112,8 +112,7 @@ static void print_region_cell(uint64_t cnt, uint64_t cycles) {
 
 enum {
     IFU_IDLE   = 0,
-    IFU_WAIT_R = 1,
-    IFU_EXEC   = 2
+    IFU_BUSY   = 1
 };
 
 enum {
@@ -169,11 +168,12 @@ struct PerfCounters {
     uint64_t exu_done_cnt;
 
     // IFU 取指与停顿原因
-    uint64_t ifu_fetch_ok_cnt;
-    uint64_t ifu_stall_ar_cycles;
-    uint64_t ifu_stall_r_cycles;
-    uint64_t ifu_stall_backend_alu_cycles;
-    uint64_t ifu_stall_backend_lsu_cycles;
+    uint64_t ifu_fetch_ok_cnt;          // R 通道握手总数（含被冲刷丢弃的响应）
+    uint64_t ifu_pass_cnt;              // 有效送入 IDU 的指令数
+    uint64_t ifu_drop_cnt;              // 被冲刷丢弃的预取指令数
+    uint64_t ifu_stall_ar_cycles;       // IFU_IDLE（等待 AR 握手 / 无请求）
+    uint64_t ifu_stall_r_cycles;        // IFU_BUSY 且无 rvalid（等 icache/内存返回）
+    uint64_t ifu_stall_backend_cycles;  // IFU_BUSY 且 rvalid 但被 IDU 反压
 
     // 按区域统计 IFU 取指
     uint64_t ifu_reg_cnt[REG_NUM];
@@ -181,12 +181,6 @@ struct PerfCounters {
 
     // 每类指令统计（提交时归因）
     uint64_t inst_cnt[CAT_NUM];
-    uint64_t inst_fetch_cycles[CAT_NUM];
-    uint64_t inst_exec_cycles[CAT_NUM];
-
-    // 当前正在执行的这条指令的临时累计器
-    uint64_t cur_fetch_cycles;
-    uint64_t cur_exec_cycles;
 
     // LSU 读/写统计
     uint64_t lsu_load_cnt;
@@ -372,12 +366,21 @@ void perf_reset(void) {
     memset(&perf, 0, sizeof(perf));
 }
 
+void perf_on_commit(uint32_t inst) {
+    InstCat cat = classify_inst(inst);
+    perf.commit_insts++;
+    perf.inst_cnt[cat]++;
+    if (cat != CAT_LOAD && cat != CAT_STORE) {
+        perf.exu_done_cnt++;
+    }
+}
+
 void perf_on_ifu_tick(
     int state,
     bool ar_fire,
     bool r_fire,
-    bool inst_done,
-    uint32_t inst,
+    bool is_drop,
+    bool rvalid,
     uint32_t pc
 ) {
     (void)ar_fire;
@@ -388,46 +391,26 @@ void perf_on_ifu_tick(
     switch (state) {
         case IFU_IDLE:
             perf.ifu_stall_ar_cycles++;
-            perf.cur_fetch_cycles++;
             perf.ifu_reg_cycles[pc_reg]++;
             break;
 
-        case IFU_WAIT_R:
-            perf.cur_fetch_cycles++;
+        case IFU_BUSY:
             perf.ifu_reg_cycles[pc_reg]++;
             if (r_fire) {
                 perf.ifu_fetch_ok_cnt++;
                 perf.ifu_reg_cnt[pc_reg]++;
                 pc_trace_push(pc);
+                if (is_drop) {
+                    perf.ifu_drop_cnt++;
+                } else {
+                    perf.ifu_pass_cnt++;
+                }
+            } else if (rvalid) {
+                perf.ifu_stall_backend_cycles++;
             } else {
                 perf.ifu_stall_r_cycles++;
             }
             break;
-
-        case IFU_EXEC: {
-            InstCat cat = classify_inst(inst);
-            bool is_mem = (cat == CAT_LOAD || cat == CAT_STORE);
-
-            perf.cur_exec_cycles++;
-            if (is_mem) {
-                perf.ifu_stall_backend_lsu_cycles++;
-            } else {
-                perf.ifu_stall_backend_alu_cycles++;
-            }
-
-            if (inst_done) {
-                perf.commit_insts++;
-                if (!is_mem) {
-                    perf.exu_done_cnt++;
-                }
-                perf.inst_cnt[cat]++;
-                perf.inst_fetch_cycles[cat] += perf.cur_fetch_cycles;
-                perf.inst_exec_cycles[cat]  += perf.cur_exec_cycles;
-                perf.cur_fetch_cycles = 0;
-                perf.cur_exec_cycles  = 0;
-            }
-            break;
-        }
 
         default:
             break;
@@ -549,6 +532,17 @@ static void print_ifu_row(const char *dot_color, const char *label, uint64_t cyc
     putchar('\n');
 }
 
+static void print_ifu_count_row(const char *dot_color, const char *label, uint64_t cnt, uint64_t total_cnt) {
+    double p = pct(cnt, total_cnt);
+    printf("  %s●%s ", dot_color, C_RESET);
+    print_lpad(C_TEXT, label, 26);
+    print_rpad(C_BOLD, fmt_u64(cnt), 14);
+    printf(C_MUTED " 次" C_RESET "  ");
+    printf("%s%6.2f%%%s  ", dot_color, p, C_RESET);
+    print_bar(dot_color, p, cnt, 20);
+    putchar('\n');
+}
+
 void perf_print(void) {
     const uint64_t total_cyc  = perf.total_cycles;
     const uint64_t total_inst = perf.commit_insts;
@@ -584,55 +578,46 @@ void perf_print(void) {
 
     printf("  ");
     print_lpad(C_LABEL, "核心事件", 12);
-    printf(C_MUTED "IFU 取指 " C_TEXT "%s" C_MUTED "  ·  "
+    printf(C_MUTED "IFU 取指 " C_TEXT "%s" C_MUTED " (有效 " C_TEXT "%s" C_MUTED " / 丢弃 " C_TEXT "%s" C_MUTED ")  ·  "
            "EXU 完成 " C_TEXT "%s" C_MUTED "  ·  "
            "LSU 读 " C_TEXT "%s" C_MUTED " / 写 " C_TEXT "%s" C_RESET "\n",
            fmt_u64(perf.ifu_fetch_ok_cnt),
+           fmt_u64(perf.ifu_pass_cnt),
+           fmt_u64(perf.ifu_drop_cnt),
            fmt_u64(perf.exu_done_cnt),
            fmt_u64(perf.lsu_load_cnt),
            fmt_u64(perf.lsu_store_cnt));
 
-    // ==================== 1. 指令分类与周期分布 ====================
-    printf("\n" C_SEC "▸ 1. 指令分类与周期分布" C_RESET "\n");
+    // ==================== 1. 指令分类 ====================
+    printf("\n" C_SEC "▸ 1. 指令分类" C_RESET "\n");
     printf("  ");
     print_lpad(C_LABEL, "指令类别", 14);
     print_rpad(C_LABEL, "指令数",   14);
     print_rpad(C_LABEL, "指令占比", 10);
-    print_rpad(C_LABEL, "总均周期", 10);
-    print_rpad(C_LABEL, "取指均值", 10);
-    print_rpad(C_LABEL, "执行均值", 10);
-    print_rpad(C_LABEL, "周期占比", 10);
     putchar('\n');
     printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
 
     uint64_t sum_cat_inst = 0;
-    uint64_t sum_cat_cyc  = 0;
     for (int i = 0; i < CAT_NUM; i++) {
-        uint64_t cnt   = perf.inst_cnt[i];
-        uint64_t f_cyc = perf.inst_fetch_cycles[i];
-        uint64_t e_cyc = perf.inst_exec_cycles[i];
-        uint64_t c_sum = f_cyc + e_cyc;
+        uint64_t cnt = perf.inst_cnt[i];
         sum_cat_inst += cnt;
-        sum_cat_cyc  += c_sum;
         if (cnt == 0) continue;
 
-        double cyc_p = pct(c_sum, total_cyc);
-        const char *p_col = (cyc_p >= 35.0) ? C_RED : (cyc_p >= 20.0) ? C_AMBER : C_TEXT;
-
+        double p = pct(cnt, total_inst);
         printf("  ");
         print_lpad(C_BOLD, kCatNames[i], 14);
         print_rpad(C_TEXT, fmt_u64(cnt), 14);
-        printf(C_TEXT "%9.2f%%" C_BOLD "%10.2f" C_TEXT "%10.2f%10.2f%s%9.2f%%" C_RESET "\n",
-               pct(cnt, total_inst),
-               safe_div(c_sum, cnt), safe_div(f_cyc, cnt), safe_div(e_cyc, cnt),
-               p_col, cyc_p);
+        printf(C_TEXT "%9.2f%%" C_RESET "  ", p);
+        print_bar(C_ACCENT, p, cnt, 20);
+        putchar('\n');
     }
 
     // ==================== 2. IFU 状态与停顿原因 ====================
-    const uint64_t ifu_fetch_total = perf.ifu_fetch_ok_cnt + perf.ifu_stall_ar_cycles + perf.ifu_stall_r_cycles;
-    const uint64_t ifu_backend_tot = perf.ifu_stall_backend_alu_cycles + perf.ifu_stall_backend_lsu_cycles;
+    const uint64_t ifu_fetch_total = perf.ifu_fetch_ok_cnt + perf.ifu_stall_ar_cycles +
+                                     perf.ifu_stall_r_cycles + perf.ifu_stall_backend_cycles;
     const uint64_t ifu_stall_tot   = total_cyc - perf.ifu_fetch_ok_cnt;
     const double   wait_r_p        = pct(perf.ifu_stall_r_cycles, total_cyc);
+    const double   backend_p       = pct(perf.ifu_stall_backend_cycles, total_cyc);
 
     char stall_badge[48];
     snprintf(stall_badge, sizeof(stall_badge), "未取指占比 %.2f%%", pct(ifu_stall_tot, total_cyc));
@@ -646,14 +631,21 @@ void perf_print(void) {
     print_ifu_row(C_GREEN, "取指成功 (R 通道握手)",     perf.ifu_fetch_ok_cnt,             total_cyc);
     print_ifu_row(C_AMBER, "等待 AR 握手 (IFU_IDLE)",    perf.ifu_stall_ar_cycles,          total_cyc);
     print_ifu_row((wait_r_p >= 35.0) ? C_RED : C_AMBER,
-                           "等待 R 返回 (IFU_WAIT_R)",   perf.ifu_stall_r_cycles,           total_cyc);
-    print_ifu_row(C_STEEL, "后端执行阻塞 (ALU/非访存)",  perf.ifu_stall_backend_alu_cycles, total_cyc);
-    print_ifu_row(C_AMBER, "后端访存阻塞 (LSU 读/写)",   perf.ifu_stall_backend_lsu_cycles, total_cyc);
+                           "等 icache 返回 (无 rvalid)", perf.ifu_stall_r_cycles,           total_cyc);
+    print_ifu_row((backend_p >= 35.0) ? C_RED : C_STEEL,
+                           "被后端反压 (有 rvalid)",     perf.ifu_stall_backend_cycles,     total_cyc);
+    print_ifu_count_row(C_GREEN, "有效送出 (未冲刷)",   perf.ifu_pass_cnt, perf.ifu_fetch_ok_cnt);
+    print_ifu_count_row(C_RED,   "冲刷丢弃预取 (Drop)", perf.ifu_drop_cnt, perf.ifu_fetch_ok_cnt);
 
     printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
-    printf("  " C_LABEL "阶段汇总    " C_TEXT "取指阶段 " C_TITLE "%.2f%%"
-           C_RULE "   │   " C_TEXT "后端阶段 " C_AMBER "%.2f%%" C_RESET "\n",
-           pct(ifu_fetch_total, total_cyc), pct(ifu_backend_tot, total_cyc));
+    printf("  " C_LABEL "阶段汇总    " C_TEXT "取指握手 " C_TITLE "%.2f%%"
+           C_RULE "   │   " C_TEXT "等AR " C_MUTED "%.2f%%"
+           C_RULE "   │   " C_TEXT "等R " C_AMBER "%.2f%%"
+           C_RULE "   │   " C_TEXT "反压 " C_RED "%.2f%%" C_RESET "\n",
+           pct(perf.ifu_fetch_ok_cnt, total_cyc),
+           pct(perf.ifu_stall_ar_cycles, total_cyc),
+           pct(perf.ifu_stall_r_cycles, total_cyc),
+           pct(perf.ifu_stall_backend_cycles, total_cyc));
 
     // ==================== 3. LSU 访存延迟统计 ====================
     const uint64_t load_tot_cyc  = perf.lsu_load_start_cycles  + perf.lsu_load_bus_cycles;
@@ -725,7 +717,6 @@ void perf_print(void) {
     // ==================== 5. iCache 性能统计 ====================
     const uint64_t ic_cacheable_cnt = perf.icache_hit_cnt + perf.icache_miss_cnt;
     const uint64_t ic_total_cnt     = ic_cacheable_cnt + perf.icache_bypass_cnt;
-    const uint64_t ic_total_cyc     = perf.icache_hit_cycles + perf.icache_miss_cycles + perf.icache_bypass_cycles;
     const double   ic_hit_rate      = pct(perf.icache_hit_cnt, ic_cacheable_cnt);
     const double   ic_miss_rate     = pct(perf.icache_miss_cnt, ic_cacheable_cnt);
     const double   ic_hit_time      = safe_div(perf.icache_hit_cycles, perf.icache_hit_cnt);
@@ -823,35 +814,33 @@ void perf_print(void) {
     }
 
     // ==================== 6. 计数器一致性自检 ====================
-    const uint64_t sum_ifu_cyc  = ifu_fetch_total + ifu_backend_tot;
-    const uint64_t inflight_cyc = perf.cur_fetch_cycles + perf.cur_exec_cycles;
+    const int64_t ifu_delta = (int64_t)perf.ifu_fetch_ok_cnt
+                            - (int64_t)total_inst
+                            - (int64_t)perf.ifu_drop_cnt;
     const bool chk_inst   = (sum_cat_inst == total_inst) &&
-                            (perf.ifu_fetch_ok_cnt == total_inst || perf.ifu_fetch_ok_cnt == total_inst + 1);
+                            (ifu_delta >= -1 && ifu_delta <= 1);
     const bool chk_exu    = (perf.exu_done_cnt == total_inst);
     const bool chk_lsu    = (perf.inst_cnt[CAT_LOAD]  == perf.lsu_load_cnt) &&
                             (perf.inst_cnt[CAT_STORE] == perf.lsu_store_cnt);
-    const bool chk_ifu    = (sum_ifu_cyc == total_cyc);
-    const bool chk_cyc    = (sum_cat_cyc + inflight_cyc == total_cyc);
-    const bool chk_lsu_c  = (perf.inst_exec_cycles[CAT_LOAD]  == load_tot_cyc) &&
-                            (perf.inst_exec_cycles[CAT_STORE] == store_tot_cyc);
+    const bool chk_ifu    = (ifu_fetch_total == total_cyc);
     const bool chk_icache = (ic_total_cnt == 0) ||
-                            (ic_total_cnt == perf.ifu_fetch_ok_cnt && ic_total_cyc == ifu_fetch_total);
+                            (ic_total_cnt == perf.ifu_fetch_ok_cnt);
     const int pass_cnt = (int)chk_inst + (int)chk_exu + (int)chk_lsu +
-                         (int)chk_ifu + (int)chk_cyc + (int)chk_lsu_c + (int)chk_icache;
+                         (int)chk_ifu + (int)chk_icache;
 
     char chk_badge[48];
-    snprintf(chk_badge, sizeof(chk_badge), "%s %d/7", (pass_cnt == 7) ? "全部通过" : "存在异常", pass_cnt);
+    snprintf(chk_badge, sizeof(chk_badge), "%s %d/5", (pass_cnt == 5) ? "全部通过" : "存在异常", pass_cnt);
 
     putchar('\n');
     print_lpad(C_SEC, "▸ 6. 计数器一致性自检", 58);
-    print_rpad((pass_cnt == 7) ? C_GREEN : C_RED, chk_badge, 22);putchar('\n');
+    print_rpad((pass_cnt == 5) ? C_GREEN : C_RED, chk_badge, 22);putchar('\n');
     printf("  "); print_repeat(C_RULE, "─", 78); putchar('\n');
 
     printf("  %s%s%s ", chk_inst ? C_GREEN : C_RED, chk_inst ? "✓" : "✗", C_RESET);
     print_lpad(C_TEXT, "指令计数", 10);
-    printf(C_MUTED "分类=%s · 提交=%s · IFU=%s (末条 ebreak 差值 %+" PRId64 ")" C_RESET "\n",
+    printf(C_MUTED "分类=%s · 提交=%s · IFU=%s (有效=%s, 丢弃=%s, 差值 %+" PRId64 ")" C_RESET "\n",
            fmt_u64(sum_cat_inst), fmt_u64(total_inst), fmt_u64(perf.ifu_fetch_ok_cnt),
-           (int64_t)perf.ifu_fetch_ok_cnt - (int64_t)total_inst);
+           fmt_u64(perf.ifu_pass_cnt), fmt_u64(perf.ifu_drop_cnt), ifu_delta);
 
     printf("  %s%s%s ", chk_exu ? C_GREEN : C_RED, chk_exu ? "✓" : "✗", C_RESET);
     print_lpad(C_TEXT, "EXU 计数", 10);
@@ -867,24 +856,12 @@ void perf_print(void) {
     printf("  %s%s%s ", chk_ifu ? C_GREEN : C_RED, chk_ifu ? "✓" : "✗", C_RESET);
     print_lpad(C_TEXT, "IFU 周期", 10);
     printf(C_MUTED "状态之和=%s vs 总周期=%s" C_RESET "\n",
-           fmt_u64(sum_ifu_cyc), fmt_u64(total_cyc));
-
-    printf("  %s%s%s ", chk_cyc ? C_GREEN : C_RED, chk_cyc ? "✓" : "✗", C_RESET);
-    print_lpad(C_TEXT, "分类周期", 10);
-    printf(C_MUTED "分类=%s + 在途=%s vs 总周期=%s" C_RESET "\n",
-           fmt_u64(sum_cat_cyc), fmt_u64(inflight_cyc), fmt_u64(total_cyc));
-
-    printf("  %s%s%s ", chk_lsu_c ? C_GREEN : C_RED, chk_lsu_c ? "✓" : "✗", C_RESET);
-    print_lpad(C_TEXT, "LSU 周期", 10);
-    printf(C_MUTED "译码执行(读=%s, 写=%s) vs LSU(读=%s, 写=%s)" C_RESET "\n",
-           fmt_u64(perf.inst_exec_cycles[CAT_LOAD]), fmt_u64(perf.inst_exec_cycles[CAT_STORE]),
-           fmt_u64(load_tot_cyc), fmt_u64(store_tot_cyc));
+           fmt_u64(ifu_fetch_total), fmt_u64(total_cyc));
 
     printf("  %s%s%s ", chk_icache ? C_GREEN : C_RED, chk_icache ? "✓" : "✗", C_RESET);
     print_lpad(C_TEXT, "iCache 计数", 10);
-    printf(C_MUTED "访问=%s (周期=%s) vs IFU=%s (周期=%s)" C_RESET "\n",
-           fmt_u64(ic_total_cnt), fmt_u64(ic_total_cyc),
-           fmt_u64(perf.ifu_fetch_ok_cnt), fmt_u64(ifu_fetch_total));
+    printf(C_MUTED "访问次数=%s vs IFU 取指=%s" C_RESET "\n",
+           fmt_u64(ic_total_cnt), fmt_u64(perf.ifu_fetch_ok_cnt));
 
     print_repeat(C_ACCENT, "━", kReportWidth); putchar('\n');
 }

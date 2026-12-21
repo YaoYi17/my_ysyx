@@ -7,9 +7,6 @@ module ifu(
     input clk,
     input rst,
 
-    // 仅供 perf_ifu_tick 统计提交，不参与 IFU 控制
-    input         inst_done,
-
     output [31:0] ifu_pc,
     output [31:0] ifu_inst,
     output ifu_fault,
@@ -147,8 +144,8 @@ module ifu(
                 {31'b0, state},
                 arvalid && arready,
                 rvalid && rready,
-                inst_done,
-                ifu_inst,
+                drop_resp || flush,
+                rvalid,
                 pc_reg
             );
         end

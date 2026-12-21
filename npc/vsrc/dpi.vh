@@ -19,8 +19,8 @@ import "DPI-C" function void perf_ifu_tick(
     input int state,
     input bit ar_fire,
     input bit r_fire,
-    input bit inst_done,
-    input int inst,
+    input bit is_drop,
+    input bit rvalid,
     input int pc
 );
 
