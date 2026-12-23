@@ -637,7 +637,7 @@ module ysyx_25110285(
     );
 
     // ---- 访存 (MEMU) ----
-    memu ysyx_25110285_lsu(
+    lsu ysyx_25110285_lsu(
         .clk               (clock),
         .rst               (reset),
 
