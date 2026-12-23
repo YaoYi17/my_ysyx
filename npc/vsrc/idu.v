@@ -287,7 +287,7 @@ module idu(
                 //pc_src       = 1'b1;
                 //alu_in1      = if_id_pc;
                 //alu_in2      = j_imm;
-                if_jal       = 1'b1;
+                is_jal       = 1'b1;
                 alu_src1_sel = `SRC1_PC;
                 alu_src2_sel = `SRC2_IMM;
                 imm          = j_imm;
