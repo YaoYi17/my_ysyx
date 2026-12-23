@@ -115,12 +115,12 @@ module wbu(
     end
 
     always @(*) begin
-        case(wb_src)
-            `WB_ALU:final_wb_data = alu_res;
-            `WB_PC :final_wb_data = pc_plus4;
-            `WB_MEM:final_wb_data = mem_rdata;
-            `WB_CSR:final_wb_data = csr_rdata; // rd = 旧 CSR 值
-            default:final_wb_data = alu_res;
+        case (wb_src_r)
+            `WB_ALU: final_wb_data = wb_alu_res;
+            `WB_PC : final_wb_data = wb_pc_plus4_r;
+            `WB_MEM: final_wb_data = wb_mem_rdata_r;
+            `WB_CSR: final_wb_data = wb_csr_rdata_r;
+            default: final_wb_data = wb_alu_res;
         endcase
     end
     
