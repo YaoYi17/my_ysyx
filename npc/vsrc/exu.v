@@ -29,9 +29,9 @@ module exu(
 
     input         in_reg_write_en,
     input  [1:0]  in_wb_src,
-    input         in_mem_read_en,
-    input         in_mem_write_en,
-    input  [2:0]  in_mem_type,
+    input         in_ls_read_en,
+    input         in_ls_write_en,
+    input  [2:0]  in_ls_type,
 
     input  [11:0] in_csr_addr,
     input         in_csr_write_en,
@@ -55,9 +55,9 @@ module exu(
 
     output reg        ex_reg_write_en,
     output reg [1:0]  ex_wb_src,
-    output            ex_mem_write_en,
-    output reg        ex_mem_read_en,
-    output reg [2:0]  ex_mem_type,
+    output reg        ex_ls_write_en,
+    output reg        ex_ls_read_en,
+    output reg [2:0]  ex_ls_type,
 
     output reg [11:0] ex_csr_addr,
     output reg        ex_csr_write_en,
@@ -116,9 +116,9 @@ module exu(
 
             ex_reg_write_en    <= 1'b0;
             ex_wb_src          <= `WB_ALU;
-            ex_mem_write_en    <= 1'b0;
-            ex_mem_read_en     <= 1'b0;
-            ex_mem_type        <= 3'b0;
+            ex_ls_write_en    <= 1'b0;
+            ex_ls_read_en     <= 1'b0;
+            ex_ls_type        <= 3'b0;
 
             ex_csr_addr        <= 12'b0;
             ex_csr_write_en    <= 1'b0;
@@ -149,9 +149,9 @@ module exu(
 
             ex_reg_write_en    <= in_reg_write_en;
             ex_wb_src          <= in_wb_src;
-            ex_mem_write_en    <= in_mem_write_en;
-            ex_mem_read_en     <= in_mem_read_en;
-            ex_mem_type        <= in_mem_type;
+            ex_ls_write_en    <= in_ls_write_en;
+            ex_ls_read_en     <= in_ls_read_en;
+            ex_ls_type        <= in_ls_type;
 
             ex_csr_addr        <= in_csr_addr;
             ex_csr_write_en    <= in_csr_write_en;
