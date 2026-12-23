@@ -3,7 +3,8 @@
 module csr(
     input clk,
     input rst,
-    input [11:0] csr_addr,
+    input [11:0] csr_raddr,
+    input [11:0] csr_waddr,
     input csr_write_en,
     input exc_taken,
     input[31:0] exc_cause,
@@ -37,14 +38,14 @@ module csr(
     //assign intr_taken = inst_valid && timer_irq && r_mie[7] && r_mstatus[3] && !ecall_taken && !mret_taken && !csr_write_en;
 
     // CSR 读
-    assign csr_rdata =  (csr_addr == `CSR_MCYCLE) ? mcycle[31:0] :
-                        (csr_addr == `CSR_MCYCLEH)? mcycle[63:32] :
-                        (csr_addr == `CSR_MVENDORID)? 32'h79737978 :
-                        (csr_addr == `CSR_MARCHID)? 32'h0150be98 :
-                        (csr_addr == `CSR_MTVEC) ? r_mtvec :
-                        (csr_addr == `CSR_MEPC)  ? r_mepc  :
-                        (csr_addr == `CSR_MCAUSE)? r_mcause:
-                        (csr_addr == `CSR_MSTATUS)? r_mstatus:
+    assign csr_rdata =  (csr_raddr == `CSR_MCYCLE) ? mcycle[31:0] :
+                        (csr_raddr == `CSR_MCYCLEH)? mcycle[63:32] :
+                        (csr_raddr == `CSR_MVENDORID)? 32'h79737978 :
+                        (csr_raddr == `CSR_MARCHID)? 32'h0150be98 :
+                        (csr_raddr == `CSR_MTVEC) ? r_mtvec :
+                        (csr_raddr == `CSR_MEPC)  ? r_mepc  :
+                        (csr_raddr == `CSR_MCAUSE)? r_mcause:
+                        (csr_raddr == `CSR_MSTATUS)? r_mstatus:
                         32'b0;
 
     // CSR 写
@@ -72,7 +73,7 @@ module csr(
                 end else if (mret_taken) begin
                     r_mstatus <= {r_mstatus[31:13], 2'b00, r_mstatus[10:8], 1'b1, r_mstatus[6:4], r_mstatus[7], r_mstatus[2:0]}; // 恢复 mstatus
                 end else if (csr_write_en) begin
-                    case (csr_addr)
+                    case (csr_waddr)
                         `CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
                         `CSR_MCYCLEH: mcycle[63:32] <= alu_res;
                         `CSR_MTVEC: r_mtvec <= alu_res;
