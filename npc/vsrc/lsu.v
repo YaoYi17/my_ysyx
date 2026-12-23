@@ -2,80 +2,210 @@
 `include "dpi.vh"
 
 module lsu(
-    input clk,
-    input rst,
-    input [31:0] addr,
-    input [31:0] wdata_in,
-    input [2:0] mem_type, //0:word, 1:half, 2:byte
-    input mem_we,
-    input mem_re,
+    input         clk,
+    input         rst,
 
-    input exec_valid,
-    output lsu_done,
+    // ---- 标准流水握手 ----
+    input         in_valid,
+    output        in_ready,
+    output        out_valid,    // mem_valid_r && lsu_done（可传往 WBU）
+    input         out_ready,
+    input         flush,
+    output        mem_valid,    // mem_valid_r（给 ID 冒险检测用）
 
-    output load_fault,
-    output store_fault,
+    // ---- 来自 EXU ----
+    input  [31:0] in_pc,
+    input  [31:0] in_inst,
+    input         in_ifu_fault,
+    input  [31:0] in_alu_res,
+    input  [31:0] in_rs2_data,
+    input  [3:0]  in_rd_addr,
+    input         in_pc_src,
 
+    input         in_reg_write_en,
+    input  [1:0]  in_wb_src,
+    input         in_mem_write_en,
+    input         in_mem_read_en,
+    input  [2:0]  in_mem_type,
+
+    input  [11:0] in_csr_addr,
+    input         in_csr_write_en,
+    input  [31:0] in_csr_rdata,
+
+    input         in_ebreak_taken,
+    input         in_ecall_taken,
+    input         in_mret_taken,
+    input         in_fence_i_taken,
+
+    // ---- 发往 WBU ----
+    output reg [31:0] mem_pc,
+    output reg [31:0] mem_inst,
+    output reg        mem_ifu_fault,
+    output reg [31:0] mem_alu_res,
+    output reg [3:0]  mem_rd_addr,
+    output reg        mem_pc_src,
+
+    output reg        mem_reg_write_en,
+    output reg [1:0]  mem_wb_src,
     output reg [31:0] mem_rdata,
+    output            mem_load_fault,
+    output            mem_store_fault,
+    output            mem_is_mmio,
 
-//ar读地址
+    output reg [11:0] mem_csr_addr,
+    output reg        mem_csr_write_en,
+    output reg [31:0] mem_csr_rdata,
+
+    output reg        mem_ebreak_taken,
+    output reg        mem_ecall_taken,
+    output reg        mem_mret_taken,
+    output reg        mem_fence_i_taken,
+
+    // ---- AXI4 接口 ----
     output [31:0] araddr,
     output        arvalid,
     input         arready,
 
-//r读数据
-    input [31:0]  rdata,
+    input  [31:0] rdata,
     input  [1:0]  rresp,
     input         rvalid,
     output        rready,
 
-//aw写地址
     output [31:0] awaddr,
     output        awvalid,
     input         awready,
 
-//w写数据
     output reg [31:0] wdata,
     output reg [3:0]  wstrb,
     output        wvalid,
     input         wready,
 
-//b写响应
     input  [1:0]  bresp,
     input         bvalid,
     output        bready,
 
-    output [2:0] arsize,
-    output [2:0] awsize
+    output [2:0]  arsize,
+    output [2:0]  awsize
 );
-    //wire [31:0] raw_rdata = mem_re ? pmem_read(addr) : 32'b0;
+
+    // EX/MEM 流水级寄存器 
+    reg        mem_valid_r;
+    reg [31:0] mem_rs2_data_r;
+    reg        mem_we_r;
+    reg        mem_re_r;
+    reg [2:0]  mem_type_r;
+
+    wire lsu_done;
+    wire ready_go = lsu_done;
+
+    assign mem_valid = mem_valid_r;
+    assign in_ready  = !rst && (!mem_valid_r || (ready_go && out_ready));
+    assign out_valid = mem_valid_r && ready_go;
+    wire   pipe_en   = in_valid && in_ready;
+
+    always @(posedge clk) begin
+        if (rst || flush) begin
+            mem_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            mem_valid_r <= in_valid;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            mem_pc            <= 32'b0;
+            mem_inst          <= 32'h0000_0013;
+            mem_ifu_fault     <= 1'b0;
+            mem_alu_res       <= 32'b0;
+            mem_rs2_data_r    <= 32'b0;
+            mem_rd_addr       <= 4'b0;
+            mem_pc_src        <= 1'b0;
+
+            mem_reg_write_en  <= 1'b0;
+            mem_wb_src        <= `WB_ALU;
+            mem_we_r          <= 1'b0;
+            mem_re_r          <= 1'b0;
+            mem_type_r        <= 3'b0;
+
+            mem_csr_addr      <= 12'b0;
+            mem_csr_write_en  <= 1'b0;
+            mem_csr_rdata     <= 32'b0;
+
+            mem_ebreak_taken  <= 1'b0;
+            mem_ecall_taken   <= 1'b0;
+            mem_mret_taken    <= 1'b0;
+            mem_fence_i_taken <= 1'b0;
+        end else if (pipe_en) begin
+            mem_pc            <= in_pc;
+            mem_inst          <= in_inst;
+            mem_ifu_fault     <= in_ifu_fault;
+            mem_alu_res       <= in_alu_res;
+            mem_rs2_data_r    <= in_rs2_data;
+            mem_rd_addr       <= in_rd_addr;
+            mem_pc_src        <= in_pc_src;
+
+            mem_reg_write_en  <= in_reg_write_en;
+            mem_wb_src        <= in_wb_src;
+            mem_we_r          <= in_mem_write_en;
+            mem_re_r          <= in_mem_read_en;
+            mem_type_r        <= in_mem_type;
+
+            mem_csr_addr      <= in_csr_addr;
+            mem_csr_write_en  <= in_csr_write_en;
+            mem_csr_rdata     <= in_csr_rdata;
+
+            mem_ebreak_taken  <= in_ebreak_taken;
+            mem_ecall_taken   <= in_ecall_taken;
+            mem_mret_taken    <= in_mret_taken;
+            mem_fence_i_taken <= in_fence_i_taken;
+        end
+    end
+
+
+    wire [31:0] addr       = mem_alu_res;
+    wire [31:0] wdata_in   = mem_rs2_data_r;
+    wire [2:0]  mem_type   = mem_type_r;
+    wire        mem_we     = mem_we_r;
+    wire        mem_re     = mem_re_r;
+    wire        exec_valid = mem_valid_r;
+
+`ifdef NPC_SIM
+    wire mem_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
+                            (addr < 32'h8000_0000) || (addr >= 32'h8800_0000);
+`else
+    wire mem_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
+                            ((addr & 32'hffff_fffc) == 32'h1000_0000) ||
+                            ((addr & 32'hff00_0000) == 32'h2100_0000);
+`endif
+    assign mem_is_mmio = (mem_re || mem_we) && mem_addr_is_mmio;
+
 
     wire [2:0] req_size = (mem_type == `MEM_TYPE_BYTE || mem_type == `MEM_TYPE_BYTE_U) ? 3'b000 :
                           (mem_type == `MEM_TYPE_HALF || mem_type == `MEM_TYPE_HALF_U) ? 3'b001 : 3'b010;
 
     assign arsize = req_size;
     assign awsize = req_size;
-    
+
     wire [31:0] raw_rdata = rdata;
 
     always @(*) begin
-        reg [15: 0] half_data;
-        reg [7: 0] byte_data;
+        reg [15:0] half_data;
+        reg [7:0]  byte_data;
         mem_rdata = raw_rdata;
         half_data = 16'b0;
         byte_data = 8'b0;
 
-        case(mem_type)
+        case (mem_type)
             `MEM_TYPE_WORD: mem_rdata = raw_rdata;
 
-            `MEM_TYPE_HALF,`MEM_TYPE_HALF_U: begin
+            `MEM_TYPE_HALF, `MEM_TYPE_HALF_U: begin
                 half_data = addr[1] ? raw_rdata[31:16] : raw_rdata[15:0];
                 mem_rdata = (mem_type == `MEM_TYPE_HALF)
                           ? {{16{half_data[15]}}, half_data}
                           : {16'b0, half_data};
             end
-            `MEM_TYPE_BYTE,`MEM_TYPE_BYTE_U: begin
-                case(addr[1:0])
+            `MEM_TYPE_BYTE, `MEM_TYPE_BYTE_U: begin
+                case (addr[1:0])
                     2'b00: byte_data = raw_rdata[7:0];
                     2'b01: byte_data = raw_rdata[15:8];
                     2'b10: byte_data = raw_rdata[23:16];
@@ -91,14 +221,11 @@ module lsu(
         endcase
     end
 
-    // 写内存：生成掩码和数据
-    //reg [3:0]  wmask;
-    //reg [31:0] wdata;
     always @(*) begin
         wstrb = 4'b0000;
         wdata = 32'd0;
         if (mem_we) begin
-            case(mem_type)
+            case (mem_type)
                 `MEM_TYPE_WORD: begin
                     wstrb = 4'b1111;
                     wdata = wdata_in;
@@ -111,36 +238,11 @@ module lsu(
                     wstrb = 4'b0001 << addr[1:0];
                     wdata = {4{wdata_in[7:0]}};
                 end
-                default:;
+                default: ;
             endcase
         end
     end
-/*
-    // 写内存
-    `ifdef SYNTHESIS
-        wire [31:0] raw_rdata;
-        sram dmem(
-            .clk(clk),
-            .rst(rst),
-            .raddr(addr[9:2]),
-            .rdata(raw_rdata),
-            .wen(mem_we),
-            .waddr(addr[9:2]),
-            .wdata(wdata),
-            .wmask(wstrb)
-        );
-    `else
-        assign raw_rdata = (mem_re && inst_valid) ? pmem_read(addr) : 32'b0;
-        always @(posedge clk) begin
-            if (!rst) begin
-                if(mem_we && inst_valid)
-                    pmem_write(addr, wdata, {4'b0, wstrb});
-                if((mem_we || mem_re) && inst_valid)
-                    trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0,mem_type});
-            end
-        end
-    `endif
-*/
+
     localparam LSU_IDLE      = 3'd0;
     localparam LSU_READ_AR   = 3'd1;
     localparam LSU_READ_R    = 3'd2;
@@ -166,18 +268,18 @@ module lsu(
     wire r_fire  = rvalid && rready;
     wire ar_fire = arvalid && arready;
 
-    assign load_fault  = (lsu_state == LSU_READ_R)  && r_fire && (rresp != 2'b00) ;
-    assign store_fault = (lsu_state == LSU_WRITE_B) && b_fire && (bresp != 2'b00) ;
+    assign mem_load_fault  = (lsu_state == LSU_READ_R)  && r_fire && (rresp != 2'b00);
+    assign mem_store_fault = (lsu_state == LSU_WRITE_B) && b_fire && (bresp != 2'b00);
 
-    assign lsu_done = (lsu_state == LSU_IDLE) ? (exec_valid && !mem_re && !mem_we) :
-                      (lsu_state == LSU_READ_R) ? r_fire :
+    assign lsu_done = (lsu_state == LSU_IDLE)    ? (exec_valid && !mem_re && !mem_we) :
+                      (lsu_state == LSU_READ_R)  ? r_fire :
                       (lsu_state == LSU_WRITE_B) ? b_fire : 1'b0;
 
     always @(posedge clk) begin
         if (rst) begin
             lsu_state <= LSU_IDLE;
-            aw_done <= 1'b0;
-            w_done <= 1'b0;
+            aw_done   <= 1'b0;
+            w_done    <= 1'b0;
         end else begin
             case (lsu_state)
                 LSU_IDLE: begin
@@ -185,8 +287,8 @@ module lsu(
                         if (mem_re) begin
                             lsu_state <= LSU_READ_AR;
                         end else if (mem_we) begin
-                            aw_done <= 1'b0;
-                            w_done <= 1'b0;
+                            aw_done   <= 1'b0;
+                            w_done    <= 1'b0;
                             lsu_state <= LSU_WRITE_REQ;
                         end
                     end
@@ -209,8 +311,8 @@ module lsu(
                         w_done <= 1'b1;
                     end
                     if ((aw_done || aw_fire) && (w_done || w_fire)) begin
-                        aw_done <= 1'b0;
-                        w_done <= 1'b0;
+                        aw_done   <= 1'b0;
+                        w_done    <= 1'b0;
                         lsu_state <= LSU_WRITE_B;
                     end
                 end
@@ -224,28 +326,28 @@ module lsu(
         end
     end
 
-    `ifndef SYNTHESIS
-        always @(posedge clk) begin
-            if (!rst) begin
-                if (r_fire && (rresp != 2'b00))
-                    $display("\033[1;31m[Access Fault] LSU load error at addr = 0x%08x, rresp = %b\033[0m", addr, rresp);
-                if (b_fire && (bresp != 2'b00))
-                    $display("\033[1;31m[Access Fault] LSU store error at addr = 0x%08x, bresp = %b\033[0m", addr, bresp);
-                if ((mem_we || mem_re) && lsu_done) begin
-                    trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0, mem_type});
-                end
-                perf_lsu_tick(
-                    {29'b0, lsu_state},
-                    exec_valid,
-                    mem_re,
-                    mem_we,
-                    r_fire,
-                    b_fire,
-                    addr
-                );
+`ifndef SYNTHESIS
+    always @(posedge clk) begin
+        if (!rst) begin
+            if (r_fire && (rresp != 2'b00))
+                $display("\033[1;31m[Access Fault] LSU load error at addr = 0x%08x, rresp = %b\033[0m", addr, rresp);
+            if (b_fire && (bresp != 2'b00))
+                $display("\033[1;31m[Access Fault] LSU store error at addr = 0x%08x, bresp = %b\033[0m", addr, bresp);
+            if ((mem_we || mem_re) && lsu_done) begin
+                trace_mem(mem_we, addr, mem_we ? wdata : mem_rdata, {29'b0, mem_type});
             end
+            perf_lsu_tick(
+                {29'b0, lsu_state},
+                exec_valid,
+                mem_re,
+                mem_we,
+                r_fire,
+                b_fire,
+                addr
+            );
         end
-    `endif
+    end
+`endif
 
     wire _unused_ok = &{1'b0, rresp, bresp};
 

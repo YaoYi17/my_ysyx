@@ -5,20 +5,35 @@ module idu(
     input  rst,
     input  clk,
 
-    input  lsu_done,
+    //input  lsu_done,
     input  [31:0] ifu_pc,
     input  [31:0] ifu_inst,
     input  ifu_fault,
-    input  in_if_id_valid,
-    output in_if_id_ready,
-    output id_valid,
+    input  in_valid,
+    output in_ready,
+    output out_valid,
     output [31:0] id_pc,
     output [31:0] id_inst,
     output id_ifu_fault,
     output reg ebreak_taken,
 
-    input  [31:0] rs1_data,
-    input  [31:0] rs2_data,
+    input out_ready,
+    input flush,
+
+    input hazard_stall,
+
+    output reg [31:0] imm,
+    output reg [1:0]  alu_src1_sel,
+    output reg        alu_src2_sel,
+    output reg        is_branch,
+    output reg        is_jal,
+    output reg        is_jalr,
+    output     [2:0]  branch_funct3,
+    output reg        rs1_used,
+    output reg        rs2_used,
+
+    //input  [31:0] rs1_data,
+    //input  [31:0] rs2_data,
 
     output [3:0]  rs1_addr, 
     output [3:0]  rs2_addr,
@@ -26,9 +41,9 @@ module idu(
     //output reg [31:0] imm,
     output reg [3:0]  alu_op,
     output reg        reg_write_en,
-    output reg [31:0] alu_in1,
-    output reg [31:0] alu_in2,
-    output reg        pc_src,
+    //output reg [31:0] alu_in1,
+    //output reg [31:0] alu_in2,
+    //output reg        pc_src,
     output reg [1:0]  wb_src,         // 0: ALU, 1: PC+4, 2: MEM
     output reg        mem_write_en,
     output reg        mem_read_en,
@@ -45,47 +60,45 @@ module idu(
     output reg [2:0]  csr_funct3
 );
 
-    localparam  IF_ID_IDLE = 1'b0;
-    localparam  IF_ID_FULL = 1'b1;
+    //localparam  IF_ID_IDLE = 1'b0;
+    //localparam  IF_ID_FULL = 1'b1;
+    //reg state;
 
-    reg state;
     reg [31:0] if_id_inst;
     reg [31:0] if_id_pc;
-    reg if_id_ifu_fault;
+    reg        if_id_ifu_fault;
+    reg        id_valid_r;
 
-    assign id_valid = (state == IF_ID_FULL);
-    assign id_pc = if_id_pc;
-    assign id_inst = if_id_inst;
+    wire ready_go = !hazard_stall;
+    wire pipe_en;
+
+    assign branch_funct3 = if_id_inst[14:12];
+
+    assign in_ready  = !rst && (!id_valid_r || (ready_go && out_ready));
+    assign out_valid = id_valid_r && ready_go;
+    assign pipe_en   = in_valid && in_ready;
+
+    assign id_pc        = if_id_pc;
+    assign id_inst      = if_id_inst;
     assign id_ifu_fault = if_id_ifu_fault;
 
-    assign in_if_id_ready = !rst && (state == IF_ID_IDLE);
+    always @(posedge clk) begin
+        if (rst || flush) begin
+            id_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            id_valid_r <= in_valid;
+        end
+    end
 
     always @(posedge clk) begin
-        if (rst) begin
-            state <= IF_ID_IDLE;
-            if_id_inst <= 32'h0000_0013;
-            if_id_pc <= 32'b0;
+        if(rst) begin
+            if_id_inst      <= 32'h0000_0013;
+            if_id_pc        <= 32'b0;
             if_id_ifu_fault <= 1'b0;
-        end else begin
-            case (state)
-                IF_ID_IDLE: begin
-                    if (in_if_id_valid && in_if_id_ready) begin
-                        if_id_pc <= ifu_pc;
-                        if_id_ifu_fault <= ifu_fault;
-                        state <= IF_ID_FULL;
-                        if_id_inst <= ifu_inst;
-                    end
-                end
-                IF_ID_FULL: begin
-                    if (lsu_done) begin
-                        state <= IF_ID_IDLE;
-                    end
-                end
-                default: begin
-                    state <= IF_ID_IDLE;
-                    if_id_inst <= 32'h0000_0013;
-                end
-            endcase
+        end else if (pipe_en) begin
+            if_id_pc        <= ifu_pc;
+            if_id_inst      <= ifu_inst;
+            if_id_ifu_fault <= ifu_fault;
         end
     end
 
@@ -94,7 +107,6 @@ module idu(
     wire [6:0] funct7 = if_id_inst[31:25];
     wire [2:0] funct3 = if_id_inst[14:12];
     wire [5:0] funct6 = if_id_inst[31:26];
-    reg [31:0] imm;
 
     assign rs1_addr = if_id_inst[18:15];
     assign rs2_addr = if_id_inst[23:20];
@@ -110,11 +122,19 @@ module idu(
 
         fence_i_taken  = 1'b0;
 
+        alu_src1_sel = `SRC1_RS1;
+        alu_src2_sel = `SRC2_RS2;
+        is_branch     = 1'b0;
+        is_jal        = 1'b0;
+        is_jalr       = 1'b0;
+        rs1_used      = 1'b0;
+        rs2_used      = 1'b0;
+
         imm            = 32'b0;
         alu_op         = `ALU_OP_ADD; 
-        alu_in1        = 32'b0;
-        alu_in2        = 32'b0;
-        pc_src         = 1'b0;
+        //alu_in1        = 32'b0;
+        //alu_in2        = 32'b0;
+        //pc_src         = 1'b0;
         wb_src         = `WB_ALU;
         reg_write_en   = 1'b0;
         mem_write_en   = 1'b0;
@@ -140,18 +160,21 @@ module idu(
             `OP_I_IMM:begin 
                 imm = i_imm;
                 reg_write_en = 1'b1;
-                alu_in1 = rs1_data;
+                //alu_in1 = rs1_data;
+                alu_src1_sel = `SRC1_RS1;
+                alu_src2_sel = `SRC2_IMM;
+                rs1_used     = 1'b1;
                 case(funct3)
-                    `F3_ADDI:begin alu_in2 = imm;                      alu_op = `ALU_OP_ADD;end
-                    `F3_XORI:begin alu_in2 = imm;                      alu_op = `ALU_OP_XOR;end
-                    `F3_ANDI:begin alu_in2 = imm;                      alu_op = `ALU_OP_AND;end
-                    `F3_ORI :begin alu_in2 = imm;                      alu_op = `ALU_OP_OR ;end
-                    `F3_SLLI:begin alu_in2 = {27'b0,if_id_inst[24:20]};alu_op = `ALU_OP_SLL;end
-                    `F3_SLTI:begin alu_in2 = imm;                      alu_op = `ALU_OP_SLT;end
-                    `F3_SLTIU:begin alu_in2 = imm;                     alu_op = `ALU_OP_SLTU;end
+                    `F3_ADDI :begin alu_op = `ALU_OP_ADD ;end
+                    `F3_XORI :begin alu_op = `ALU_OP_XOR ;end
+                    `F3_ANDI :begin alu_op = `ALU_OP_AND ;end
+                    `F3_ORI  :begin alu_op = `ALU_OP_OR  ;end
+                    `F3_SLTI :begin alu_op = `ALU_OP_SLT ;end
+                    `F3_SLTIU:begin alu_op = `ALU_OP_SLTU;end
+                    `F3_SLLI:  begin imm = {27'b0, if_id_inst[24:20]}; alu_op = `ALU_OP_SLL; end
                     `F3_SR:case(funct6)
-                        `F6_SRAI:begin alu_in2 = {27'b0,if_id_inst[24:20]};alu_op = `ALU_OP_SRA;end
-                        `F6_SRLI:begin alu_in2 = {27'b0,if_id_inst[24:20]};alu_op = `ALU_OP_SRL;end
+                        `F6_SRAI:begin imm = {27'b0,if_id_inst[24:20]}; alu_op = `ALU_OP_SRA;end
+                        `F6_SRLI:begin imm = {27'b0,if_id_inst[24:20]}; alu_op = `ALU_OP_SRL;end
                         default:;
                         endcase
                     default:;
@@ -160,8 +183,12 @@ module idu(
             `OP_I_LOAD:begin
                 reg_write_en = 1'b1;
                 mem_read_en  = 1'b1;
-                alu_in1      = rs1_data;
-                alu_in2      = i_imm;
+                //alu_in1      = rs1_data;
+                //alu_in2      = i_imm;
+                alu_src1_sel = `SRC1_RS1;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = i_imm;
+                rs1_used     = 1'b1;
                 alu_op       = `ALU_OP_ADD;
                 wb_src       = `WB_MEM;
                 case(funct3)
@@ -173,23 +200,30 @@ module idu(
                     default:;
                 endcase
             end
+            
             `OP_I_JALR:begin 
-                case(funct3)
-                    `F3_JALR:begin
-                        reg_write_en = 1'b1;
-                        pc_src       = 1'b1;
-                        alu_in1      = rs1_data;
-                        alu_in2      = i_imm;
-                        alu_op       = `ALU_OP_ADD;
-                        wb_src       = `WB_PC;
+                if (funct3 == `F3_JALR) begin
+                    reg_write_en = 1'b1;
+                    //pc_src       = 1'b1;
+                    //alu_in1      = rs1_data;
+                    //alu_in2      = i_imm;
+                    is_jalr      = 1'b1;
+                    alu_src1_sel = `SRC1_RS1;
+                    alu_src2_sel = `SRC2_IMM;
+                    imm          = i_imm;
+                    rs1_used     = 1'b1;
+                    alu_op       = `ALU_OP_ADD;
+                    wb_src       = `WB_PC;
                     end
-                    default:;
-                endcase
             end
             `OP_R:begin
                 reg_write_en = 1'b1;
-                alu_in1      = rs1_data;
-                alu_in2      = rs2_data;
+                //alu_in1      = rs1_data;
+                //alu_in2      = rs2_data;
+                alu_src1_sel = `SRC1_RS1;
+                alu_src2_sel = `SRC2_RS2;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1;
                 case(funct3)
                     `F3_AND :alu_op = `ALU_OP_AND;
                     `F3_OR  :alu_op = `ALU_OP_OR;
@@ -215,8 +249,13 @@ module idu(
             end
             `OP_S:begin
                 mem_write_en = 1'b1;
-                alu_in1 = rs1_data;
-                alu_in2 = s_imm; 
+                //alu_in1 = rs1_data;
+                //alu_in2 = s_imm;
+                alu_src1_sel = `SRC1_RS1;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = s_imm;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1; 
                 alu_op = `ALU_OP_ADD;
                 case(funct3)
                     `F3_SB:mem_type = `MEM_TYPE_BYTE;
@@ -227,38 +266,44 @@ module idu(
             end
             `OP_U_LUI:begin
                 reg_write_en = 1'b1;
-                alu_in1      = u_imm;
-                alu_in2      = 32'b0;
+                //alu_in1      = u_imm;
+                //alu_in2      = 32'b0;
+                alu_src1_sel = `SRC1_ZERO;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = u_imm;
                 alu_op       = `ALU_OP_ADD;
             end
             `OP_U_AUIPC:begin
                 reg_write_en = 1'b1;
-                alu_in2      = u_imm;
-                alu_in1      = if_id_pc;
+                //alu_in2      = u_imm;
+                //alu_in1      = if_id_pc;
+                alu_src1_sel = `SRC1_PC;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = u_imm;  
                 alu_op       = `ALU_OP_ADD;
             end
             `OP_J:begin 
                 reg_write_en = 1'b1;
-                pc_src       = 1'b1;
-                alu_in1      = if_id_pc;
-                alu_in2      = j_imm;
+                //pc_src       = 1'b1;
+                //alu_in1      = if_id_pc;
+                //alu_in2      = j_imm;
+                is_jal       = 1'b1;
+                alu_src1_sel = `SRC1_PC;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = j_imm;
                 alu_op       = `ALU_OP_ADD;
                 wb_src       = `WB_PC;
             end
             `OP_B:begin
-                case(funct3)
-                    `F3_BEQ: if (rs1_data == rs2_data) pc_src = 1'b1;
-                    `F3_BNE: if (rs1_data != rs2_data) pc_src = 1'b1;
-                    `F3_BLT: if ($signed(rs1_data) < $signed(rs2_data)) pc_src = 1'b1;
-                    `F3_BGE: if ($signed(rs1_data) >= $signed(rs2_data)) pc_src = 1'b1;
-                    `F3_BLTU:if (rs1_data < rs2_data) pc_src = 1'b1;
-                    `F3_BGEU:if (rs1_data >= rs2_data) pc_src = 1'b1;
-                    default: ;
-                endcase
-                alu_in1 = if_id_pc;
-                alu_in2 = b_imm;
-                alu_op = `ALU_OP_ADD;
+                is_branch    = 1'b1;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1;
+                alu_src1_sel = `SRC1_PC;
+                alu_src2_sel = `SRC2_IMM;
+                imm          = b_imm;
+                alu_op       = `ALU_OP_ADD;
             end
+
             `OP_SYSEMTE:begin
                 if(if_id_inst == 32'h00100073) begin //ebreak
                     ebreak_taken = 1'b1;
@@ -276,7 +321,9 @@ module idu(
                     csr_funct3   = funct3;
                     csr_write_en = (funct3 == `F3_CSRRW) || (funct3 == `F3_CSRRWI) || (if_id_inst[19:15] != 5'b0);
                     reg_write_en = 1'b1;
-                    alu_in1      = rs1_data;
+                    //alu_in1      = rs1_data;
+                    alu_src1_sel = `SRC1_RS1;
+                    rs1_used     = 1'b1;
                     alu_op       = `ALU_OP_OR;
                     wb_src       = `WB_CSR;
                 end
