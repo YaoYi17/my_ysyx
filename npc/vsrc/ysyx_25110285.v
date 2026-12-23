@@ -419,8 +419,9 @@ module ysyx_25110285(
         .arsize         (ifu_arsize),
         .awsize         (ifu_awsize),
 
-        .in_valid (if_to_id_valid),
-        .in_ready (if_to_id_ready),
+        .out_valid (if_to_id_valid),
+        .out_ready (if_to_id_ready),
+
         .flush          (flush),
         .redirect_pc    (redirect_pc)
     );
@@ -439,9 +440,6 @@ module ysyx_25110285(
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),
-        .in_if_id_valid (in_if_id_valid),
-        .in_if_id_ready (in_if_id_ready),
-        .id_valid       (id_valid),
         .id_pc          (id_pc),
         .id_inst        (id_inst),
         .id_ifu_fault   (id_ifu_fault),

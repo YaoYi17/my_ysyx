@@ -11,7 +11,7 @@ module idu(
     input  ifu_fault,
     input  in_valid,
     output in_ready,
-    output id_valid,
+    output out_valid,
     output [31:0] id_pc,
     output [31:0] id_inst,
     output id_ifu_fault,
@@ -58,6 +58,7 @@ module idu(
     reg        id_valid_r;
 
     wire ready_go = 1'b1;
+    wire pipe_en;
 
     assign in_ready  = !rst && (!id_valid_r || (ready_go && out_ready));
     assign out_valid = id_valid_r && ready_go;
