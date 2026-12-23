@@ -76,8 +76,8 @@ module ysyx_25110285(
     wire [31:0] ifu_pc;
     wire [31:0] ifu_inst;
     wire        ifu_fault;
-    wire        in_if_id_valid;
-    wire        in_if_id_ready;
+    wire        if_to_id_valid;
+    wire        if_to_id_ready;
 
     // ---- ID/后端信号 (IDU -> 后端) ----
     wire        id_valid;
@@ -419,8 +419,8 @@ module ysyx_25110285(
         .arsize         (ifu_arsize),
         .awsize         (ifu_awsize),
 
-        .in_if_id_valid (in_if_id_valid),
-        .in_if_id_ready (in_if_id_ready),
+        .in_valid (if_to_id_valid),
+        .in_ready (if_to_id_ready),
         .flush          (flush),
         .redirect_pc    (redirect_pc)
     );
@@ -429,7 +429,13 @@ module ysyx_25110285(
     idu ysyx_25110285_idu(
         .rst            (reset),
         .clk            (clock),
-        .lsu_done       (lsu_done),
+
+        .in_valid       (if_to_id_valid),
+        .in_ready       (if_to_id_ready),
+        .out_valid      (id_valid),
+        .out_ready      (lsu_done),
+        .flush          (flush),
+
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),

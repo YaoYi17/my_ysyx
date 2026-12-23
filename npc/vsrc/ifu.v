@@ -41,8 +41,8 @@ module ifu(
     output [2:0] arsize,
     output [2:0] awsize,
 
-    output in_if_id_valid,
-    input  in_if_id_ready,
+    output out_valid,
+    input  out_ready,
 
     input flush,
     input [31:0]redirect_pc
@@ -74,9 +74,9 @@ module ifu(
 
     assign araddr   = pc_reg;
     assign arvalid  = !rst && (state == IFU_IDLE);
-    assign rready   = !rst && (state == IFU_BUSY) && (in_if_id_ready  || drop_resp || flush);
+    assign rready   = !rst && (state == IFU_BUSY) && (out_ready  || drop_resp || flush);
     wire   get_inst = !rst && (state == IFU_BUSY) && rvalid;
-    assign in_if_id_valid = get_inst && !drop_resp && !flush;
+    assign out_valid = get_inst && !drop_resp && !flush;
 
     wire [31:0] pc_plus4 = pc_reg + 32'd4;
 

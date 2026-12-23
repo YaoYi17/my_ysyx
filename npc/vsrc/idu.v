@@ -5,17 +5,20 @@ module idu(
     input  rst,
     input  clk,
 
-    input  lsu_done,
+    //input  lsu_done,
     input  [31:0] ifu_pc,
     input  [31:0] ifu_inst,
     input  ifu_fault,
-    input  in_if_id_valid,
-    output in_if_id_ready,
+    input  in_valid,
+    output in_ready,
     output id_valid,
     output [31:0] id_pc,
     output [31:0] id_inst,
     output id_ifu_fault,
     output reg ebreak_taken,
+
+    input out_ready,
+    input flush,
 
     input  [31:0] rs1_data,
     input  [31:0] rs2_data,
@@ -45,47 +48,42 @@ module idu(
     output reg [2:0]  csr_funct3
 );
 
-    localparam  IF_ID_IDLE = 1'b0;
-    localparam  IF_ID_FULL = 1'b1;
+    //localparam  IF_ID_IDLE = 1'b0;
+    //localparam  IF_ID_FULL = 1'b1;
+    //reg state;
 
-    reg state;
     reg [31:0] if_id_inst;
     reg [31:0] if_id_pc;
-    reg if_id_ifu_fault;
+    reg        if_id_ifu_fault;
+    reg        id_valid_r,
 
-    assign id_valid = (state == IF_ID_FULL);
-    assign id_pc = if_id_pc;
-    assign id_inst = if_id_inst;
+    wire ready_go = 1'b1;
+
+    assign in_ready  = !rst && (!id_valid_r || (ready_go && out_ready));
+    assign out_valid = id_valid_r && ready_go;
+    assign pipe_en   = in_valid && in_ready;
+
+    assign id_pc        = if_id_pc;
+    assign id_inst      = if_id_inst;
     assign id_ifu_fault = if_id_ifu_fault;
 
-    assign in_if_id_ready = !rst && (state == IF_ID_IDLE);
+    always @(posedge clk) begin
+        if (rst || flush) begin
+            id_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            id_valid_r <= in_valid;
+        end
+    end
 
     always @(posedge clk) begin
-        if (rst) begin
-            state <= IF_ID_IDLE;
-            if_id_inst <= 32'h0000_0013;
-            if_id_pc <= 32'b0;
+        if(rst) begin
+            if_id_inst      <= 32'h0000_0013;
+            if_id_pc        <= 32'b0;
             if_id_ifu_fault <= 1'b0;
-        end else begin
-            case (state)
-                IF_ID_IDLE: begin
-                    if (in_if_id_valid && in_if_id_ready) begin
-                        if_id_pc <= ifu_pc;
-                        if_id_ifu_fault <= ifu_fault;
-                        state <= IF_ID_FULL;
-                        if_id_inst <= ifu_inst;
-                    end
-                end
-                IF_ID_FULL: begin
-                    if (lsu_done) begin
-                        state <= IF_ID_IDLE;
-                    end
-                end
-                default: begin
-                    state <= IF_ID_IDLE;
-                    if_id_inst <= 32'h0000_0013;
-                end
-            endcase
+        end else if (pipe_en) begin
+            if_id_pc        <= ifu_pc;
+            if_id_inst      <= ifu_inst;
+            if_id_ifu_fault <= ifu_fault;
         end
     end
 
