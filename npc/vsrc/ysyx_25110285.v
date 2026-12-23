@@ -642,8 +642,8 @@ module ysyx_25110285(
         .rst               (reset),
 
         .in_valid          (ex_to_mem_valid),
-        .in_ready          (mem_to_wb_ready),
-        .out_valid         (mem_out_valid),
+        .in_ready          (ex_to_mem_ready),
+        .out_valid         (mem_to_wb_valid),
         .out_ready         (mem_to_wb_ready),
         .flush             (flush),
         .mem_valid         (mem_valid),
