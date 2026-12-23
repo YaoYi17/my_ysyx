@@ -642,9 +642,9 @@ module ysyx_25110285(
         .rst               (reset),
 
         .in_valid          (ex_to_mem_valid),
-        .in_ready          (ex_to_mem_ready),
+        .in_ready          (mem_to_wb_ready),
         .out_valid         (mem_out_valid),
-        .out_ready         (1'b1),
+        .out_ready         (mem_to_wb_ready),
         .flush             (flush),
         .mem_valid         (mem_valid),
 
@@ -683,6 +683,7 @@ module ysyx_25110285(
         .mem_rdata         (mem_rdata),
         .mem_load_fault    (load_fault),
         .mem_store_fault   (store_fault),
+        .mem_is_mmio       (mem_is_mmio),
 
         .mem_csr_addr      (mem_csr_addr),
         .mem_csr_write_en  (mem_csr_write_en),
