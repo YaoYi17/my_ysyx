@@ -45,9 +45,9 @@ module idu(
     //output reg [31:0] alu_in2,
     //output reg        pc_src,
     output reg [1:0]  wb_src,         // 0: ALU, 1: PC+4, 2: MEM
-    output reg        mem_write_en,
-    output reg        mem_read_en,
-    output reg [2:0]  mem_type,       // 0: word, 1: half, 2: byte
+    output reg        ls_write_en,
+    output reg        ls_read_en,
+    output reg [2:0]  ls_type,       // 0: word, 1: half, 2: byte
 
     output reg [11:0] csr_addr,
     output reg        csr_write_en,
@@ -137,9 +137,9 @@ module idu(
         //pc_src         = 1'b0;
         wb_src         = `WB_ALU;
         reg_write_en   = 1'b0;
-        mem_write_en   = 1'b0;
-        mem_read_en    = 1'b0;
-        mem_type       = 3'b0;
+        ls_write_en   = 1'b0;
+        ls_read_en    = 1'b0;
+        ls_type       = 3'b0;
 
         csr_addr       = 12'b0;
         csr_write_en   = 1'b0;
@@ -182,7 +182,7 @@ module idu(
             end
             `OP_I_LOAD:begin
                 reg_write_en = 1'b1;
-                mem_read_en  = 1'b1;
+                ls_read_en  = 1'b1;
                 //alu_in1      = rs1_data;
                 //alu_in2      = i_imm;
                 alu_src1_sel = `SRC1_RS1;
@@ -192,11 +192,11 @@ module idu(
                 alu_op       = `ALU_OP_ADD;
                 wb_src       = `WB_MEM;
                 case(funct3)
-                    `F3_LB : mem_type = `MEM_TYPE_BYTE;
-                    `F3_LH : mem_type = `MEM_TYPE_HALF;
-                    `F3_LW : mem_type = `MEM_TYPE_WORD;
-                    `F3_LBU: mem_type = `MEM_TYPE_BYTE_U;
-                    `F3_LHU: mem_type = `MEM_TYPE_HALF_U;
+                    `F3_LB : ls_type = `MEM_TYPE_BYTE;
+                    `F3_LH : ls_type = `MEM_TYPE_HALF;
+                    `F3_LW : ls_type = `MEM_TYPE_WORD;
+                    `F3_LBU: ls_type = `MEM_TYPE_BYTE_U;
+                    `F3_LHU: ls_type = `MEM_TYPE_HALF_U;
                     default:;
                 endcase
             end
@@ -248,7 +248,7 @@ module idu(
                 endcase
             end
             `OP_S:begin
-                mem_write_en = 1'b1;
+                ls_write_en = 1'b1;
                 //alu_in1 = rs1_data;
                 //alu_in2 = s_imm;
                 alu_src1_sel = `SRC1_RS1;
@@ -258,9 +258,9 @@ module idu(
                 rs2_used     = 1'b1; 
                 alu_op = `ALU_OP_ADD;
                 case(funct3)
-                    `F3_SB:mem_type = `MEM_TYPE_BYTE;
-                    `F3_SH:mem_type = `MEM_TYPE_HALF;
-                    `F3_SW:mem_type = `MEM_TYPE_WORD;
+                    `F3_SB:ls_type = `MEM_TYPE_BYTE;
+                    `F3_SH:ls_type = `MEM_TYPE_HALF;
+                    `F3_SW:ls_type = `MEM_TYPE_WORD;
                     default:;
                 endcase
             end

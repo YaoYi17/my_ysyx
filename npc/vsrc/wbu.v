@@ -8,7 +8,7 @@ module wbu(
     output        in_ready,
     output        out_valid, 
 
-    // ---- 来自 MEMU ----
+    // ---- 来自 LSU ----
     input  [31:0] in_pc,
     input  [31:0] in_inst,
     input  [31:0] in_next_pc,
@@ -16,7 +16,7 @@ module wbu(
 
     input  [1:0]  in_wb_src,
     input  [31:0] in_alu_res,
-    input  [31:0] in_mem_rdata,
+    input  [31:0] in_ls_rdata,
     input  [31:0] in_csr_rdata,
     input  [3:0]  in_rd_addr,
     input         in_reg_write_en,
@@ -53,7 +53,7 @@ module wbu(
     reg        wb_valid_r;
     reg [1:0]  wb_src_r;
     reg [31:0] wb_pc_plus4_r;
-    reg [31:0] wb_mem_rdata_r;
+    reg [31:0] wb_ls_rdata_r;
     reg [31:0] wb_csr_rdata_r;
 
     assign in_ready  = !rst;          // ready_go=1 && out_ready=1
@@ -77,7 +77,7 @@ module wbu(
 
             wb_src_r        <= `WB_ALU;
             wb_alu_res      <= 32'b0;
-            wb_mem_rdata_r  <= 32'b0;
+            wb_ls_rdata_r  <= 32'b0;
             wb_csr_rdata_r  <= 32'b0;
             wb_rd_addr      <= 4'b0;
             wb_reg_write_en <= 1'b0;
@@ -98,7 +98,7 @@ module wbu(
 
             wb_src_r        <= in_wb_src;
             wb_alu_res      <= in_alu_res;
-            wb_mem_rdata_r  <= in_mem_rdata;
+            wb_ls_rdata_r  <= in_ls_rdata;
             wb_csr_rdata_r  <= in_csr_rdata;
             wb_rd_addr      <= in_rd_addr;
             wb_reg_write_en <= in_reg_write_en;
@@ -118,7 +118,7 @@ module wbu(
         case (wb_src_r)
             `WB_ALU: final_wb_data = wb_alu_res;
             `WB_PC : final_wb_data = wb_pc_plus4_r;
-            `WB_MEM: final_wb_data = wb_mem_rdata_r;
+            `WB_MEM: final_wb_data = wb_ls_rdata_r;
             `WB_CSR: final_wb_data = wb_csr_rdata_r;
             default: final_wb_data = wb_alu_res;
         endcase
