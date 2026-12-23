@@ -69,6 +69,7 @@ module ysyx_25110285(
     output [3:0]  io_slave_rid
 
 );
+
     wire lsu_done;
     wire inst_done;
 
@@ -79,15 +80,70 @@ module ysyx_25110285(
     wire        if_to_id_valid;
     wire        if_to_id_ready;
 
-    // ---- ID/后端信号 (IDU -> 后端) ----
-    wire        id_valid;
+    // ---- ID 级信号 (IDU -> EXU) ----
+    wire        id_to_ex_valid;
+    wire        id_to_ex_ready;
     wire [31:0] id_pc;
     wire [31:0] id_inst;
     wire        id_ifu_fault;
-    wire        ebreak_taken;
-    wire        fence_i_taken;
 
-    assign inst_done = id_valid && lsu_done;
+    wire [3:0]  id_rs1_addr, id_rs2_addr, id_rd_addr;
+    wire [31:0] id_rs1_data, id_rs2_data;
+    wire [31:0] id_imm;
+    wire [3:0]  id_alu_op;
+    wire [1:0]  id_alu_src1_sel;
+    wire        id_alu_src2_sel;
+    wire        id_is_branch, id_is_jal, id_is_jalr;
+    wire [2:0]  id_branch_funct3;
+    wire        id_rs1_used, id_rs2_used;
+
+    wire        id_reg_write_en;
+    wire [1:0]  id_wb_src;
+    wire        id_mem_we, id_mem_re;
+    wire [2:0]  id_mem_type;
+
+    wire [11:0] id_csr_addr;
+    wire        id_csr_write_en;
+    wire [2:0]  id_csr_funct3;
+
+    wire        id_ebreak_taken;
+    wire        id_ecall_taken;
+    wire        id_mret_taken;
+    wire        id_fence_i_taken;
+
+    // ---- EX / 后端提交级信号 (EXU -> LSU/CSR/WBU) ----
+    wire        ex_valid;
+    wire [31:0] ex_pc;
+    wire [31:0] ex_inst;
+    wire        ex_ifu_fault;
+
+    wire [31:0] ex_alu_res;
+    wire [31:0] ex_rs2_data;
+    wire [3:0]  ex_rd_addr;
+    wire        ex_pc_src;
+
+    wire        ex_reg_write_en;
+    wire [1:0]  ex_wb_src;
+    wire        ex_mem_we, ex_mem_re;
+    wire [2:0]  ex_mem_type;
+
+    wire [11:0] ex_csr_addr;
+    wire        ex_csr_write_en;
+    wire [2:0]  ex_csr_funct3;
+
+    wire        ex_ebreak_taken;
+    wire        ex_ecall_taken;
+    wire        ex_mret_taken;
+    wire        ex_fence_i_taken;
+
+    // ---- ID 级数据冒险 Stall 检测 ----
+    wire ex_writes_rd    = ex_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
+    wire raw_rs1         = id_rs1_used && (id_rs1_addr == ex_rd_addr);
+    wire raw_rs2         = id_rs2_used && (id_rs2_addr == ex_rd_addr);
+    wire id_hazard_stall = (ex_writes_rd && (raw_rs1 || raw_rs2)) ||
+                           (ex_valid && ex_csr_write_en);
+
+    assign inst_done = ex_valid && lsu_done;
 
     `ifndef SYNTHESIS
         wire [31:0] gpr [15:0];
@@ -97,40 +153,23 @@ module ysyx_25110285(
     wire [2:0] lsu_arsize, lsu_awsize;
     wire [2:0] s_arsize, s_awsize;
 
-    //reg  [31:0] pc_reg;
-    wire [3:0]  rs1_addr, rs2_addr, rd_addr;
-    wire [31:0] rs1_data, rs2_data; //imm;
-    wire [31:0] alu_in1, alu_in2, alu_res;
-    wire [3:0]  alu_op;
-    wire        reg_write_en;
-    wire        pc_src; //1 跳转 , 0 PC+4
-    wire [1:0]  wb_src; //1 写回 PC+4 , 0 写回 ALU 结果
-
-    wire [11:0] csr_addr;
-    wire        csr_write_en;
-
-    wire        ecall_taken;
-    wire        mret_taken;
-    wire [2:0]  csr_funct3;
+    wire [31:0] csr_rdata;
+    wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
 
     wire load_fault, store_fault;
-    wire exc_taken = id_ifu_fault || load_fault || store_fault || ecall_taken;
-    wire [31:0] exc_cause = id_ifu_fault ? 32'd1    :
-                            ecall_taken  ? 32'd11 :
-                            load_fault   ? 32'd5  : 32'd7;
+    wire exc_taken = ex_ifu_fault || load_fault || store_fault || ex_ecall_taken;
+    wire [31:0] exc_cause = ex_ifu_fault   ? 32'd1  :
+                            ex_ecall_taken ? 32'd11 :
+                            load_fault     ? 32'd5  : 32'd7;
 
-    wire        mem_we;
-    wire [2:0]  mem_type; //0:word, 1:half, 2:byte
-    wire        mem_re;
-
-    // ----PC logic (后端提交级)----
-    wire [31:0] pc_plus4    = id_pc + 4;
-    wire [31:0] jalr_target = alu_res & 32'hfffffffe;
-    wire [31:0] commit_next_pc = exc_taken  ? csr_mtvec :
-                                 mret_taken ? csr_mepc  :
-                                 pc_src     ? jalr_target :
-                                              pc_plus4;
-    wire        flush       = inst_done && (exc_taken || mret_taken || pc_src || fence_i_taken);
+    // ---- PC logic (后端提交级) ----
+    wire [31:0] pc_plus4       = ex_pc + 4;
+    wire [31:0] jalr_target    = ex_alu_res & 32'hfffffffe;
+    wire [31:0] commit_next_pc = exc_taken     ? csr_mtvec   :
+                                 ex_mret_taken ? csr_mepc    :
+                                 ex_pc_src     ? jalr_target :
+                                                 pc_plus4;
+    wire        flush       = inst_done && (exc_taken || ex_mret_taken || ex_pc_src || ex_fence_i_taken);
     wire [31:0] redirect_pc = commit_next_pc;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
@@ -212,7 +251,7 @@ module ysyx_25110285(
         .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
 
-        .fence_i_flush(inst_done && fence_i_taken),
+        .fence_i_flush(inst_done && ex_fence_i_taken),
 
         .clk         (clock),
         .rst         (reset),
@@ -433,9 +472,10 @@ module ysyx_25110285(
 
         .in_valid       (if_to_id_valid),
         .in_ready       (if_to_id_ready),
-        .out_valid      (id_valid),
-        .out_ready      (lsu_done),
+        .out_valid      (id_to_ex_valid),
+        .out_ready      (id_to_ex_ready),
         .flush          (flush),
+        .hazard_stall   (id_hazard_stall),
 
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
@@ -443,54 +483,114 @@ module ysyx_25110285(
         .id_pc          (id_pc),
         .id_inst        (id_inst),
         .id_ifu_fault   (id_ifu_fault),
-        .ebreak_taken   (ebreak_taken),
 
-        .fence_i_taken  (fence_i_taken),
-        .rs1_data       (rs1_data),
-        .rs2_data       (rs2_data),
-        .rs1_addr       (rs1_addr),
-        .rs2_addr       (rs2_addr),
-        .rd_addr        (rd_addr),
-        //.imm(imm),
-        .alu_op         (alu_op),
-        .reg_write_en   (reg_write_en),
-        .alu_in1        (alu_in1),
-        .alu_in2        (alu_in2),
-        .pc_src         (pc_src),
-        .wb_src         (wb_src),
-        .mem_write_en   (mem_we),
-        .mem_read_en    (mem_re),
-        .mem_type       (mem_type),
-        .csr_addr       (csr_addr),
-        .csr_write_en   (csr_write_en),
-        .ecall_taken    (ecall_taken),
-        .mret_taken     (mret_taken),
-        .csr_funct3     (csr_funct3)
+        .imm            (id_imm),
+        .alu_src1_sel   (id_alu_src1_sel),
+        .alu_src2_sel   (id_alu_src2_sel),
+        .is_branch      (id_is_branch),
+        .is_jal         (id_is_jal),
+        .is_jalr        (id_is_jalr),
+        .branch_funct3  (id_branch_funct3),
+        .rs1_used       (id_rs1_used),
+        .rs2_used       (id_rs2_used),
+
+        .rs1_addr       (id_rs1_addr),
+        .rs2_addr       (id_rs2_addr),
+        .rd_addr        (id_rd_addr),
+        .alu_op         (id_alu_op),
+        .reg_write_en   (id_reg_write_en),
+        .wb_src         (id_wb_src),
+        .mem_write_en   (id_mem_we),
+        .mem_read_en    (id_mem_re),
+        .mem_type       (id_mem_type),
+        .csr_addr       (id_csr_addr),
+        .csr_write_en   (id_csr_write_en),
+        .csr_funct3     (id_csr_funct3),
+        .ebreak_taken   (id_ebreak_taken),
+        .ecall_taken    (id_ecall_taken),
+        .mret_taken     (id_mret_taken),
+        .fence_i_taken  (id_fence_i_taken)
     );
 
 
-    // ---- ALU in2 覆盖(CSR 指令时用 csr_rdata 代替) ----
-    wire is_csrrw = (csr_funct3 == `F3_CSRRW) && (wb_src == `WB_CSR);
-    wire [31:0] alu_in2_actual = is_csrrw ? 32'b0: (wb_src == `WB_CSR) ? csr_rdata : alu_in2;
+   // ---- 执行 (EXU，内部含 ID/EX 寄存器 + ALU + 分支判断) ----
+    exu ysyx_25110285_exu(
+        .clk              (clock),
+        .rst              (reset),
 
-    // ---- 执行 (ALU) ----
-    alu ysyx_25110285_alu(
-        .alu_in1(alu_in1),
-        .alu_in2(alu_in2_actual),
-        .alu_op(alu_op),
-        .alu_res(alu_res)
+        .in_valid         (id_to_ex_valid),
+        .in_ready         (id_to_ex_ready),
+        .out_valid        (ex_valid),
+        .out_ready        (lsu_done),
+        .flush            (flush),
+
+        .in_pc            (id_pc),
+        .in_inst          (id_inst),
+        .in_ifu_fault     (id_ifu_fault),
+        .in_rs1_data      (id_rs1_data),
+        .in_rs2_data      (id_rs2_data),
+        .in_imm           (id_imm),
+        .in_rd_addr       (id_rd_addr),
+
+        .in_alu_op        (id_alu_op),
+        .in_alu_src1_sel  (id_alu_src1_sel),
+        .in_alu_src2_sel  (id_alu_src2_sel),
+        .in_is_branch     (id_is_branch),
+        .in_is_jal        (id_is_jal),
+        .in_is_jalr       (id_is_jalr),
+        .in_branch_funct3 (id_branch_funct3),
+
+        .in_reg_write_en  (id_reg_write_en),
+        .in_wb_src        (id_wb_src),
+        .in_mem_read_en   (id_mem_re),
+        .in_mem_write_en  (id_mem_we),
+        .in_mem_type      (id_mem_type),
+
+        .in_csr_addr      (id_csr_addr),
+        .in_csr_write_en  (id_csr_write_en),
+        .in_csr_funct3    (id_csr_funct3),
+
+        .in_ebreak_taken  (id_ebreak_taken),
+        .in_ecall_taken   (id_ecall_taken),
+        .in_mret_taken    (id_mret_taken),
+        .in_fence_i_taken (id_fence_i_taken),
+
+        .csr_rdata        (csr_rdata),
+
+        .ex_pc            (ex_pc),
+        .ex_inst          (ex_inst),
+        .ex_ifu_fault     (ex_ifu_fault),
+        .ex_alu_res       (ex_alu_res),
+        .ex_rs2_data      (ex_rs2_data),
+        .ex_rd_addr       (ex_rd_addr),
+        .ex_pc_src        (ex_pc_src),
+
+        .ex_reg_write_en  (ex_reg_write_en),
+        .ex_wb_src        (ex_wb_src),
+        .ex_mem_write_en  (ex_mem_we),
+        .ex_mem_read_en   (ex_mem_re),
+        .ex_mem_type      (ex_mem_type),
+
+        .ex_csr_addr      (ex_csr_addr),
+        .ex_csr_write_en  (ex_csr_write_en),
+        .ex_csr_funct3    (ex_csr_funct3),
+
+        .ex_ebreak_taken  (ex_ebreak_taken),
+        .ex_ecall_taken   (ex_ecall_taken),
+        .ex_mret_taken    (ex_mret_taken),
+        .ex_fence_i_taken (ex_fence_i_taken)
     );
  
     wire [31:0] mem_rdata;
     lsu ysyx_25110285_lsu(
         .clk        (clock),
         .rst        (reset),
-        .addr       (alu_res),
-        .wdata_in   (rs2_data),
-        .mem_type   (mem_type),
-        .mem_we     (mem_we),
-        .mem_re     (mem_re),
-        .exec_valid (id_valid),
+        .addr       (ex_alu_res),
+        .wdata_in   (ex_rs2_data),
+        .mem_type   (ex_mem_type),
+        .mem_we     (ex_mem_we),
+        .mem_re     (ex_mem_re),
+        .exec_valid (ex_valid),
         .lsu_done   (lsu_done),
         .mem_rdata  (mem_rdata),
         .araddr     (lsu_araddr),
@@ -517,54 +617,47 @@ module ysyx_25110285(
     );
 
     // ---- CSR ----
-    wire [31:0] csr_rdata;
-    wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
-
     csr ysyx_25110285_csr(
-        .clk(clock),
-        .rst(reset),
-        .csr_addr(csr_addr),
-        .csr_write_en(csr_write_en),
-        .exc_taken(exc_taken),
-        .exc_cause(exc_cause),
-        .mret_taken(mret_taken),
-        .pc(id_pc),
-        .alu_res(alu_res),
-
-        .inst_valid(inst_done),
-
-        .csr_rdata(csr_rdata),
-        .csr_mtvec(csr_mtvec),
-        .csr_mepc(csr_mepc),
-        .csr_mcause(csr_mcause),
-        .csr_mstatus(csr_mstatus)
-
+        .clk         (clock),
+        .rst         (reset),
+        .csr_addr    (ex_csr_addr),
+        .csr_write_en(ex_csr_write_en),
+        .exc_taken   (exc_taken),
+        .exc_cause   (exc_cause),
+        .mret_taken  (ex_mret_taken),
+        .pc          (ex_pc),
+        .alu_res     (ex_alu_res),
+        .inst_valid  (inst_done),
+        .csr_rdata   (csr_rdata),
+        .csr_mtvec   (csr_mtvec),
+        .csr_mepc    (csr_mepc),
+        .csr_mcause  (csr_mcause),
+        .csr_mstatus (csr_mstatus)
     );
 
     // ---- 写回 (WBU) ----
     wire [31:0] final_wb_data;
     wbu ysyx_25110285_wbu(
-        .wb_src(wb_src),
-        .alu_res(alu_res),
-        .pc_plus4(pc_plus4),
-        .mem_rdata(mem_rdata),
-        .csr_rdata(csr_rdata),
+        .wb_src       (ex_wb_src),
+        .alu_res      (ex_alu_res),
+        .pc_plus4     (pc_plus4),
+        .mem_rdata    (mem_rdata),
+        .csr_rdata    (csr_rdata),
         .final_wb_data(final_wb_data)
     );
 
+    // ---- 寄存器堆：读口在 ID 级，写口在 EX(提交) 级 ----
     RegisterFile ysyx_25110285_rf(
-        .clk(clock),
-        .rst(reset),
-        .wdata(final_wb_data),
-        .waddr(rd_addr),
-        .wen(reg_write_en && !exc_taken),
-        .raddr1(rs1_addr ),
-        .raddr2(rs2_addr),
-
+        .clk       (clock),
+        .rst       (reset),
+        .wdata     (final_wb_data),
+        .waddr     (ex_rd_addr),
+        .wen       (ex_reg_write_en && !exc_taken),
+        .raddr1    (id_rs1_addr),
+        .raddr2    (id_rs2_addr),
         .inst_valid(inst_done),
-
-        .rdata1(rs1_data),
-        .rdata2(rs2_data),
+        .rdata1    (id_rs1_data),
+        .rdata2    (id_rs2_data),
 
         `ifndef SYNTHESIS
             .gpr(gpr)
@@ -572,41 +665,41 @@ module ysyx_25110285(
     );
 
     // ---- Debug and Trace ----
-reg commit_valid_reg;
-reg [31:0] commit_dnpc_reg;
-always @(posedge clock) begin
-    if (reset) begin
-        commit_valid_reg <= 1'b0;
-        commit_dnpc_reg  <= `RESET_PC;
-    end else begin
-        commit_valid_reg <= inst_done;
-        if (inst_done) commit_dnpc_reg <= commit_next_pc;
-    end
-end
-
-`ifndef SYNTHESIS
-integer dbg_i;
-always @(posedge clock) begin
-    if (!reset && inst_done) begin
-        if (ebreak_taken) set_npc_state(0);
-        trace_inst(id_pc, id_inst, commit_next_pc);
-    end
-end
-
-always @(negedge clock) begin
-    if (reset) begin
-        dpi_sync_state(1'b0, `RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
-        for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
-            dpi_sync_gpr(dbg_i, 32'b0);
-    end else begin
-        dpi_sync_state(commit_valid_reg, commit_dnpc_reg, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
-        if (commit_valid_reg) begin
-            for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
-                dpi_sync_gpr(dbg_i, gpr[dbg_i]);
+    reg commit_valid_reg;
+    reg [31:0] commit_dnpc_reg;
+    always @(posedge clock) begin
+        if (reset) begin
+            commit_valid_reg <= 1'b0;
+            commit_dnpc_reg  <= `RESET_PC;
+        end else begin
+            commit_valid_reg <= inst_done;
+            if (inst_done) commit_dnpc_reg <= commit_next_pc;
         end
     end
-end
-`endif
+
+    `ifndef SYNTHESIS
+    integer dbg_i;
+    always @(posedge clock) begin
+        if (!reset && inst_done) begin
+            if (ex_ebreak_taken) set_npc_state(0);
+            trace_inst(ex_pc, ex_inst, commit_next_pc);
+        end
+    end
+
+    always @(negedge clock) begin
+        if (reset) begin
+            dpi_sync_state(1'b0, `RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
+            for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
+                dpi_sync_gpr(dbg_i, 32'b0);
+        end else begin
+            dpi_sync_state(commit_valid_reg, commit_dnpc_reg, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
+            if (commit_valid_reg) begin
+                for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
+                    dpi_sync_gpr(dbg_i, gpr[dbg_i]);
+            end
+        end
+    end
+    `endif
 
 wire _unused_ok = &{1'b0, io_interrupt, io_master_bid, io_master_rlast, io_master_rid,
                     io_slave_awvalid, io_slave_awaddr, io_slave_awid, io_slave_awlen,

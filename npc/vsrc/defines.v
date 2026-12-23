@@ -117,3 +117,10 @@
 
 `define CSR_MIE 12'h304
 `define CSR_MIP 12'h344
+
+`define SRC1_RS1  2'b00
+`define SRC1_PC   2'b01
+`define SRC1_ZERO 2'b10
+
+`define SRC2_RS2  1'b0
+`define SRC2_IMM  1'b1
