@@ -55,7 +55,7 @@ module idu(
     reg [31:0] if_id_inst;
     reg [31:0] if_id_pc;
     reg        if_id_ifu_fault;
-    reg        id_valid_r,
+    reg        id_valid_r;
 
     wire ready_go = 1'b1;
 
