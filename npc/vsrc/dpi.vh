@@ -43,6 +43,8 @@ import "DPI-C" function void perf_icache_tick(
     input int araddr
 );
 
+import "DPI-C" function void difftest_skip_mmio();
+
 `endif
 
 `endif

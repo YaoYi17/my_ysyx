@@ -116,7 +116,7 @@ module axi_bar #(
             endcase
         end
     end
-
+/*
     // 凡访问非 SRAM 区域（UART / CLINT 等 MMIO），统一通知 C++ 跳过本条指令的 DiffTest
     `ifndef SYNTHESIS
     import "DPI-C" function void difftest_skip_mmio();
@@ -132,7 +132,7 @@ module axi_bar #(
         end
     end
     `endif
-
+*/
     wire sel_s0_rd = !rst && (state == XBAR_BUSY) && !lock_write && (target_q == SEL_SOC);
     wire sel_s1_rd = !rst && (state == XBAR_BUSY) && !lock_write && (target_q == SEL_CLINT);
 

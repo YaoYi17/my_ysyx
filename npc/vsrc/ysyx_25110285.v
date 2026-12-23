@@ -135,9 +135,10 @@ module ysyx_25110285(
     wire        ex_mret_taken;
     wire        ex_fence_i_taken;
 
-    // ---- MEM / 后端提交级信号 (MEMU -> CSR/WBU) ----
+    // ---- MEM 级信号 (MEMU -> WBU) ----
     wire        mem_valid;
-    wire        mem_out_valid;
+    wire        mem_to_wb_valid;
+    wire        mem_to_wb_ready;
     wire [31:0] mem_pc;
     wire [31:0] mem_inst;
     wire        mem_ifu_fault;
@@ -149,6 +150,7 @@ module ysyx_25110285(
     wire [1:0]  mem_wb_src;
     wire [31:0] mem_rdata;
     wire        load_fault, store_fault;
+    wire        mem_is_mmio;
 
     wire [11:0] mem_csr_addr;
     wire        mem_csr_write_en;
@@ -159,21 +161,43 @@ module ysyx_25110285(
     wire        mem_mret_taken;
     wire        mem_fence_i_taken;
 
-    // ---- ID 级数据冒险 Stall 检测（检查 EX 和 MEM 两级）----
+    // ---- WB 级信号 (唯一提交级：WBU -> RF/CSR/DiffTest) ----
+    wire        wb_valid;
+    wire [31:0] wb_pc;
+    wire [31:0] wb_inst;
+    wire [31:0] wb_next_pc;
+    wire [31:0] wb_alu_res;
+    wire [3:0]  wb_rd_addr;
+    wire        wb_reg_write_en;
+    wire [31:0] final_wb_data;
+
+    wire [11:0] wb_csr_addr;
+    wire        wb_csr_write_en;
+    wire        wb_exc_taken;
+    wire [31:0] wb_exc_cause;
+    wire        wb_mret_taken;
+    wire        wb_ebreak_taken;
+    wire        wb_is_mmio;
+
+    // ---- ID 级数据冒险 Stall 检测（检查 EX、MEM、WB 三级）----
     wire ex_writes_rd  = ex_to_mem_valid && ex_reg_write_en  && (ex_rd_addr  != 4'b0);
     wire mem_writes_rd = mem_valid       && mem_reg_write_en && (mem_rd_addr != 4'b0);
+    wire wb_writes_rd  = wb_valid        && wb_reg_write_en  && (wb_rd_addr  != 4'b0);
 
     wire raw_ex  = ex_writes_rd  && ((id_rs1_used && (id_rs1_addr == ex_rd_addr))  ||
                                      (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
     wire raw_mem = mem_writes_rd && ((id_rs1_used && (id_rs1_addr == mem_rd_addr)) ||
                                      (id_rs2_used && (id_rs2_addr == mem_rd_addr)));
+    wire raw_wb  = wb_writes_rd  && ((id_rs1_used && (id_rs1_addr == wb_rd_addr))  ||
+                                     (id_rs2_used && (id_rs2_addr == wb_rd_addr)));
 
-    wire csr_hazard = (ex_to_mem_valid && (ex_csr_write_en  || ex_mret_taken)) ||
-                      (mem_valid       && (mem_csr_write_en || mem_mret_taken));
+    wire csr_hazard = (ex_to_mem_valid && (ex_csr_write_en  || ex_mret_taken))  ||
+                      (mem_valid       && (mem_csr_write_en || mem_mret_taken)) ||
+                      (wb_valid        && (wb_csr_write_en  || wb_mret_taken || wb_exc_taken));
 
-    wire id_hazard_stall = raw_ex || raw_mem || csr_hazard;
+    wire id_hazard_stall = raw_ex || raw_mem || raw_wb || csr_hazard;
 
-    assign inst_done = mem_out_valid;
+    assign inst_done = wb_valid;
 
     `ifndef SYNTHESIS
         wire [31:0] gpr [15:0];
@@ -186,20 +210,22 @@ module ysyx_25110285(
     wire [31:0] csr_rdata;
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
 
-    wire exc_taken = mem_ifu_fault || load_fault || store_fault || mem_ecall_taken;
-    wire [31:0] exc_cause = mem_ifu_fault   ? 32'd1  :
-                            mem_ecall_taken ? 32'd11 :
-                            load_fault      ? 32'd5  : 32'd7;
+    // ---- MEM 级统一异常 & 跳转 & Flush 逻辑----
+    wire        mem_fire      = mem_to_wb_valid && mem_to_wb_ready;
+    wire        mem_exc_taken = mem_ifu_fault || load_fault || store_fault || mem_ecall_taken;
+    wire [31:0] mem_exc_cause = mem_ifu_fault   ? 32'd1  :
+                                mem_ecall_taken ? 32'd11 :
+                                load_fault      ? 32'd5  : 32'd7;
 
-    // ---- PC logic (后端提交级：MEM) ----
-    wire [31:0] pc_plus4       = mem_pc + 4;
-    wire [31:0] jalr_target    = mem_alu_res & 32'hfffffffe;
-    wire [31:0] commit_next_pc = exc_taken      ? csr_mtvec   :
-                                 mem_mret_taken ? csr_mepc    :
-                                 mem_pc_src     ? jalr_target :
-                                                  pc_plus4;
-    wire        flush       = inst_done && (exc_taken || mem_mret_taken || mem_pc_src || mem_fence_i_taken);
-    wire [31:0] redirect_pc = commit_next_pc;
+    wire [31:0] mem_pc_plus4  = mem_pc + 4;
+    wire [31:0] mem_target    = mem_alu_res & 32'hfffffffe;
+    wire [31:0] mem_next_pc   = mem_exc_taken  ? csr_mtvec  :
+                                mem_mret_taken ? csr_mepc   :
+                                mem_pc_src     ? mem_target :
+                                                 mem_pc_plus4;
+
+    wire        flush       = mem_fire && (mem_exc_taken || mem_mret_taken || mem_pc_src || mem_fence_i_taken || mem_ebreak_taken);
+    wire [31:0] redirect_pc = mem_next_pc;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
     wire [31:0] ifu_araddr;
@@ -280,7 +306,7 @@ module ysyx_25110285(
         .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
 
-        .fence_i_flush(inst_done && mem_fence_i_taken),
+        .fence_i_flush(mem_fire && mem_fence_i_taken),
 
         .clk         (clock),
         .rst         (reset),
@@ -611,7 +637,7 @@ module ysyx_25110285(
     );
 
     // ---- 访存 (MEMU) ----
-    memu ysyx_25110285_memu(
+    memu ysyx_25110285_lsu(
         .clk               (clock),
         .rst               (reset),
 
@@ -688,18 +714,67 @@ module ysyx_25110285(
         .awsize            (lsu_awsize)
     );
 
-    // ---- CSR（读口在 EX 级，写口在 MEM 提交级）----
+    // ---- 写回 (WBU，内部含 MEM/WB 寄存器) ----
+    wbu ysyx_25110285_wbu(
+        .clk             (clock),
+        .rst             (reset),
+
+        .in_valid        (mem_to_wb_valid),
+        .in_ready        (mem_to_wb_ready),
+        .out_valid       (wb_valid),
+
+        .in_pc           (mem_pc),
+        .in_inst         (mem_inst),
+        .in_next_pc      (mem_next_pc),
+        .in_pc_plus4     (mem_pc_plus4),
+
+        .in_wb_src       (mem_wb_src),
+        .in_alu_res      (mem_alu_res),
+        .in_mem_rdata    (mem_rdata),
+        .in_csr_rdata    (mem_csr_rdata),
+        .in_rd_addr      (mem_rd_addr),
+        .in_reg_write_en (mem_reg_write_en),
+
+        .in_csr_addr     (mem_csr_addr),
+        .in_csr_write_en (mem_csr_write_en),
+        .in_exc_taken    (mem_exc_taken),
+        .in_exc_cause    (mem_exc_cause),
+        .in_mret_taken   (mem_mret_taken),
+
+        .in_ebreak_taken (mem_ebreak_taken),
+        .in_is_mmio      (mem_is_mmio),
+
+        .wb_pc           (wb_pc),
+        .wb_inst         (wb_inst),
+        .wb_next_pc      (wb_next_pc),
+
+        .wb_alu_res      (wb_alu_res),
+        .wb_rd_addr      (wb_rd_addr),
+        .wb_reg_write_en (wb_reg_write_en),
+        .final_wb_data   (final_wb_data),
+
+        .wb_csr_addr     (wb_csr_addr),
+        .wb_csr_write_en (wb_csr_write_en),
+        .wb_exc_taken    (wb_exc_taken),
+        .wb_exc_cause    (wb_exc_cause),
+        .wb_mret_taken   (wb_mret_taken),
+
+        .wb_ebreak_taken (wb_ebreak_taken),
+        .wb_is_mmio      (wb_is_mmio)
+    );
+
+    // ---- CSR（读口在 EX，写口在 WB）----
     csr ysyx_25110285_csr(
         .clk          (clock),
         .rst          (reset),
         .csr_raddr    (ex_csr_addr),
-        .csr_waddr    (mem_csr_addr),
-        .csr_write_en (mem_csr_write_en),
-        .exc_taken    (exc_taken),
-        .exc_cause    (exc_cause),
-        .mret_taken   (mem_mret_taken),
-        .pc           (mem_pc),
-        .alu_res      (mem_alu_res),
+        .csr_waddr    (wb_csr_addr),
+        .csr_write_en (wb_csr_write_en),
+        .exc_taken    (wb_exc_taken),
+        .exc_cause    (wb_exc_cause),
+        .mret_taken   (wb_mret_taken),
+        .pc           (wb_pc),
+        .alu_res      (wb_alu_res),
         .inst_valid   (inst_done),
         .csr_rdata    (csr_rdata),
         .csr_mtvec    (csr_mtvec),
@@ -708,24 +783,13 @@ module ysyx_25110285(
         .csr_mstatus  (csr_mstatus)
     );
 
-    // ---- 写回 (WBU) ----
-    wire [31:0] final_wb_data;
-    wbu ysyx_25110285_wbu(
-        .wb_src        (mem_wb_src),
-        .alu_res       (mem_alu_res),
-        .pc_plus4      (pc_plus4),
-        .mem_rdata     (mem_rdata),
-        .csr_rdata     (mem_csr_rdata),
-        .final_wb_data (final_wb_data)
-    );
-
-    // ---- 寄存器堆（读口在 ID 级，写口在 MEM 提交级）----
+    // ---- 寄存器堆（读口在 ID，写口在 WB）----
     RegisterFile ysyx_25110285_rf(
         .clk        (clock),
         .rst        (reset),
         .wdata      (final_wb_data),
-        .waddr      (mem_rd_addr),
-        .wen        (mem_reg_write_en && !exc_taken),
+        .waddr      (wb_rd_addr),
+        .wen        (wb_reg_write_en && !wb_exc_taken),
         .raddr1     (id_rs1_addr),
         .raddr2     (id_rs2_addr),
         .inst_valid (inst_done),
@@ -737,7 +801,7 @@ module ysyx_25110285(
         `endif
     );
 
-    // ---- Debug and Trace ----
+    // ---- Debug and Trace----
     reg commit_valid_reg;
     reg [31:0] commit_dnpc_reg;
     always @(posedge clock) begin
@@ -746,7 +810,7 @@ module ysyx_25110285(
             commit_dnpc_reg  <= `RESET_PC;
         end else begin
             commit_valid_reg <= inst_done;
-            if (inst_done) commit_dnpc_reg <= commit_next_pc;
+            if (inst_done) commit_dnpc_reg <= wb_next_pc;
         end
     end
 
@@ -754,8 +818,9 @@ module ysyx_25110285(
     integer dbg_i;
     always @(posedge clock) begin
         if (!reset && inst_done) begin
-            if (mem_ebreak_taken) set_npc_state(0);
-            trace_inst(mem_pc, mem_inst, commit_next_pc);
+            if (wb_ebreak_taken) set_npc_state(0);
+            if (wb_is_mmio)      difftest_skip_mmio();
+            trace_inst(wb_pc, wb_inst, wb_next_pc);
         end
     end
 
