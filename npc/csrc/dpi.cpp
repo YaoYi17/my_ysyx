@@ -117,7 +117,81 @@ void perf_lsu_tick(int lsu_state, svBit exec_valid, svBit mem_re, svBit mem_we, 
     perf_on_lsu_tick(lsu_state, exec_valid != 0, mem_re != 0, mem_we != 0, r_fire != 0, b_fire != 0, (uint32_t)addr);
 }
 
-void perf_icache_tick(int state, svBit ar_fire, svBit r_fire, svBit cacheable, svBit hit, int araddr) {
-    perf_on_icache_tick(state, ar_fire != 0, r_fire != 0, cacheable != 0, hit != 0, (uint32_t)araddr);
+void perf_icache_tick(int state, svBit ar_fire, svBit r_fire, svBit cacheable, svBit hit, int araddr, int offset_w, int index_w) {
+    perf_on_icache_tick(state, ar_fire != 0, r_fire != 0, cacheable != 0, hit != 0, (uint32_t)araddr, offset_w, index_w);
+}
+
+void perf_pipe_tick(
+    svBit if_to_id_valid,
+    svBit if_to_id_ready,
+    svBit ifu_in_idle,
+    svBit ifu_drop_resp,
+    int ifu_inflight_pc,
+
+    svBit id_valid,
+    svBit id_hazard_stall,
+    svBit raw_ex,
+    svBit ex_is_load,
+    svBit raw_ls,
+    svBit ls_is_load,
+    svBit raw_wb,
+    svBit csr_hazard,
+    svBit id_to_ex_valid,
+    svBit id_to_ex_ready,
+
+    svBit ex_valid,
+    svBit ex_to_ls_ready,
+
+    svBit ls_valid,
+    svBit ls_to_wb_valid,
+    svBit ls_to_wb_ready,
+    svBit ls_is_store,
+    svBit ls_is_branch,
+    svBit ls_pc_src,
+    svBit ls_exc_taken,
+
+    svBit flush,
+    int flush_cause,
+
+    svBit wb_valid
+) {
+    perf_on_pipe_tick(
+        if_to_id_valid != 0,
+        if_to_id_ready != 0,
+        ifu_in_idle != 0,
+        ifu_drop_resp != 0,
+        (uint32_t)ifu_inflight_pc,
+
+        id_valid != 0,
+        id_hazard_stall != 0,
+        raw_ex != 0,
+        ex_is_load != 0,
+        raw_ls != 0,
+        ls_is_load != 0,
+        raw_wb != 0,
+        csr_hazard != 0,
+        id_to_ex_valid != 0,
+        id_to_ex_ready != 0,
+
+        ex_valid != 0,
+        ex_to_ls_ready != 0,
+
+        ls_valid != 0,
+        ls_to_wb_valid != 0,
+        ls_to_wb_ready != 0,
+        ls_is_store != 0,
+        ls_is_branch != 0,
+        ls_pc_src != 0,
+        ls_exc_taken != 0,
+
+        flush != 0,
+        flush_cause,
+
+        wb_valid != 0
+    );
+}
+
+void perf_arb_tick(int arb_state, svBit m0_req, svBit m1_req, svBit choose_m1) {
+    perf_on_arb_tick(arb_state, m0_req != 0, m1_req != 0, choose_m1 != 0);
 }
 }

@@ -816,12 +816,92 @@ module ysyx_25110285(
     end
 
     `ifndef SYNTHESIS
+    reg        dbg_id_valid_r;
+    reg        dbg_ifu_drop_resp_r;
+    reg [31:0] dbg_ifu_inflight_pc_r;
+
+    wire dbg_ex_is_load   = ex_to_ls_valid && ex_ls_re;
+    wire dbg_ls_is_load   = ls_valid && (ls_inst[6:0] == `OP_I_LOAD);
+    wire dbg_ls_is_store  = ls_valid && (ls_inst[6:0] == `OP_S);
+    wire dbg_ls_is_branch = ls_valid && (ls_inst[6:0] == `OP_B);
+
+    wire [31:0] dbg_flush_cause = !flush ? 32'd0 :
+                                  ls_exc_taken ? 32'd1 :
+                                  ls_mret_taken ? 32'd2 :
+                                  (ls_pc_src && (ls_inst[6:0] == `OP_B))      ? 32'd3 :
+                                  (ls_pc_src && (ls_inst[6:0] == `OP_J))      ? 32'd4 :
+                                  (ls_pc_src && (ls_inst[6:0] == `OP_I_JALR)) ? 32'd5 :
+                                  ls_fence_i_taken ? 32'd6 :
+                                  ls_ebreak_taken  ? 32'd7 : 32'd0;
+
     integer dbg_i;
     always @(posedge clock) begin
-        if (!reset && inst_done) begin
-            if (wb_ebreak_taken) set_npc_state(0);
-            if (wb_is_mmio)      difftest_skip_mmio();
-            trace_inst(wb_pc, wb_inst, wb_next_pc);
+        if (reset) begin
+            dbg_id_valid_r        <= 1'b0;
+            dbg_ifu_drop_resp_r   <= 1'b0;
+            dbg_ifu_inflight_pc_r <= `RESET_PC;
+        end else begin
+            if (inst_done) begin
+                if (wb_ebreak_taken) set_npc_state(0);
+                if (wb_is_mmio)      difftest_skip_mmio();
+                trace_inst(wb_pc, wb_inst, wb_next_pc);
+            end
+
+            perf_pipe_tick(
+                if_to_id_valid,
+                if_to_id_ready,
+                ifu_arvalid,
+                dbg_ifu_drop_resp_r,
+                dbg_ifu_inflight_pc_r,
+
+                dbg_id_valid_r,
+                id_hazard_stall,
+                raw_ex,
+                dbg_ex_is_load,
+                raw_ls,
+                dbg_ls_is_load,
+                raw_wb,
+                csr_hazard,
+                id_to_ex_valid,
+                id_to_ex_ready,
+
+                ex_to_ls_valid,
+                ex_to_ls_ready,
+
+                ls_valid,
+                ls_to_wb_valid,
+                ls_to_wb_ready,
+                dbg_ls_is_store,
+                dbg_ls_is_branch,
+                ls_pc_src,
+                ls_exc_taken,
+
+                flush,
+                dbg_flush_cause,
+
+                wb_valid
+            );
+
+            if (flush) begin
+                dbg_id_valid_r <= 1'b0;
+            end else if (if_to_id_ready) begin
+                dbg_id_valid_r <= if_to_id_valid;
+            end
+
+            if (ifu_arvalid) begin
+                if (ifu_arready) begin
+                    dbg_ifu_drop_resp_r   <= flush;
+                    dbg_ifu_inflight_pc_r <= ifu_araddr;
+                end else if (flush) begin
+                    dbg_ifu_drop_resp_r   <= 1'b0;
+                end
+            end else begin
+                if (ifu_rvalid && ifu_rready) begin
+                    dbg_ifu_drop_resp_r <= 1'b0;
+                end else if (flush) begin
+                    dbg_ifu_drop_resp_r <= 1'b1;
+                end
+            end
         end
     end
 

@@ -206,7 +206,9 @@ module icache #(
                 ifu_rvalid  && ifu_rready,
                 ar_cacheable,
                 ar_hit,
-                ifu_araddr
+                ifu_araddr,
+                OFFSET_WIDTH,
+                INDEX_WIDTH
             );
         end
     end
