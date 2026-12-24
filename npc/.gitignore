@@ -13,4 +13,5 @@ build/
 obj_dir/
 obj_dir_npc
 tools/cachesim/cachesim
+tools/branchsim/branchsim
 

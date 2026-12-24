@@ -5,6 +5,9 @@ module idu(
     input  rst,
     input  clk,
 
+    input      ifu_pred_taken,
+    output reg id_pred_taken,
+
     //input  lsu_done,
     input  [31:0] ifu_pc,
     input  [31:0] ifu_inst,
@@ -95,10 +98,12 @@ module idu(
             if_id_inst      <= 32'h0000_0013;
             if_id_pc        <= 32'b0;
             if_id_ifu_fault <= 1'b0;
+            id_pred_taken   <= 1'b0;
         end else if (pipe_en) begin
             if_id_pc        <= ifu_pc;
             if_id_inst      <= ifu_inst;
             if_id_ifu_fault <= ifu_fault;
+            id_pred_taken   <= ifu_pred_taken;
         end
     end
 

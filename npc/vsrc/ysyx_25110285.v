@@ -135,6 +135,9 @@ module ysyx_25110285(
     wire        ex_mret_taken;
     wire        ex_fence_i_taken;
 
+    wire ifu_pred_taken, id_pred_taken, ex_pred_taken;
+    wire ex_is_branch,   ex_is_jal,     ex_is_jalr;
+
     // ---- LS 级信号 (LSU -> WBU) ----
     wire        ls_valid;
     wire        ls_to_wb_valid;
@@ -161,7 +164,7 @@ module ysyx_25110285(
     wire        ls_mret_taken;
     wire        ls_fence_i_taken;
 
-    // ---- WB 级信号 (唯一提交级：WBU -> RF/CSR/DiffTest) ----
+    //WB 级信号
     wire        wb_valid;
     wire [31:0] wb_pc;
     wire [31:0] wb_inst;
@@ -179,23 +182,35 @@ module ysyx_25110285(
     wire        wb_ebreak_taken;
     wire        wb_is_mmio;
 
-    // ---- ID 级数据冒险 Stall 检测（检查 EX、LS、WB 三级）----
-    wire ex_writes_rd  = ex_to_ls_valid && ex_reg_write_en  && (ex_rd_addr  != 4'b0);
+    //ID 级数据前递 & 冒险 Stall 检测
+    wire ex_writes_rd = ex_to_ls_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
-    wire wb_writes_rd  = wb_valid        && wb_reg_write_en  && (wb_rd_addr  != 4'b0);
+    wire wb_writes_rd = wb_valid       && wb_reg_write_en && !wb_exc_taken && (wb_rd_addr != 4'b0);
 
-    wire raw_ex  = ex_writes_rd  && ((id_rs1_used && (id_rs1_addr == ex_rd_addr))  ||
-                                     (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
-    wire raw_ls = ls_writes_rd && ((id_rs1_used && (id_rs1_addr == ls_rd_addr)) ||
-                                     (id_rs2_used && (id_rs2_addr == ls_rd_addr)));
-    wire raw_wb  = wb_writes_rd  && ((id_rs1_used && (id_rs1_addr == wb_rd_addr))  ||
-                                     (id_rs2_used && (id_rs2_addr == wb_rd_addr)));
+    wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `WB_MEM);
+    wire ls_is_load   = ls_valid       && (ls_wb_src == `WB_MEM);
 
-    wire csr_hazard = (ex_to_ls_valid && (ex_csr_write_en  || ex_mret_taken))  ||
-                      (ls_valid       && (ls_csr_write_en || ls_mret_taken)) ||
-                      (wb_valid        && (wb_csr_write_en  || wb_mret_taken || wb_exc_taken));
+    // 可前递命中
+    wire fwd_ex_rs1   = ex_writes_rd && !ex_is_load && (id_rs1_addr == ex_rd_addr);
+    wire fwd_ex_rs2   = ex_writes_rd && !ex_is_load && (id_rs2_addr == ex_rd_addr);
+    wire fwd_ls_rs1   = ls_writes_rd && !ls_is_load && (id_rs1_addr == ls_rd_addr);
+    wire fwd_ls_rs2   = ls_writes_rd && !ls_is_load && (id_rs2_addr == ls_rd_addr);
+    wire fwd_wb_rs1   = wb_writes_rd                && (id_rs1_addr == wb_rd_addr);
+    wire fwd_wb_rs2   = wb_writes_rd                && (id_rs2_addr == wb_rd_addr);
 
-    wire id_hazard_stall = raw_ex || raw_ls || raw_wb || csr_hazard;
+    // 仅剩不可前递的 Load-Use 停顿
+    wire raw_ex_load  = ex_writes_rd && ex_is_load &&
+                        ((id_rs1_used && (id_rs1_addr == ex_rd_addr)) ||
+                         (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
+    wire raw_ls_load  = ls_writes_rd && ls_is_load &&
+                        ((id_rs1_used && !fwd_ex_rs1 && (id_rs1_addr == ls_rd_addr)) ||
+                         (id_rs2_used && !fwd_ex_rs2 && (id_rs2_addr == ls_rd_addr)));
+
+    wire csr_hazard   = (ex_to_ls_valid && (ex_csr_write_en || ex_mret_taken)) ||
+                        (ls_valid       && (ls_csr_write_en || ls_mret_taken)) ||
+                        (wb_valid       && (wb_csr_write_en || wb_mret_taken || wb_exc_taken));
+
+    wire id_hazard_stall = raw_ex_load || raw_ls_load || csr_hazard;
 
     assign inst_done = wb_valid;
 
@@ -210,7 +225,7 @@ module ysyx_25110285(
     wire [31:0] csr_rdata;
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
 
-    // ---- LS 级统一异常 & 跳转 & Flush 逻辑----
+    //LS 级统一异常 & 跳转 & Flush 逻辑
     wire        ls_fire      = ls_to_wb_valid && ls_to_wb_ready;
     wire        ls_exc_taken = ls_ifu_fault || load_fault || store_fault || ls_ecall_taken;
     wire [31:0] ls_exc_cause = ls_ifu_fault   ? 32'd1  :
@@ -224,8 +239,34 @@ module ysyx_25110285(
                                 ls_pc_src     ? ls_target :
                                                  ls_pc_plus4;
 
-    wire        flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_pc_src || ls_fence_i_taken || ls_ebreak_taken);
-    wire [31:0] redirect_pc = ls_next_pc;
+    wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
+    wire        ex_fire        = ex_to_ls_valid && ex_to_ls_ready;
+    wire [31:0] ex_pc_plus4    = ex_pc + 32'd4;
+    wire [31:0] ex_target      = ex_alu_res & 32'hfffffffe;
+    wire [31:0] ex_real_nextpc = ex_pc_src ? ex_target : ex_pc_plus4;
+    wire        ex_mispred     = (ex_pred_taken != ex_pc_src);
+    wire        ex_flush       = ex_fire && !ls_flush && ex_mispred;
+    wire        flush          = ls_flush || ex_flush;
+    wire [31:0] redirect_pc    = ls_flush ? ls_next_pc : ex_real_nextpc;
+
+        // ---- 前递数据选择
+    wire [31:0] ex_fwd_data = (ex_wb_src == `WB_PC)  ? (ex_pc + 32'd4) :
+                              (ex_wb_src == `WB_CSR) ? csr_rdata :
+                                                       ex_alu_res;
+
+    wire [31:0] ls_fwd_data = (ls_wb_src == `WB_PC)  ? ls_pc_plus4 :
+                              (ls_wb_src == `WB_CSR) ? ls_csr_rdata :
+                                                       ls_alu_res;
+
+    wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
+                              fwd_ls_rs1 ? ls_fwd_data   :
+                              fwd_wb_rs1 ? final_wb_data :
+                                           id_rs1_data;
+
+    wire [31:0] id_rs2_fwd  = fwd_ex_rs2 ? ex_fwd_data   :
+                              fwd_ls_rs2 ? ls_fwd_data   :
+                              fwd_wb_rs2 ? final_wb_data :
+                                           id_rs2_data;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
     wire [31:0] ifu_araddr;
@@ -493,6 +534,7 @@ module ysyx_25110285(
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),
+        .ifu_pred_taken (ifu_pred_taken),
         .araddr         (ifu_araddr),
         .arvalid        (ifu_arvalid),
         .arready        (ifu_arready),
@@ -535,6 +577,8 @@ module ysyx_25110285(
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),
+        .ifu_pred_taken (ifu_pred_taken),
+        .id_pred_taken  (id_pred_taken),
         .id_pc          (id_pc),
         .id_inst        (id_inst),
         .id_ifu_fault   (id_ifu_fault),
@@ -575,6 +619,11 @@ module ysyx_25110285(
 
         .in_valid         (id_to_ex_valid),
         .in_ready         (id_to_ex_ready),
+        .in_pred_taken    (id_pred_taken),
+        .ex_pred_taken    (ex_pred_taken),
+        .ex_is_branch     (ex_is_branch),
+        .ex_is_jal        (ex_is_jal),
+        .ex_is_jalr       (ex_is_jalr),
         .out_valid        (ex_to_ls_valid),
         .out_ready        (ex_to_ls_ready),
         .flush            (flush),
@@ -582,8 +631,8 @@ module ysyx_25110285(
         .in_pc            (id_pc),
         .in_inst          (id_inst),
         .in_ifu_fault     (id_ifu_fault),
-        .in_rs1_data      (id_rs1_data),
-        .in_rs2_data      (id_rs2_data),
+        .in_rs1_data      (id_rs1_fwd),
+        .in_rs2_data      (id_rs2_fwd),
         .in_imm           (id_imm),
         .in_rd_addr       (id_rd_addr),
 
@@ -645,7 +694,7 @@ module ysyx_25110285(
         .in_ready          (ex_to_ls_ready),
         .out_valid         (ls_to_wb_valid),
         .out_ready         (ls_to_wb_ready),
-        .flush             (flush),
+        .flush             (ls_flush),
         .ls_valid         (ls_valid),
 
         .in_pc             (ex_pc),
@@ -816,12 +865,93 @@ module ysyx_25110285(
     end
 
     `ifndef SYNTHESIS
+    reg        dbg_id_valid_r;
+    reg        dbg_ifu_drop_resp_r;
+    reg [31:0] dbg_ifu_inflight_pc_r;
+
+    wire dbg_ex_is_load   = ex_to_ls_valid && ex_ls_re;
+    wire dbg_ls_is_load   = ls_valid && (ls_inst[6:0] == `OP_I_LOAD);
+    wire dbg_ls_is_store  = ls_valid && (ls_inst[6:0] == `OP_S);
+    wire dbg_ls_is_branch = ls_valid && (ls_inst[6:0] == `OP_B);
+
+    wire [31:0] dbg_flush_cause =
+        ls_flush ? (ls_exc_taken     ? 32'd1 :
+                    ls_mret_taken    ? 32'd2 :
+                    ls_fence_i_taken ? 32'd6 :
+                    ls_ebreak_taken  ? 32'd7 : 32'd0) :
+        ex_flush ? (ex_is_branch     ? 32'd3 :
+                    ex_is_jal        ? 32'd4 :
+                    ex_is_jalr       ? 32'd5 : 32'd0) : 32'd0;
+
     integer dbg_i;
     always @(posedge clock) begin
-        if (!reset && inst_done) begin
-            if (wb_ebreak_taken) set_npc_state(0);
-            if (wb_is_mmio)      difftest_skip_mmio();
-            trace_inst(wb_pc, wb_inst, wb_next_pc);
+        if (reset) begin
+            dbg_id_valid_r        <= 1'b0;
+            dbg_ifu_drop_resp_r   <= 1'b0;
+            dbg_ifu_inflight_pc_r <= `RESET_PC;
+        end else begin
+            if (inst_done) begin
+                if (wb_ebreak_taken) set_npc_state(0);
+                if (wb_is_mmio)      difftest_skip_mmio();
+                trace_inst(wb_pc, wb_inst, wb_next_pc);
+            end
+
+            perf_pipe_tick(
+                if_to_id_valid,
+                if_to_id_ready,
+                ifu_arvalid,
+                dbg_ifu_drop_resp_r,
+                dbg_ifu_inflight_pc_r,
+
+                dbg_id_valid_r,
+                id_hazard_stall,
+                raw_ex_load,
+                dbg_ex_is_load,
+                raw_ls_load,
+                dbg_ls_is_load,
+                1'b0,
+                csr_hazard,
+                id_to_ex_valid,
+                id_to_ex_ready,
+
+                ex_to_ls_valid,
+                ex_to_ls_ready,
+
+                ls_valid,
+                ls_to_wb_valid,
+                ls_to_wb_ready,
+                dbg_ls_is_store,
+                dbg_ls_is_branch,
+                ls_pc_src,
+                ls_exc_taken,
+
+                ls_flush,
+                ex_flush,
+                dbg_flush_cause,
+
+                wb_valid
+            );
+
+            if (flush) begin
+                dbg_id_valid_r <= 1'b0;
+            end else if (if_to_id_ready) begin
+                dbg_id_valid_r <= if_to_id_valid;
+            end
+
+            if (ifu_arvalid) begin
+                if (ifu_arready) begin
+                    dbg_ifu_drop_resp_r   <= flush;
+                    dbg_ifu_inflight_pc_r <= ifu_araddr;
+                end else if (flush) begin
+                    dbg_ifu_drop_resp_r   <= 1'b0;
+                end
+            end else begin
+                if (ifu_rvalid && ifu_rready) begin
+                    dbg_ifu_drop_resp_r <= 1'b0;
+                end else if (flush) begin
+                    dbg_ifu_drop_resp_r <= 1'b1;
+                end
+            end
         end
     end
 

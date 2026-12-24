@@ -1,4 +1,5 @@
 `include "defines.v"
+`include "dpi.vh"
 
 module axi_arbiter #(
     parameter ROUND_ROBIN = 1   //1:轮询，0:优先级
@@ -205,6 +206,12 @@ module axi_arbiter #(
     always @(posedge clk) begin
         if (!rst) begin
             assert(!m0_awvalid && !m0_wvalid && !m0_bready);
+            perf_arb_tick(
+                {30'b0, arb_state},
+                m0_req,
+                m1_req,
+                choose_m1
+            );
         end
     end
     `endif

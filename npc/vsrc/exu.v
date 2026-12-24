@@ -3,6 +3,12 @@ module exu(
     input         clk,
     input         rst,
 
+    input         in_pred_taken,
+    output reg    ex_pred_taken,
+    output        ex_is_branch,
+    output        ex_is_jal,
+    output        ex_is_jalr,
+
     input         in_valid,
     output        in_ready,
     output        out_valid,
@@ -128,6 +134,8 @@ module exu(
             ex_ecall_taken     <= 1'b0;
             ex_mret_taken      <= 1'b0;
             ex_fence_i_taken   <= 1'b0;
+
+            ex_pred_taken      <= 1'b0;
         end else if (pipe_en) begin
             ex_pc              <= in_pc;
             ex_inst            <= in_inst;
@@ -161,6 +169,8 @@ module exu(
             ex_ecall_taken     <= in_ecall_taken;
             ex_mret_taken      <= in_mret_taken;
             ex_fence_i_taken   <= in_fence_i_taken;
+
+            ex_pred_taken      <= in_pred_taken;
         end
     end
 
@@ -195,5 +205,9 @@ module exu(
     end
 
     assign ex_pc_src = ex_is_jal_r || ex_is_jalr_r || (ex_is_branch_r && branch_cond);
+
+    assign ex_is_branch = ex_is_branch_r;
+    assign ex_is_jal    = ex_is_jal_r;
+    assign ex_is_jalr   = ex_is_jalr_r;
 
 endmodule

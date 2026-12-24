@@ -9,7 +9,8 @@ module ifu(
 
     output [31:0] ifu_pc,
     output [31:0] ifu_inst,
-    output ifu_fault,
+    output        ifu_fault,
+    output        ifu_pred_taken,
 
 //ar读地址
     output [31:0] araddr,
@@ -65,6 +66,16 @@ module ifu(
     assign ifu_fault = (rresp == 2'b00) ? 1'b0 : 1'b1; 
     assign ifu_inst  = (ifu_fault == 1'b1) ? 32'h0000_0013 : rdata;
 
+    //分支预测
+    wire [6:0]  pre_opcode  = ifu_inst[6:0];
+    wire        pre_is_jal  = (pre_opcode == `OP_J);
+    wire        pre_is_br   = (pre_opcode == `OP_B);
+    wire [31:0] pre_b_imm   = {{19{ifu_inst[31]}}, ifu_inst[31], ifu_inst[7], ifu_inst[30:25], ifu_inst[11:8], 1'b0};
+    wire [31:0] pre_j_imm   = {{11{ifu_inst[31]}}, ifu_inst[31], ifu_inst[19:12], ifu_inst[20], ifu_inst[30:21], 1'b0};
+    wire [31:0] pred_target = pc_reg + (pre_is_jal ? pre_j_imm : pre_b_imm);
+
+    assign ifu_pred_taken = pre_is_jal || (pre_is_br && ifu_inst[31]); 
+
     assign awaddr  = 32'b0;
     assign awvalid = 1'b0;
     assign wdata   = 32'b0;
@@ -76,7 +87,7 @@ module ifu(
     assign arvalid  = !rst && (state == IFU_IDLE);
     assign rready   = !rst && (state == IFU_BUSY) && (out_ready  || drop_resp || flush);
     wire   get_inst = !rst && (state == IFU_BUSY) && rvalid;
-    assign out_valid = get_inst && !drop_resp && !flush;
+    assign out_valid = get_inst && !drop_resp;
 
     wire [31:0] pc_plus4 = pc_reg + 32'd4;
 
@@ -114,7 +125,7 @@ module ifu(
                             drop_resp <= 1'b0;
                             state     <= IFU_IDLE;
                         end else begin
-                            pc_reg <= pc_plus4;
+                            pc_reg <= ifu_pred_taken ? pred_target : pc_plus4;
                             state  <= IFU_IDLE;
                         end
                     end else if (flush) begin

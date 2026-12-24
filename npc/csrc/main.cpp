@@ -28,6 +28,7 @@ static bool        is_batch_mode = false;
 static const char *diff_so_file  = nullptr;
 static const char *pc_trace_file = nullptr;
 static const char *mtrace_file   = nullptr;
+static const char *btrace_file   = nullptr;
 
 static void reset_npc() {
     top->reset = 1;
@@ -48,7 +49,7 @@ static void reset_npc() {
 
 static void init_all(int argc, char **argv) {
     int opt;
-    while ((opt = getopt(argc, argv, "bdfwnt:m:")) != -1) {
+    while ((opt = getopt(argc, argv, "bdfwnt:m:B:")) != -1) {
         switch (opt) {
             case 'b': is_batch_mode  = true;          break;
             case 'd': diff_so_file   = NEMU_SO_PATH;  break;
@@ -57,6 +58,7 @@ static void init_all(int argc, char **argv) {
             case 'n': use_nvboard    = true;          break;
             case 't': pc_trace_file  = optarg;        break;
             case 'm': mtrace_file    = optarg;        break;
+            case 'B': btrace_file    = optarg;        break;
             default:
                 fprintf(stderr, "Usage: %s [-b] [-d] [-f] [-w] [-n] [-t trace_file] [img_file]\n", argv[0]);
                 exit(1);
@@ -115,6 +117,10 @@ static void init_all(int argc, char **argv) {
 
     if (mtrace_file != nullptr) {
         perf_mtrace_open(mtrace_file);
+    }
+
+    if (btrace_file != nullptr) {
+        perf_btrace_open(btrace_file);
     }
 
     reset_npc();
