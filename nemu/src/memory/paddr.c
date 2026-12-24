@@ -27,12 +27,14 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 static uint8_t mrom[MROM_SIZE]   PG_ALIGN = {};
 static uint8_t sram[SRAM_SIZE]   PG_ALIGN = {};
 static uint8_t flash[FLASH_SIZE] PG_ALIGN = {};
+static uint8_t *sdram = NULL;
 
 uint8_t* guest_to_host(paddr_t paddr) {
   if(in_pmem (paddr)) return pmem  + paddr - CONFIG_MBASE;
   if(in_mrom (paddr)) return mrom  + paddr - MROM_BASE;
   if(in_sram (paddr)) return sram  + paddr - SRAM_BASE;
   if(in_flash(paddr)) return flash + paddr - FLASH_BASE;
+  if (in_sdram(paddr)) return sdram + paddr - SDRAM_BASE;
   panic("guest_to_host: invalid paddr = " FMT_PADDR, paddr);
 }
 
@@ -81,11 +83,17 @@ void init_mem() {
   memset(mrom,  0, MROM_SIZE);
   memset(sram,  0, SRAM_SIZE);
   memset(flash, 0, FLASH_SIZE);
+  if (sdram == NULL) {
+    sdram = calloc(1, SDRAM_SIZE);
+    assert(sdram);
+  } else {
+    memset(sdram, 0, SDRAM_SIZE);
+  }
 }
 
 word_t paddr_read(paddr_t addr, int len) {
-  if (likely(in_pmem(addr)||in_mrom(addr)||in_sram(addr) ||in_flash(addr))){
-   return pmem_read(addr, len);
+  if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) || in_flash(addr) || in_sdram(addr))) {
+    return pmem_read(addr, len);
   }
   IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
   //if (addr >= 0x10000000 && addr < 0x10000100) return 0; //兼容NPC
@@ -94,7 +102,7 @@ word_t paddr_read(paddr_t addr, int len) {
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
-  if (likely(in_pmem(addr)||in_sram(addr))) { pmem_write(addr, len, data); return; }
+  if (likely(in_pmem(addr)||in_sram(addr)||in_sdram(addr))) { pmem_write(addr, len, data); return; }
   if (in_mrom(addr)) {panic("MROM does not support write at " FMT_PADDR, addr);}
   if(in_mrom(addr) || in_flash(addr)){
     panic("MROM/FLASH does not support write at " FMT_PADDR, addr);
