@@ -161,6 +161,24 @@ module ysyx_25110285(
     wire        ls_mret_taken;
     wire        ls_fence_i_taken;
 
+    //WB 级信号
+    wire        wb_valid;
+    wire [31:0] wb_pc;
+    wire [31:0] wb_inst;
+    wire [31:0] wb_next_pc;
+    wire [31:0] wb_alu_res;
+    wire [3:0]  wb_rd_addr;
+    wire        wb_reg_write_en;
+    wire [31:0] final_wb_data;
+
+    wire [11:0] wb_csr_addr;
+    wire        wb_csr_write_en;
+    wire        wb_exc_taken;
+    wire [31:0] wb_exc_cause;
+    wire        wb_mret_taken;
+    wire        wb_ebreak_taken;
+    wire        wb_is_mmio;
+
     //ID 级数据前递 & 冒险 Stall 检测
     wire ex_writes_rd = ex_to_ls_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
@@ -191,24 +209,6 @@ module ysyx_25110285(
 
     wire id_hazard_stall = raw_ex_load || raw_ls_load || csr_hazard;
 
-    // ---- ID 级数据冒险 Stall 检测
-    wire ex_writes_rd  = ex_to_ls_valid && ex_reg_write_en  && (ex_rd_addr  != 4'b0);
-    wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
-    wire wb_writes_rd  = wb_valid        && wb_reg_write_en  && (wb_rd_addr  != 4'b0);
-
-    wire raw_ex  = ex_writes_rd  && ((id_rs1_used && (id_rs1_addr == ex_rd_addr))  ||
-                                     (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
-    wire raw_ls = ls_writes_rd && ((id_rs1_used && (id_rs1_addr == ls_rd_addr)) ||
-                                     (id_rs2_used && (id_rs2_addr == ls_rd_addr)));
-    wire raw_wb  = wb_writes_rd  && ((id_rs1_used && (id_rs1_addr == wb_rd_addr))  ||
-                                     (id_rs2_used && (id_rs2_addr == wb_rd_addr)));
-
-    wire csr_hazard = (ex_to_ls_valid && (ex_csr_write_en  || ex_mret_taken))  ||
-                      (ls_valid       && (ls_csr_write_en || ls_mret_taken)) ||
-                      (wb_valid        && (wb_csr_write_en  || wb_mret_taken || wb_exc_taken));
-
-    wire id_hazard_stall = raw_ex || raw_ls || raw_wb || csr_hazard;
-
     assign inst_done = wb_valid;
 
     `ifndef SYNTHESIS
@@ -222,7 +222,7 @@ module ysyx_25110285(
     wire [31:0] csr_rdata;
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
 
-    // ---- LS 级统一异常 & 跳转 & Flush 逻辑----
+    //LS 级统一异常 & 跳转 & Flush 逻辑
     wire        ls_fire      = ls_to_wb_valid && ls_to_wb_ready;
     wire        ls_exc_taken = ls_ifu_fault || load_fault || store_fault || ls_ecall_taken;
     wire [31:0] ls_exc_cause = ls_ifu_fault   ? 32'd1  :
