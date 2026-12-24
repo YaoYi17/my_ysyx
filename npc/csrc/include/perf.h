@@ -6,7 +6,7 @@
 
 void perf_reset(void);
 
-void perf_on_commit(uint32_t inst);
+void perf_on_commit(uint32_t pc, uint32_t inst, uint32_t next_pc);
 
 void perf_on_ifu_tick(
     int state,
@@ -86,5 +86,7 @@ void perf_trace_open(const char *path);
 void perf_trace_close(void);
 void perf_mtrace_open(const char *path);
 void perf_mtrace_close(void);
+void perf_btrace_open(const char *path);
+void perf_btrace_close(void);
 
 #endif

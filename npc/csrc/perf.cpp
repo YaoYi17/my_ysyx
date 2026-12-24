@@ -456,6 +456,67 @@ void perf_mtrace_close(void) {
            mtrace_total, mb, mtrace_path);
 }
 
+// ==================== 二进制分支 btrace 导出（供 branchsim 使用） ====================
+struct BtraceHeader {
+    char     magic[4];    // "BTRC"
+    uint32_t version;     // 1
+    uint64_t total_insts; // 已提交总指令数（用于 MPKI / CPI 估算）
+};
+struct BtraceRec {
+    uint32_t pc;
+    uint32_t inst;
+    uint32_t next_pc;
+};
+static constexpr size_t kBtraceBufCap = 32768;
+static FILE      *btrace_fp           = nullptr;
+static BtraceRec  btrace_buf[kBtraceBufCap];
+static size_t     btrace_len          = 0;
+static uint64_t   btrace_total        = 0;
+static uint64_t   btrace_insts        = 0;
+static char       btrace_path[512]    = "";
+static void btrace_flush_buf(void) {
+    if (btrace_fp && btrace_len > 0) {
+        fwrite(btrace_buf, sizeof(BtraceRec), btrace_len, btrace_fp);
+        btrace_len = 0;
+    }
+}
+static inline void btrace_push(uint32_t pc, uint32_t inst, uint32_t next_pc) {
+    if (!btrace_fp) return;
+    btrace_insts++;
+    uint32_t opcode = inst & 0x7fu;
+    if (opcode != 0x63u && opcode != 0x6fu && opcode != 0x67u) return;
+    btrace_buf[btrace_len++] = { pc, inst, next_pc };
+    btrace_total++;
+    if (btrace_len >= kBtraceBufCap) btrace_flush_buf();
+}
+void perf_btrace_open(const char *path) {
+    if (!path || !*path) return;
+    if (btrace_fp) perf_btrace_close();
+    btrace_fp = fopen(path, "wb");
+    if (!btrace_fp) {
+        fprintf(stderr, "[BTrace] Failed to open '%s': %s\n", path, strerror(errno));
+        return;
+    }
+    btrace_len = 0; btrace_total = 0; btrace_insts = 0;
+    BtraceHeader hdr = { {'B', 'T', 'R', 'C'}, 1u, 0ull };
+    fwrite(&hdr, sizeof(BtraceHeader), 1, btrace_fp);
+    snprintf(btrace_path, sizeof(btrace_path), "%s", path);
+    printf("[BTrace] Recording binary committed branch trace to: %s\n", btrace_path);
+}
+void perf_btrace_close(void) {
+    if (!btrace_fp) return;
+    btrace_flush_buf();
+    BtraceHeader hdr = { {'B', 'T', 'R', 'C'}, 1u, btrace_insts };
+    if (fseek(btrace_fp, 0, SEEK_SET) == 0) {
+        fwrite(&hdr, sizeof(BtraceHeader), 1, btrace_fp);
+    }
+    fclose(btrace_fp);
+    btrace_fp = nullptr;
+    double mb = (double)(sizeof(BtraceHeader) + btrace_total * sizeof(BtraceRec)) / (1024.0 * 1024.0);
+    printf("[BTrace] Saved %" PRIu64 " branches/jumps out of %" PRIu64 " insts (%.2f MB) to %s\n",
+           btrace_total, btrace_insts, mb, btrace_path);
+}
+
 static inline double safe_div(uint64_t num, uint64_t den) {
     return (den > 0) ? ((double)num / (double)den) : 0.0;
 }
@@ -545,10 +606,11 @@ void perf_reset(void) {
     perf = PerfCounters{};
 }
 
-void perf_on_commit(uint32_t inst) {
+void perf_on_commit(uint32_t pc, uint32_t inst, uint32_t next_pc) {
     InstCat cat = classify_inst(inst);
     perf.commit_insts++;
     perf.inst_cnt[cat]++;
+    btrace_push(pc, inst, next_pc);
 }
 
 void perf_on_pipe_tick(

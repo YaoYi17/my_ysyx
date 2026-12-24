@@ -36,6 +36,7 @@ void print_summary() {
 void cleanup_sim() {
     perf_trace_close();
     perf_mtrace_close();
+    perf_btrace_close();
 
     #ifndef NPC_SIM
     if(use_nvboard) nvboard_quit();

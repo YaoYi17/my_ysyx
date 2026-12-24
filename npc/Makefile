@@ -64,12 +64,16 @@ ARGS ?=
 PERF_SCALE ?= train
 TRACE_FILE ?=
 MTRACE_FILE ?=
+BTRACE_FILE ?=
+PERF_TRACE_ARG  = $(if $(TRACE_FILE),-t $(abspath $(TRACE_FILE)),)
 PERF_MTRACE_ARG = $(if $(MTRACE_FILE),-m $(abspath $(MTRACE_FILE)),)
+PERF_BTRACE_ARG = $(if $(BTRACE_FILE),-B $(abspath $(BTRACE_FILE)),)
 perf:
 	$(if $(TRACE_FILE),@mkdir -p $(dir $(abspath $(TRACE_FILE))),)
 	$(if $(MTRACE_FILE),@mkdir -p $(dir $(abspath $(MTRACE_FILE))),)
+	$(if $(BTRACE_FILE),@mkdir -p $(dir $(abspath $(BTRACE_FILE))),)
 	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc \
-  mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG) $(PERF_MTRACE_ARG)" run
+  mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG) $(PERF_MTRACE_ARG) $(PERF_BTRACE_ARG)" run
 all:sim
 #@echo "Write this Makefile by your self."
 

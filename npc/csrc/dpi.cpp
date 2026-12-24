@@ -96,7 +96,7 @@ void set_npc_state(int state) {
 
 void trace_inst(int pc, int inst, int next_pc) {
     itrace_record((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
-    perf_on_commit((uint32_t)inst);
+    perf_on_commit((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
 }
 
 void trace_mem(svBit is_write, int addr, int data, int len) {
