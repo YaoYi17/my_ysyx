@@ -67,7 +67,8 @@ void perf_on_pipe_tick(
     bool ls_pc_src,
     bool ls_exc_taken,
 
-    bool flush,
+    bool ls_flush,
+    bool ex_flush,
     int flush_cause,
 
     bool wb_valid

@@ -259,9 +259,9 @@ struct PerfCounters {
     // ==================== 五级流水线状态画像 ====================
     // IDU
     uint64_t id_fire_cnt          = 0;
-    uint64_t id_stall_hazard_cyc  = 0; // id_valid && !flush && hazard_stall
-    uint64_t id_stall_bp_cyc      = 0; // id_valid && !flush && !hazard_stall && !id_to_ex_ready
-    uint64_t id_flush_cnt         = 0; // id_valid && flush
+    uint64_t id_stall_hazard_cyc  = 0; // id_valid && !any_flush && hazard_stall
+    uint64_t id_stall_bp_cyc      = 0; // id_valid && !any_flush && !hazard_stall && !id_to_ex_ready
+    uint64_t id_flush_cnt         = 0; // id_valid && any_flush
     uint64_t id_bubble_cyc        = 0; // !id_valid
 
     // ID 冒险细分类（总周期 vs 真正向 EX 注入气泡的有效停顿拍 id_to_ex_ready==1）
@@ -269,9 +269,9 @@ struct PerfCounters {
     uint64_t haz_bubble_cyc[HAZ_NUM] = {};
 
     // EXU
-    uint64_t ex_fire_cnt     = 0; // ex_valid && !flush && ex_to_ls_ready
-    uint64_t ex_stall_bp_cyc = 0; // ex_valid && !flush && !ex_to_ls_ready
-    uint64_t ex_flush_cnt    = 0; // ex_valid && flush
+    uint64_t ex_fire_cnt     = 0; // ex_valid && !ls_flush && ex_to_ls_ready
+    uint64_t ex_stall_bp_cyc = 0; // ex_valid && !ls_flush && !ex_to_ls_ready
+    uint64_t ex_flush_cnt    = 0; // ex_valid && ls_flush
     uint64_t ex_bubble_cyc   = 0; // !ex_valid
 
     // LSU (流水级视角)
@@ -642,11 +642,14 @@ void perf_on_pipe_tick(
     bool ls_pc_src,
     bool ls_exc_taken,
 
-    bool flush,
+    bool ls_flush,
+    bool ex_flush,
     int flush_cause,
 
     bool wb_valid
 ) {
+    const bool any_flush = ls_flush || ex_flush;
+
     perf.total_cycles++;
 
     // ---- 1. WB 级消费（Top-Down CPI 记账，严格 1 拍 1 桶） ----
@@ -662,7 +665,7 @@ void perf_on_pipe_tick(
     // IDU（5 分支严格互斥完备）
     if (!id_valid) {
         perf.id_bubble_cyc++;
-    } else if (flush) {
+    } else if (any_flush) {
         perf.id_flush_cnt++;
     } else if (id_hazard_stall) {
         perf.id_stall_hazard_cyc++;
@@ -680,7 +683,7 @@ void perf_on_pipe_tick(
     // EXU（4 分支严格互斥完备）
     if (!ex_valid) {
         perf.ex_bubble_cyc++;
-    } else if (flush) {
+    } else if (ls_flush) {
         perf.ex_flush_cnt++;
     } else if (!ex_to_ls_ready) {
         perf.ex_stall_bp_cyc++;
@@ -703,7 +706,7 @@ void perf_on_pipe_tick(
         if (ls_pc_src) perf.branch_taken_cnt++;
         else           perf.branch_not_taken_cnt++;
     }
-    if (flush) {
+    if (any_flush) {
         perf.flush_total_cnt++;
         if (flush_cause > FLUSH_NONE && flush_cause < FLUSH_NUM) {
             perf.flush_cause_cnt[flush_cause]++;
@@ -712,7 +715,7 @@ void perf_on_pipe_tick(
 
     // ---- 3. 气泡标签随流水级传播（严格对照 RTL 次态逻辑） ----
     const int flush_bub = flush_to_bubble(flush_cause);
-    if (flush) {
+    if (any_flush) {
         perf.ifu_drop_bub_cause = flush_bub;
     }
 
@@ -731,14 +734,14 @@ void perf_on_pipe_tick(
     }
 
     // EX -> LS
-    if (flush) {
+    if (ls_flush) {
         next_tag_ls = flush_bub;
     } else if (ex_to_ls_ready && !ex_valid) {
         next_tag_ls = perf.tag_ex;
     }
 
     // ID -> EX
-    if (flush) {
+    if (any_flush) {
         next_tag_ex = flush_bub;
     } else if (id_to_ex_ready && !id_to_ex_valid) {
         if (id_valid) {
@@ -750,7 +753,7 @@ void perf_on_pipe_tick(
     }
 
     // IF -> ID
-    if (flush) {
+    if (any_flush) {
         next_tag_id = flush_bub;
     } else if (if_to_id_ready && !if_to_id_valid) {
         if (ifu_in_idle) {
@@ -769,9 +772,9 @@ void perf_on_pipe_tick(
 
     // 同步各级次态 valid（用于停机时零误差守恒自检）
     perf.last_wb_valid = ls_fire;
-    perf.last_ls_valid = flush ? false : (ex_to_ls_ready ? ex_valid : ls_valid);
-    perf.last_ex_valid = flush ? false : (id_to_ex_ready ? id_to_ex_valid : ex_valid);
-    perf.last_id_valid = flush ? false : (if_to_id_ready ? if_to_id_valid : id_valid);
+    perf.last_ls_valid = ls_flush ? false : (ex_to_ls_ready ? ex_valid : ls_valid);
+    perf.last_ex_valid = any_flush ? false : (id_to_ex_ready ? id_to_ex_valid : ex_valid);
+    perf.last_id_valid = any_flush ? false : (if_to_id_ready ? if_to_id_valid : id_valid);
 }
 
 void perf_on_ifu_tick(

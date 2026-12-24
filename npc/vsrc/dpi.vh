@@ -74,7 +74,8 @@ import "DPI-C" function void perf_pipe_tick(
     input bit ls_pc_src,
     input bit ls_exc_taken,
 
-    input bit flush,
+    input bit ls_flush,
+    input bit ex_flush,
     input int flush_cause,
 
     input bit wb_valid

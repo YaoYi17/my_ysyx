@@ -135,6 +135,9 @@ module ysyx_25110285(
     wire        ex_mret_taken;
     wire        ex_fence_i_taken;
 
+    wire ifu_pred_taken, id_pred_taken, ex_pred_taken;
+    wire ex_is_branch,   ex_is_jal,     ex_is_jalr;
+
     // ---- LS 级信号 (LSU -> WBU) ----
     wire        ls_valid;
     wire        ls_to_wb_valid;
@@ -236,8 +239,15 @@ module ysyx_25110285(
                                 ls_pc_src     ? ls_target :
                                                  ls_pc_plus4;
 
-    wire        flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_pc_src || ls_fence_i_taken || ls_ebreak_taken);
-    wire [31:0] redirect_pc = ls_next_pc;
+    wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
+    wire        ex_fire        = ex_to_ls_valid && ex_to_ls_ready;
+    wire [31:0] ex_pc_plus4    = ex_pc + 32'd4;
+    wire [31:0] ex_target      = ex_alu_res & 32'hfffffffe;
+    wire [31:0] ex_real_nextpc = ex_pc_src ? ex_target : ex_pc_plus4;
+    wire        ex_mispred     = (ex_pred_taken != ex_pc_src);
+    wire        ex_flush       = ex_fire && !ls_flush && ex_mispred;
+    wire        flush          = ls_flush || ex_flush;
+    wire [31:0] redirect_pc    = ls_flush ? ls_next_pc : ex_real_nextpc;
 
         // ---- 前递数据选择
     wire [31:0] ex_fwd_data = (ex_wb_src == `WB_PC)  ? (ex_pc + 32'd4) :
@@ -524,6 +534,7 @@ module ysyx_25110285(
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),
+        .ifu_pred_taken (ifu_pred_taken),
         .araddr         (ifu_araddr),
         .arvalid        (ifu_arvalid),
         .arready        (ifu_arready),
@@ -566,6 +577,8 @@ module ysyx_25110285(
         .ifu_pc         (ifu_pc),
         .ifu_inst       (ifu_inst),
         .ifu_fault      (ifu_fault),
+        .ifu_pred_taken (ifu_pred_taken),
+        .id_pred_taken  (id_pred_taken),
         .id_pc          (id_pc),
         .id_inst        (id_inst),
         .id_ifu_fault   (id_ifu_fault),
@@ -606,6 +619,11 @@ module ysyx_25110285(
 
         .in_valid         (id_to_ex_valid),
         .in_ready         (id_to_ex_ready),
+        .in_pred_taken    (id_pred_taken),
+        .ex_pred_taken    (ex_pred_taken),
+        .ex_is_branch     (ex_is_branch),
+        .ex_is_jal        (ex_is_jal),
+        .ex_is_jalr       (ex_is_jalr),
         .out_valid        (ex_to_ls_valid),
         .out_ready        (ex_to_ls_ready),
         .flush            (flush),
@@ -676,7 +694,7 @@ module ysyx_25110285(
         .in_ready          (ex_to_ls_ready),
         .out_valid         (ls_to_wb_valid),
         .out_ready         (ls_to_wb_ready),
-        .flush             (flush),
+        .flush             (ls_flush),
         .ls_valid         (ls_valid),
 
         .in_pc             (ex_pc),
@@ -856,14 +874,14 @@ module ysyx_25110285(
     wire dbg_ls_is_store  = ls_valid && (ls_inst[6:0] == `OP_S);
     wire dbg_ls_is_branch = ls_valid && (ls_inst[6:0] == `OP_B);
 
-    wire [31:0] dbg_flush_cause = !flush ? 32'd0 :
-                                  ls_exc_taken ? 32'd1 :
-                                  ls_mret_taken ? 32'd2 :
-                                  (ls_pc_src && (ls_inst[6:0] == `OP_B))      ? 32'd3 :
-                                  (ls_pc_src && (ls_inst[6:0] == `OP_J))      ? 32'd4 :
-                                  (ls_pc_src && (ls_inst[6:0] == `OP_I_JALR)) ? 32'd5 :
-                                  ls_fence_i_taken ? 32'd6 :
-                                  ls_ebreak_taken  ? 32'd7 : 32'd0;
+    wire [31:0] dbg_flush_cause =
+        ls_flush ? (ls_exc_taken     ? 32'd1 :
+                    ls_mret_taken    ? 32'd2 :
+                    ls_fence_i_taken ? 32'd6 :
+                    ls_ebreak_taken  ? 32'd7 : 32'd0) :
+        ex_flush ? (ex_is_branch     ? 32'd3 :
+                    ex_is_jal        ? 32'd4 :
+                    ex_is_jalr       ? 32'd5 : 32'd0) : 32'd0;
 
     integer dbg_i;
     always @(posedge clock) begin
@@ -907,7 +925,8 @@ module ysyx_25110285(
                 ls_pc_src,
                 ls_exc_taken,
 
-                flush,
+                ls_flush,
+                ex_flush,
                 dbg_flush_cause,
 
                 wb_valid

@@ -150,7 +150,8 @@ void perf_pipe_tick(
     svBit ls_pc_src,
     svBit ls_exc_taken,
 
-    svBit flush,
+    svBit ls_flush,
+    svBit ex_flush,
     int flush_cause,
 
     svBit wb_valid
@@ -184,7 +185,8 @@ void perf_pipe_tick(
         ls_pc_src != 0,
         ls_exc_taken != 0,
 
-        flush != 0,
+        ls_flush != 0,
+        ex_flush != 0,
         flush_cause,
 
         wb_valid != 0
