@@ -239,7 +239,7 @@ module ysyx_25110285(
                                 ls_pc_src     ? ls_target :
                                                  ls_pc_plus4;
 
-    wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
+    wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken  || ls_ebreak_taken);
     wire        ex_fire        = ex_to_ls_valid && ex_to_ls_ready;
     wire [31:0] ex_pc_plus4    = ex_pc + 32'd4;
     wire [31:0] ex_target      = ex_alu_res & 32'hfffffffe;
