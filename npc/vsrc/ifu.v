@@ -125,7 +125,7 @@ module ifu(
                             drop_resp <= 1'b0;
                             state     <= IFU_IDLE;
                         end else begin
-                            pc_reg <= ifu_pred_taken ? pred_target ? pc_plus4;
+                            pc_reg <= ifu_pred_taken ? pred_target : pc_plus4;
                             state  <= IFU_IDLE;
                         end
                     end else if (flush) begin
