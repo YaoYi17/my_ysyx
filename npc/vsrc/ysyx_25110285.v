@@ -161,25 +161,37 @@ module ysyx_25110285(
     wire        ls_mret_taken;
     wire        ls_fence_i_taken;
 
-    // ---- WB 级信号 (唯一提交级：WBU -> RF/CSR/DiffTest) ----
-    wire        wb_valid;
-    wire [31:0] wb_pc;
-    wire [31:0] wb_inst;
-    wire [31:0] wb_next_pc;
-    wire [31:0] wb_alu_res;
-    wire [3:0]  wb_rd_addr;
-    wire        wb_reg_write_en;
-    wire [31:0] final_wb_data;
+    //ID 级数据前递 & 冒险 Stall 检测
+    wire ex_writes_rd = ex_to_ls_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
+    wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
+    wire wb_writes_rd = wb_valid       && wb_reg_write_en && !wb_exc_taken && (wb_rd_addr != 4'b0);
 
-    wire [11:0] wb_csr_addr;
-    wire        wb_csr_write_en;
-    wire        wb_exc_taken;
-    wire [31:0] wb_exc_cause;
-    wire        wb_mret_taken;
-    wire        wb_ebreak_taken;
-    wire        wb_is_mmio;
+    wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `WB_MEM);
+    wire ls_is_load   = ls_valid       && (ls_wb_src == `WB_MEM);
 
-    // ---- ID 级数据冒险 Stall 检测（检查 EX、LS、WB 三级）----
+    // 可前递命中
+    wire fwd_ex_rs1   = ex_writes_rd && !ex_is_load && (id_rs1_addr == ex_rd_addr);
+    wire fwd_ex_rs2   = ex_writes_rd && !ex_is_load && (id_rs2_addr == ex_rd_addr);
+    wire fwd_ls_rs1   = ls_writes_rd && !ls_is_load && (id_rs1_addr == ls_rd_addr);
+    wire fwd_ls_rs2   = ls_writes_rd && !ls_is_load && (id_rs2_addr == ls_rd_addr);
+    wire fwd_wb_rs1   = wb_writes_rd                && (id_rs1_addr == wb_rd_addr);
+    wire fwd_wb_rs2   = wb_writes_rd                && (id_rs2_addr == wb_rd_addr);
+
+    // 仅剩不可前递的 Load-Use 停顿
+    wire raw_ex_load  = ex_writes_rd && ex_is_load &&
+                        ((id_rs1_used && (id_rs1_addr == ex_rd_addr)) ||
+                         (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
+    wire raw_ls_load  = ls_writes_rd && ls_is_load &&
+                        ((id_rs1_used && !fwd_ex_rs1 && (id_rs1_addr == ls_rd_addr)) ||
+                         (id_rs2_used && !fwd_ex_rs2 && (id_rs2_addr == ls_rd_addr)));
+
+    wire csr_hazard   = (ex_to_ls_valid && (ex_csr_write_en || ex_mret_taken)) ||
+                        (ls_valid       && (ls_csr_write_en || ls_mret_taken)) ||
+                        (wb_valid       && (wb_csr_write_en || wb_mret_taken || wb_exc_taken));
+
+    wire id_hazard_stall = raw_ex_load || raw_ls_load || csr_hazard;
+
+    // ---- ID 级数据冒险 Stall 检测
     wire ex_writes_rd  = ex_to_ls_valid && ex_reg_write_en  && (ex_rd_addr  != 4'b0);
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
     wire wb_writes_rd  = wb_valid        && wb_reg_write_en  && (wb_rd_addr  != 4'b0);
@@ -226,6 +238,25 @@ module ysyx_25110285(
 
     wire        flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_pc_src || ls_fence_i_taken || ls_ebreak_taken);
     wire [31:0] redirect_pc = ls_next_pc;
+
+        // ---- 前递数据选择
+    wire [31:0] ex_fwd_data = (ex_wb_src == `WB_PC)  ? (ex_pc + 32'd4) :
+                              (ex_wb_src == `WB_CSR) ? csr_rdata :
+                                                       ex_alu_res;
+
+    wire [31:0] ls_fwd_data = (ls_wb_src == `WB_PC)  ? ls_pc_plus4 :
+                              (ls_wb_src == `WB_CSR) ? ls_csr_rdata :
+                                                       ls_alu_res;
+
+    wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
+                              fwd_ls_rs1 ? ls_fwd_data   :
+                              fwd_wb_rs1 ? final_wb_data :
+                                           id_rs1_data;
+
+    wire [31:0] id_rs2_fwd  = fwd_ex_rs2 ? ex_fwd_data   :
+                              fwd_ls_rs2 ? ls_fwd_data   :
+                              fwd_wb_rs2 ? final_wb_data :
+                                           id_rs2_data;
 
     // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
     wire [31:0] ifu_araddr;
@@ -582,8 +613,8 @@ module ysyx_25110285(
         .in_pc            (id_pc),
         .in_inst          (id_inst),
         .in_ifu_fault     (id_ifu_fault),
-        .in_rs1_data      (id_rs1_data),
-        .in_rs2_data      (id_rs2_data),
+        .in_rs1_data      (id_rs1_fwd),
+        .in_rs2_data      (id_rs2_fwd),
         .in_imm           (id_imm),
         .in_rd_addr       (id_rd_addr),
 
@@ -856,11 +887,11 @@ module ysyx_25110285(
 
                 dbg_id_valid_r,
                 id_hazard_stall,
-                raw_ex,
+                raw_ex_load,
                 dbg_ex_is_load,
-                raw_ls,
+                raw_ls_load,
                 dbg_ls_is_load,
-                raw_wb,
+                1'b0,
                 csr_hazard,
                 id_to_ex_valid,
                 id_to_ex_ready,
