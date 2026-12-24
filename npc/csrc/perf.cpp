@@ -914,7 +914,7 @@ void perf_on_arb_tick(
 static void print_cycle_row(const char *dot_color, const char *label, uint64_t cyc, uint64_t total_cyc) {
     double p = pct(cyc, total_cyc);
     printf("  %s●%s ", dot_color, C_RESET);
-    print_lpad(C_TEXT, label, 28);
+    print_lpad(C_TEXT, label, 30);
     print_rpad(C_BOLD, fmt_u64(cyc), 13);
     printf(C_MUTED " 拍" C_RESET "  ");
     printf("%s%6.2f%%%s  ", dot_color, p, C_RESET);
@@ -942,7 +942,7 @@ static void print_stage_row(
     uint64_t total_cyc
 ) {
     printf("  ");
-    print_lpad(C_BOLD, name, 5);
+    print_lpad(C_BOLD, name, 6);
     printf(C_RULE " │ " C_RESET);
     print_pct_cell(C_GREEN, adv,       total_cyc, 8); printf(C_RULE " │ " C_RESET);
     print_pct_cell(C_AMBER, own_stall, total_cyc, 8); printf(C_RULE " │ " C_RESET);
@@ -1070,7 +1070,7 @@ void perf_print(void) {
 
     printf("\n" C_SEC "▸ 2. 五级流水线活跃度与状态画像 (每行之和 = 100%%)" C_RESET "\n");
     printf("  ");
-    print_lpad(C_LABEL, "流水级", 5);   printf(C_RULE " │ " C_RESET);
+    print_lpad(C_LABEL, "流水级", 6);   printf(C_RULE " │ " C_RESET);
     print_rpad(C_LABEL, "有效推进", 8); printf(C_RULE " │ " C_RESET);
     print_rpad(C_LABEL, "自身停顿", 8); printf(C_RULE " │ " C_RESET);
     print_rpad(C_LABEL, "下游反压", 8); printf(C_RULE " │ " C_RESET);
@@ -1079,7 +1079,7 @@ void perf_print(void) {
     print_lpad(C_LABEL, "推进占比", 14); putchar('\n');
 
     printf("  ");
-    print_repeat(C_RULE, "─", 5);  printf(C_RULE "─┼─" C_RESET);
+    print_repeat(C_RULE, "─", 6);  printf(C_RULE "─┼─" C_RESET);
     print_repeat(C_RULE, "─", 8);  printf(C_RULE "─┼─" C_RESET);
     print_repeat(C_RULE, "─", 8);  printf(C_RULE "─┼─" C_RESET);
     print_repeat(C_RULE, "─", 8);  printf(C_RULE "─┼─" C_RESET);
