@@ -1100,7 +1100,7 @@ void perf_print(void) {
     printf("  ");
     print_lpad(C_LABEL, "ID 冒险类型 (互斥主导归因)", 28);
     print_rpad(C_LABEL, "ID 停顿拍", 12);
-    print_rpad(C_LABEL, "注入气泡拍", 12);
+    print_rpad(C_LABEL, "实致WB气泡", 12);
     print_rpad(C_LABEL, "占总周期", 10);
     printf("  ");
     print_lpad(C_LABEL, "气泡占比", 14); putchar('\n');
@@ -1230,7 +1230,7 @@ void perf_print(void) {
         const uint32_t line_num   = (perf.icache_index_w >= 0) ? (1u << perf.icache_index_w) : 0u;
         const uint32_t total_bytes = line_bytes * line_num;
 
-        char ic_hdr[64], hit_badge[48];
+        char ic_hdr[128], hit_badge[48];
         if (total_bytes > 0) {
             snprintf(ic_hdr, sizeof(ic_hdr), "iCache (%uB = %uB×%u行, 纯净无反压延迟)", total_bytes, line_bytes, line_num);
         } else {
