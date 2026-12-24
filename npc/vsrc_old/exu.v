@@ -67,7 +67,6 @@ module exu(
 
     output reg [11:0] ex_csr_addr,
     output reg        ex_csr_write_en,
-    output reg [2:0]  ex_csr_funct3,
 
     output reg        ex_ebreak_taken,
     output reg        ex_ecall_taken,
@@ -91,6 +90,7 @@ module exu(
     reg        ex_is_jal_r;
     reg        ex_is_jalr_r;
     reg [2:0]  ex_branch_funct3_r;
+    reg [2:0]  ex_csr_funct3;
 
     always @(posedge clk) begin
         if(rst || flush) begin
