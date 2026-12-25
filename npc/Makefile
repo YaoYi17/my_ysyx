@@ -67,6 +67,7 @@ endif
 PERF ?= 0
 ifeq ($(PERF),1)
   PERF_VFLAGS = -DNPC_PERF
+  PERF_CFLAGS = -DNPC_PERF
 endif
 
 VERILATOR_FLAGS += --cc --exe $(WAVE_VFLAGS) --assert -O3 -Wno-fatal -DNPC_DPI \
@@ -77,7 +78,7 @@ VERILATOR_FLAGS += --cc --exe $(WAVE_VFLAGS) --assert -O3 -Wno-fatal -DNPC_DPI \
 	-I$(VSRC_PATH) \
 	$(ENV_VFLAGS) $(ICACHE_VFLAGS) $(PERF_VFLAGS) \
 	$(addprefix -I, $(INC_PATH)) \
-	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS) $(CAPSTONE_CFLAGS) $(WAVE_CFLAGS)" \
+	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS) $(CAPSTONE_CFLAGS) $(WAVE_CFLAGS) $(PERF_CFLAGS)" \
 	-LDFLAGS "$(ENV_LDFLAGS) $(CAPSTONE_LDFLAGS) -lreadline -ldl $(LDFLAGS)"
 
 IMG ?= 
