@@ -1,0 +1,109 @@
+From 509a98e556f595bf52ec8284032487770b5d043e Mon Sep 17 00:00:00 2001
+From: 0-Yao Yiming <2023296473@qq.com>
+Date: Sun, 13 Dec 2026 14:41:36 +0800
+Subject: [PATCH 2/3] B4: implement apb_delayer (r=6.06 for 606MHz)
+
+---
+ perip/amba/apb_delayer.v | 82 +++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 77 insertions(+), 5 deletions(-)
+
+diff --git a/perip/amba/apb_delayer.v b/perip/amba/apb_delayer.v
+index c0d20764..bd958ba5 100644
+--- a/perip/amba/apb_delayer.v
++++ b/perip/amba/apb_delayer.v
+@@ -24,15 +24,87 @@ module apb_delayer(
+   input         out_pslverr
+ );
+ 
++  // 频率比 r = f_cpu / 100MHz = 605.955 / 100 ≈ 6.06
++  // 放大系数 s = 2^SHIFT = 256，STEP = round((r - 1) * s)
++  // 波形验证参考值：r=1(无延迟)->0 | r=5->1024 | r=5.5->1152 | r=6.06->1295
++  localparam SHIFT = 8;
++  localparam [31:0] STEP = 32'd1295;
++
++  localparam [1:0] S_IDLE     = 2'd0;
++  localparam [1:0] S_WAIT_DEV = 2'd1;
++  localparam [1:0] S_DELAY    = 2'd2;
++
++  reg [1:0]  state;
++  reg [31:0] acc;
++  reg [31:0] cnt;
++  reg [31:0] rdata_reg;
++  reg        slverr_reg;
++
++  wire [31:0] acc_next  = acc + STEP;
++  wire [31:0] wait_cyc  = acc_next >> SHIFT;
++  wire        pass_thru = (state == S_WAIT_DEV) && out_pready && (wait_cyc == 32'd0);
++
+   assign out_paddr   = in_paddr;
+-  assign out_psel    = in_psel;
+-  assign out_penable = in_penable;
+   assign out_pprot   = in_pprot;
+   assign out_pwrite  = in_pwrite;
+   assign out_pwdata  = in_pwdata;
+   assign out_pstrb   = in_pstrb;
+-  assign in_pready   = out_pready;
+-  assign in_prdata   = out_prdata;
+-  assign in_pslverr  = out_pslverr;
++  assign out_psel    = (state != S_DELAY) ? in_psel    : 1'b0;
++  assign out_penable = (state != S_DELAY) ? in_penable : 1'b0;
++
++  assign in_pready  = (state == S_DELAY) ? (cnt == 32'd1) : pass_thru;
++  assign in_prdata  = (state == S_DELAY) ? rdata_reg      : out_prdata;
++  assign in_pslverr = (state == S_DELAY) ? slverr_reg     : out_pslverr;
++
++  always @(posedge clock) begin
++    if (reset) begin
++      state      <= S_IDLE;
++      acc        <= 32'd0;
++      cnt        <= 32'd0;
++      rdata_reg  <= 32'd0;
++      slverr_reg <= 1'b0;
++    end else begin
++      case (state)
++        S_IDLE: begin
++          if (in_psel) begin
++            acc   <= STEP;
++            state <= S_WAIT_DEV;
++          end
++        end
++
++        S_WAIT_DEV: begin
++          if (out_pready) begin
++            if (wait_cyc == 32'd0) begin
++              acc   <= 32'd0;
++              state <= S_IDLE;
++            end else begin
++              rdata_reg  <= out_prdata;
++              slverr_reg <= out_pslverr;
++              cnt        <= wait_cyc;
++              state      <= S_DELAY;
++            end
++          end else begin
++            acc <= acc_next;
++          end
++        end
++
++        S_DELAY: begin
++          if (cnt == 32'd1) begin
++            acc   <= 32'd0;
++            cnt   <= 32'd0;
++            state <= S_IDLE;
++          end else begin
++            cnt <= cnt - 32'd1;
++          end
++        end
++
++        default: begin
++          state <= S_IDLE;
++          acc   <= 32'd0;
++          cnt   <= 32'd0;
++        end
++      endcase
++    end
++  end
+ 
+ endmodule
+-- 
+2.34.1
+
