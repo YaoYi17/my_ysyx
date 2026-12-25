@@ -13,6 +13,7 @@
 #define UART_LCR_8N1  0x3
 #define UART_LCR_DLAB 0x80
 #define UART_LSR_TFE  0x20
+#define UART_LSR_TEMT 0x40
 
 extern char _heap_start, _heap_end;
 extern char _ssbl[], _essbl[], _ssbl_lma[];
@@ -37,6 +38,8 @@ void putch(char ch) {
 }
 
 void halt(int code) {
+  while ((inb(UART_BASE + UART_LSR) & UART_LSR_TEMT) == 0); // 等待 UART 移位寄存器彻底发空
+  for (volatile int i = 0; i < 64; i++);                    // 再等几十拍确保 NVBoard 采完停止位
   asm volatile ("mv a0, %0; ebreak;" :: "r" (code));
   while (1);
 }

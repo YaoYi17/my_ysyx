@@ -1,0 +1,138 @@
+From 7734234fc4444a9c959bb9986b440e50add9a5c1 Mon Sep 17 00:00:00 2001
+From: 0-Yao Yiming <2023296473@qq.com>
+Date: Fri, 25 Dec 2026 15:38:04 +0800
+Subject: [PATCH] adapt context switch and uart rx for abstract-machine
+
+---
+ bsp/abstract-machine/src/context.c | 76 +++++++++++++++++++++++++++---
+ bsp/abstract-machine/src/uart.c    |  5 ++
+ 2 files changed, 74 insertions(+), 7 deletions(-)
+
+diff --git a/bsp/abstract-machine/src/context.c b/bsp/abstract-machine/src/context.c
+index ee38829ae..b15f5b806 100644
+--- a/bsp/abstract-machine/src/context.c
++++ b/bsp/abstract-machine/src/context.c
+@@ -2,8 +2,44 @@
+ #include <klib.h>
+ #include <rtthread.h>
+ 
+-static Context* ev_handler(Event e, Context *c) {
++static rt_ubase_t from_addr;
++static rt_ubase_t to_addr;
++
++typedef struct {
++  void *entry;
++  void *arg;
++  void *exit;
++} ThreadArgs;
++
++static void thread_wrapper(void *arg){
++  ThreadArgs *thread_args = (ThreadArgs *)arg;
++
++  void (*entry)(void *) = (void (*)(void *))thread_args->entry;
++  void (*exit)(void) = (void (*)(void))thread_args->exit;
++
++  entry(thread_args->arg);
++
++  exit();
++
++  assert(0 && "RT-Thread exit function returned");
++}
++
++static Context *ev_handler(Event e, Context *c) {
+   switch (e.event) {
++    case EVENT_YIELD:{
++
++      Context **from = (Context **)from_addr;
++      Context **to   = (Context **)to_addr;
++
++      if (from != NULL){
++        *from = c;
++      }
++
++      assert(to != NULL);
++      assert(*to != NULL);
++
++      return *to;
++    }
+     default: printf("Unhandled event ID = %d\n", e.event); assert(0);
+   }
+   return c;
+@@ -13,19 +49,45 @@ void __am_cte_init() {
+   cte_init(ev_handler);
+ }
+ 
+-void rt_hw_context_switch_to(rt_ubase_t to) {
+-  assert(0);
++void rt_hw_context_switch(rt_ubase_t from, rt_ubase_t to) {
++  //assert(0);
++  from_addr = from;
++  to_addr   = to;
++
++  yield();
+ }
+ 
+-void rt_hw_context_switch(rt_ubase_t from, rt_ubase_t to) {
+-  assert(0);
++void rt_hw_context_switch_to(rt_ubase_t to) {
++  //assert(0);
++  rt_hw_context_switch((rt_ubase_t)0,to);
+ }
+ 
+ void rt_hw_context_switch_interrupt(void *context, rt_ubase_t from, rt_ubase_t to, struct rt_thread *to_thread) {
++  //assert(0);
++  (void)context;
++  (void)from;
++  (void)to;
++  (void)to_thread;
+   assert(0);
+ }
+ 
+ rt_uint8_t *rt_hw_stack_init(void *tentry, void *parameter, rt_uint8_t *stack_addr, void *texit) {
+-  assert(0);
+-  return NULL;
++  //assert(0);
++  uintptr_t stack_top = (uintptr_t)stack_addr + sizeof(rt_ubase_t);
++
++  stack_top &= ~((uintptr_t)sizeof(uintptr_t) - 1);
++
++  ThreadArgs *thread_args = (ThreadArgs *)(stack_top - sizeof(ThreadArgs));
++
++  thread_args->entry = tentry;
++  thread_args->arg   = parameter;
++  thread_args->exit  = texit;
++
++  Area stack_area = {
++    .start = NULL,
++    .end   = (void *)thread_args,
++  };
++  Context *new_ctx = kcontext(stack_area, thread_wrapper, thread_args);
++
++  return (rt_uint8_t *)new_ctx;
+ }
+diff --git a/bsp/abstract-machine/src/uart.c b/bsp/abstract-machine/src/uart.c
+index e4eb86689..2a39cb0c6 100644
+--- a/bsp/abstract-machine/src/uart.c
++++ b/bsp/abstract-machine/src/uart.c
+@@ -11,6 +11,7 @@
+ #include <rtthread.h>
+ #include <am.h>
+ #include <klib.h>
++#include <klib-macros.h>
+ 
+ #define UART_DEFAULT_BAUDRATE 115200
+ 
+@@ -37,6 +38,10 @@ static int _uart_putc(struct rt_serial_device *serial, char c) {
+ }
+ 
+ static int _uart_getc(struct rt_serial_device *serial) {
++  if (io_read(AM_UART_CONFIG).present) {
++    char ch = io_read(AM_UART_RX).data;
++    return (ch == (char)-1) ? -1 : (int)(unsigned char)ch;
++  }
+   static const char *p = "help\ndate\nversion\nfree\nps\npwd\nls\nmemtrace\nmemcheck\nutest_list\n";
+   return (*p != '\0' ? *(p ++) : -1);
+ }
+-- 
+2.34.1
+

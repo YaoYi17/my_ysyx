@@ -1019,6 +1019,9 @@ static void print_stage_row(
 }
 
 void perf_print(void) {
+#ifndef NPC_PERF
+    return;
+#endif
     const uint64_t total_cyc  = perf.total_cycles;
     const uint64_t total_inst = perf.commit_insts;
 

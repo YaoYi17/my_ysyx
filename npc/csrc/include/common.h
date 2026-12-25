@@ -1,7 +1,9 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
+#ifdef ENABLE_CAPSTONE
 #include <capstone/capstone.h>
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -18,7 +20,9 @@ typedef Vnpc_sim_top TopModule;
 typedef VysyxSoCFull TopModule;
 #endif
 
+#ifdef ENABLE_WAVE
 #include "verilated_vcd_c.h"
+#endif
 
 typedef uint32_t  word_t;
 typedef uint32_t  paddr_t;
@@ -54,8 +58,12 @@ struct SimCPUState {
 
 // 全局仿真实例与控制状态
 extern TopModule  *top;
+#ifdef ENABLE_WAVE
 extern VerilatedVcdC *tfp;
+#endif
+#ifdef ENABLE_CAPSTONE
 extern csh            capstone_handle;
+#endif
 extern SimCPUState    sim_cpu;
 
 extern bool dump_wave;
@@ -80,7 +88,7 @@ void itrace_record(uint32_t pc, uint32_t inst, uint32_t next_pc);
 void mtrace_record(bool is_write, uint32_t addr, uint32_t data, int len);
 void display_iringbuf();
 void load_symbols(const char *elf_file);
-void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr);
+void handle_ftrace(uint32_t pc, uint32_t inst, uint32_t target_addr);
 
 // difftest.cpp
 void init_difftest(const char *so_file, long img_size);

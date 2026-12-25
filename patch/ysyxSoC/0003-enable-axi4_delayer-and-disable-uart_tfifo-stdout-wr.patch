@@ -1,0 +1,353 @@
+From d3943446cfab37b465546239661e699c165b9a3a Mon Sep 17 00:00:00 2001
+From: 0-Yao Yiming <2023296473@qq.com>
+Date: Fri, 25 Dec 2026 15:31:14 +0800
+Subject: [PATCH 3/3] enable axi4_delayer and disable uart_tfifo stdout write
+ for CI
+
+---
+ perip/amba/axi4_delayer.v        | 290 ++++++++++++++++++++++++++++---
+ perip/uart16550/rtl/uart_tfifo.v |   4 +-
+ src/Top.scala                    |   2 +-
+ 3 files changed, 266 insertions(+), 30 deletions(-)
+
+diff --git a/perip/amba/axi4_delayer.v b/perip/amba/axi4_delayer.v
+index f692803b..f372cd83 100644
+--- a/perip/amba/axi4_delayer.v
++++ b/perip/amba/axi4_delayer.v
+@@ -62,35 +62,271 @@ module axi4_delayer(
+   input  [3:0]  out_bid,
+   input  [1:0]  out_bresp
+ );
++  localparam        SHIFT      = 8;
++  localparam [31:0] STEP       = 32'd1295;
++  localparam        FIFO_AW    = 5;
++  localparam        FIFO_DEPTH = 1 << FIFO_AW;
+ 
+-  assign in_arready = out_arready;
+-  assign out_arvalid = in_arvalid;
+-  assign out_arid = in_arid;
+-  assign out_araddr = in_araddr;
+-  assign out_arlen = in_arlen;
+-  assign out_arsize = in_arsize;
++  // 地址与写数据负载直接透传
++  assign out_arid    = in_arid;
++  assign out_araddr  = in_araddr;
++  assign out_arlen   = in_arlen;
++  assign out_arsize  = in_arsize;
+   assign out_arburst = in_arburst;
+-  assign out_rready = in_rready;
+-  assign in_rvalid = out_rvalid;
+-  assign in_rid = out_rid;
+-  assign in_rdata = out_rdata;
+-  assign in_rresp = out_rresp;
+-  assign in_rlast = out_rlast;
+-  assign in_awready = out_awready;
+-  assign out_awvalid = in_awvalid;
+-  assign out_awid = in_awid;
+-  assign out_awaddr = in_awaddr;
+-  assign out_awlen = in_awlen;
+-  assign out_awsize = in_awsize;
++
++  assign out_awid    = in_awid;
++  assign out_awaddr  = in_awaddr;
++  assign out_awlen   = in_awlen;
++  assign out_awsize  = in_awsize;
+   assign out_awburst = in_awburst;
+-  assign in_wready = out_wready;
+-  assign out_wvalid = in_wvalid;
+-  assign out_wdata = in_wdata;
+-  assign out_wstrb = in_wstrb;
+-  assign out_wlast = in_wlast;
+-  assign out_bready = in_bready;
+-  assign in_bvalid = out_bvalid;
+-  assign in_bid = out_bid;
+-  assign in_bresp = out_bresp;
++
++  assign out_wdata   = in_wdata;
++  assign out_wstrb   = in_wstrb;
++  assign out_wlast   = in_wlast;
++
++  generate
++    if (STEP == 32'd0) begin : gen_bypass
++      assign in_arready  = out_arready;
++      assign out_arvalid = in_arvalid;
++      assign out_rready  = in_rready;
++      assign in_rvalid   = out_rvalid;
++      assign in_rid      = out_rid;
++      assign in_rdata    = out_rdata;
++      assign in_rresp    = out_rresp;
++      assign in_rlast    = out_rlast;
++
++      assign in_awready  = out_awready;
++      assign out_awvalid = in_awvalid;
++      assign in_wready   = out_wready;
++      assign out_wvalid  = in_wvalid;
++      assign out_bready  = in_bready;
++      assign in_bvalid   = out_bvalid;
++      assign in_bid      = out_bid;
++      assign in_bresp    = out_bresp;
++    end else begin : gen_delay
++
++      // 1. 读通道延迟器
++      localparam [1:0] R_IDLE    = 2'd0;
++      localparam [1:0] R_WAIT_AR = 2'd1;
++      localparam [1:0] R_WAIT_R  = 2'd2;
++
++      reg [1:0]  r_state;
++      reg        r_sdram_done;
++      reg [31:0] r_cyc;
++      reg [31:0] r_acc;
++
++      reg [31:0] r_fifo_data   [0:FIFO_DEPTH-1];
++      reg [3:0]  r_fifo_id     [0:FIFO_DEPTH-1];
++      reg [1:0]  r_fifo_resp   [0:FIFO_DEPTH-1];
++      reg        r_fifo_last   [0:FIFO_DEPTH-1];
++      reg [31:0] r_fifo_target [0:FIFO_DEPTH-1];
++
++      reg [FIFO_AW:0] r_wr_ptr;
++      reg [FIFO_AW:0] r_rd_ptr;
++
++      wire [FIFO_AW-1:0] r_wr_idx     = r_wr_ptr[FIFO_AW-1:0];
++      wire [FIFO_AW-1:0] r_rd_idx     = r_rd_ptr[FIFO_AW-1:0];
++      wire               r_fifo_empty = (r_wr_ptr == r_rd_ptr);
++      wire               r_fifo_full  = (r_wr_ptr[FIFO_AW] != r_rd_ptr[FIFO_AW]) &&
++                                        (r_wr_idx == r_rd_idx);
++
++      wire r_ar_pass = (r_state == R_IDLE) || (r_state == R_WAIT_AR);
++      assign out_arvalid = r_ar_pass ? in_arvalid  : 1'b0;
++      assign in_arready  = r_ar_pass ? out_arready : 1'b0;
++
++      // 只要 SDRAM 突发尚未收完且 FIFO 未满，就立即收下每一拍，不阻塞 SDRAM 内部时序
++      assign out_rready  = (r_state == R_WAIT_R) && !r_sdram_done && !r_fifo_full;
++
++      // 仅当当前周期达到队首数据的目标释放时刻时，才向 CPU 呈现 in_rvalid
++      wire r_head_ready = !r_fifo_empty && (r_cyc >= r_fifo_target[r_rd_idx]);
++      assign in_rvalid  = (r_state == R_WAIT_R) && r_head_ready;
++      assign in_rdata   = r_fifo_data[r_rd_idx];
++      assign in_rid     = r_fifo_id[r_rd_idx];
++      assign in_rresp   = r_fifo_resp[r_rd_idx];
++      assign in_rlast   = r_fifo_last[r_rd_idx];
++
++      wire r_ar_fire = out_arvalid && out_arready;
++      wire r_push    = out_rvalid  && out_rready;
++      wire r_pop     = in_rvalid   && in_rready;
++
++      always @(posedge clock) begin
++        if (reset) begin
++          r_state      <= R_IDLE;
++          r_sdram_done <= 1'b0;
++          r_cyc        <= 32'd0;
++          r_acc        <= 32'd0;
++          r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++          r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++        end else begin
++          case (r_state)
++            R_IDLE: begin
++              if (in_arvalid) begin
++                r_cyc        <= 32'd1;
++                r_acc        <= STEP;
++                r_sdram_done <= 1'b0;
++                r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_state      <= r_ar_fire ? R_WAIT_R : R_WAIT_AR;
++              end
++            end
++
++            R_WAIT_AR: begin
++              r_cyc <= r_cyc + 32'd1;
++              r_acc <= r_acc + STEP;
++              if (r_ar_fire) begin
++                r_state <= R_WAIT_R;
++              end
++            end
++
++            R_WAIT_R: begin
++              // 收到来自 SDRAM 的一拍：打上目标时刻 target = r_cyc + floor(r_cyc * (r - 1))
++              if (r_push) begin
++                r_fifo_data[r_wr_idx]   <= out_rdata;
++                r_fifo_id[r_wr_idx]     <= out_rid;
++                r_fifo_resp[r_wr_idx]   <= out_rresp;
++                r_fifo_last[r_wr_idx]   <= out_rlast;
++                r_fifo_target[r_wr_idx] <= r_cyc + (r_acc >> SHIFT);
++                r_wr_ptr                <= r_wr_ptr + {{FIFO_AW{1'b0}}, 1'b1};
++                if (out_rlast) begin
++                  r_sdram_done <= 1'b1;
++                end
++              end
++
++              // 向 CPU 吐出一拍：若为最后一拍，则整次突发读延迟完成
++              if (r_pop && in_rlast) begin
++                r_state      <= R_IDLE;
++                r_sdram_done <= 1'b0;
++                r_cyc        <= 32'd0;
++                r_acc        <= 32'd0;
++                r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++              end else begin
++                if (r_pop) begin
++                  r_rd_ptr <= r_rd_ptr + {{FIFO_AW{1'b0}}, 1'b1};
++                end
++                r_cyc <= r_cyc + 32'd1;
++                if (!r_sdram_done) begin
++                  r_acc <= r_acc + STEP;
++                end
++              end
++            end
++
++            default: begin
++              r_state      <= R_IDLE;
++              r_sdram_done <= 1'b0;
++              r_cyc        <= 32'd0;
++              r_acc        <= 32'd0;
++              r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++              r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++            end
++          endcase
++        end
++      end
++
++      // 2. 写通道延迟器（兼容 AW/W 同拍或先后到达，以及写突发）
++      localparam [1:0] W_IDLE    = 2'd0;
++      localparam [1:0] W_ACTIVE  = 2'd1;
++      localparam [1:0] W_WAIT_B  = 2'd2;
++      localparam [1:0] W_DELAY_B = 2'd3;
++
++      reg [1:0]  w_state;
++      reg        aw_done;
++      reg        w_done;
++      reg [31:0] w_cyc;
++      reg [31:0] w_acc;
++      reg [31:0] b_target_cyc;
++      reg [1:0]  b_resp_q;
++      reg [3:0]  b_id_q;
++
++      wire aw_pass = (w_state == W_IDLE) || ((w_state == W_ACTIVE) && !aw_done);
++      wire w_pass  = (w_state == W_IDLE) || ((w_state == W_ACTIVE) && !w_done);
++
++      assign out_awvalid = aw_pass ? in_awvalid  : 1'b0;
++      assign in_awready  = aw_pass ? out_awready : 1'b0;
++      assign out_wvalid  = w_pass  ? in_wvalid   : 1'b0;
++      assign in_wready   = w_pass  ? out_wready  : 1'b0;
++
++      assign out_bready  = (w_state == W_WAIT_B);
++      assign in_bvalid   = (w_state == W_DELAY_B) && (w_cyc >= b_target_cyc);
++      assign in_bresp    = b_resp_q;
++      assign in_bid      = b_id_q;
++
++      wire aw_fire     = out_awvalid && out_awready;
++      wire w_last_fire = out_wvalid  && out_wready && in_wlast;
++
++      always @(posedge clock) begin
++        if (reset) begin
++          w_state      <= W_IDLE;
++          aw_done      <= 1'b0;
++          w_done       <= 1'b0;
++          w_cyc        <= 32'd0;
++          w_acc        <= 32'd0;
++          b_target_cyc <= 32'd0;
++          b_resp_q     <= 2'b0;
++          b_id_q       <= 4'b0;
++        end else begin
++          case (w_state)
++            W_IDLE: begin
++              if (in_awvalid || in_wvalid) begin
++                w_cyc   <= 32'd1;
++                w_acc   <= STEP;
++                aw_done <= aw_fire;
++                w_done  <= w_last_fire;
++                if (aw_fire && w_last_fire) begin
++                  w_state <= W_WAIT_B;
++                end else begin
++                  w_state <= W_ACTIVE;
++                end
++              end
++            end
++
++            W_ACTIVE: begin
++              w_cyc <= w_cyc + 32'd1;
++              w_acc <= w_acc + STEP;
++              if (aw_fire)     aw_done <= 1'b1;
++              if (w_last_fire) w_done  <= 1'b1;
++              if ((aw_done || aw_fire) && (w_done || w_last_fire)) begin
++                w_state <= W_WAIT_B;
++              end
++            end
++
++            W_WAIT_B: begin
++              if (out_bvalid && out_bready) begin
++                b_resp_q     <= out_bresp;
++                b_id_q       <= out_bid;
++                b_target_cyc <= w_cyc + (w_acc >> SHIFT);
++                w_cyc        <= w_cyc + 32'd1;
++                w_state      <= W_DELAY_B;
++              end else begin
++                w_cyc <= w_cyc + 32'd1;
++                w_acc <= w_acc + STEP;
++              end
++            end
++
++            W_DELAY_B: begin
++              if (in_bvalid && in_bready) begin
++                w_state <= W_IDLE;
++                aw_done <= 1'b0;
++                w_done  <= 1'b0;
++                w_cyc   <= 32'd0;
++                w_acc   <= 32'd0;
++              end else begin
++                w_cyc <= w_cyc + 32'd1;
++              end
++            end
++
++            default: begin
++              w_state <= W_IDLE;
++              aw_done <= 1'b0;
++              w_done  <= 1'b0;
++              w_cyc   <= 32'd0;
++              w_acc   <= 32'd0;
++            end
++          endcase
++        end
++      end
++
++    end
++  endgenerate
+ 
+ endmodule
+diff --git a/perip/uart16550/rtl/uart_tfifo.v b/perip/uart16550/rtl/uart_tfifo.v
+index 71329116..57adf1bf 100644
+--- a/perip/uart16550/rtl/uart_tfifo.v
++++ b/perip/uart16550/rtl/uart_tfifo.v
+@@ -211,7 +211,7 @@ begin
+             begin
+                 top   <= #1 top_plus_1;
+                 count <= #1 count + 1'b1;
+-                $write("%c", data_in);
++                // $write("%c", data_in);
+             end
+         2'b01 : if(count>0)
+             begin
+@@ -221,7 +221,7 @@ begin
+         2'b11 : begin
+                 bottom <= #1 bottom + 1'b1;
+                 top    <= #1 top_plus_1;
+-                $write("%c", data_in);
++                // $write("%c", data_in);
+                 end
+         default: ;
+         endcase
+diff --git a/src/Top.scala b/src/Top.scala
+index c00378a6..2913155b 100644
+--- a/src/Top.scala
++++ b/src/Top.scala
+@@ -7,7 +7,7 @@ import freechips.rocketchip.diplomacy.LazyModule
+ 
+ object Config {
+   def hasChipLink: Boolean = false
+-  def sdramUseAXI: Boolean = false
++  def sdramUseAXI: Boolean = true
+ }
+ 
+ class ysyxSoCTop extends Module {
+-- 
+2.34.1
+

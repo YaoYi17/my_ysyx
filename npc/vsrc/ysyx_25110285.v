@@ -1,5 +1,2297 @@
-`include "defines.v"
-`include "dpi.vh"
+`ifdef NPC_SIM
+`define ysyx_25110285_RESET_PC 32'h8000_0000
+`else
+`define ysyx_25110285_RESET_PC 32'h3000_0000
+`endif
+
+`ifndef ysyx_25110285_ICACHE_OFFSET_WIDTH
+`define ysyx_25110285_ICACHE_OFFSET_WIDTH 4
+`endif
+
+`ifndef ysyx_25110285_ICACHE_INDEX_WIDTH
+`define ysyx_25110285_ICACHE_INDEX_WIDTH 4
+`endif
+
+`define ysyx_25110285_MEM_TYPE_WORD 3'b000
+`define ysyx_25110285_MEM_TYPE_HALF 3'b001
+`define ysyx_25110285_MEM_TYPE_BYTE 3'b010
+`define ysyx_25110285_MEM_TYPE_BYTE_U 3'b011
+`define ysyx_25110285_MEM_TYPE_HALF_U 3'b100
+
+`define ysyx_25110285_WB_ALU 2'b00
+`define ysyx_25110285_WB_PC  2'b01
+`define ysyx_25110285_WB_MEM 2'b10
+
+`define ysyx_25110285_OP_I_IMM    7'b0010011  // ADDI, XORI, ANDI, ORI, SLLI, SLTI, SLTIU, SRLI, SRAI
+`define ysyx_25110285_OP_I_LOAD   7'b0000011  // LW, LB, LBU, LH, LHU
+`define ysyx_25110285_OP_I_JALR   7'b1100111  // JALR
+`define ysyx_25110285_OP_R        7'b0110011  // ADD, SUB, SLT, XOR, OR, SLL, SRA, SRL, AND, SLTU
+`define ysyx_25110285_OP_S        7'b0100011  // SW, SH, SB
+`define ysyx_25110285_OP_U_LUI    7'b0110111  // LUI 
+`define ysyx_25110285_OP_U_AUIPC  7'b0010111  // AUIPC
+`define ysyx_25110285_OP_J        7'b1101111  // JAL
+`define ysyx_25110285_OP_B        7'b1100011  // BEQ, BNE, BLT, BGE, BLTU, BGEU
+`define ysyx_25110285_OP_SYSEMTE  7'b1110011  // ebreak, ecall
+
+`define ysyx_25110285_OP_FENCE    7'b0001111
+`define ysyx_25110285_F3_FENCE_I  3'b001
+//I_IMM
+`define ysyx_25110285_F3_ADDI      3'b000
+`define ysyx_25110285_F3_XORI      3'b100
+`define ysyx_25110285_F3_ANDI      3'b111
+`define ysyx_25110285_F3_SR        3'b101
+`define ysyx_25110285_F3_SLLI      3'b001
+`define ysyx_25110285_F3_ORI       3'b110
+`define ysyx_25110285_F3_SLTI      3'b010
+`define ysyx_25110285_F3_SLTIU     3'b011
+`define ysyx_25110285_F6_SRAI      6'b010000
+`define ysyx_25110285_F6_SRLI      6'b000000
+`define ysyx_25110285_F7_SLLI      7'b0000000
+//I_LOAD
+`define ysyx_25110285_F3_LB        3'b000
+`define ysyx_25110285_F3_LH        3'b001
+`define ysyx_25110285_F3_LW        3'b010
+`define ysyx_25110285_F3_LBU       3'b100
+`define ysyx_25110285_F3_LHU       3'b101
+//I_JALR
+`define ysyx_25110285_F3_JALR      3'b000
+//R
+`define ysyx_25110285_F3_ADD_SUB   3'b000
+`define ysyx_25110285_F3_AND       3'b111
+`define ysyx_25110285_F3_OR        3'b110
+`define ysyx_25110285_F3_SLL       3'b001
+`define ysyx_25110285_F3_SLT       3'b010
+`define ysyx_25110285_F3_SLTU      3'b011
+`define ysyx_25110285_F3_SRA_SRL   3'b101
+`define ysyx_25110285_F3_XOR       3'b100
+`define ysyx_25110285_F7_ADD       7'b0000000
+`define ysyx_25110285_F7_SUB       7'b0100000
+`define ysyx_25110285_F7_SRA       7'b0100000
+`define ysyx_25110285_F7_SRL       7'b0000000
+//S
+`define ysyx_25110285_F3_SB        3'b000
+`define ysyx_25110285_F3_SH        3'b001
+`define ysyx_25110285_F3_SW        3'b010
+//B
+`define ysyx_25110285_F3_BEQ       3'b000
+`define ysyx_25110285_F3_BNE       3'b001
+`define ysyx_25110285_F3_BLT       3'b100
+`define ysyx_25110285_F3_BGE       3'b101
+`define ysyx_25110285_F3_BGEU      3'b111
+`define ysyx_25110285_F3_BLTU      3'b110
+
+`define ysyx_25110285_REG_ADDR_WIDTH 4
+`define ysyx_25110285_REG_DATA_WIDTH 32
+
+`define ysyx_25110285_ALU_OP_ADD  4'b0000
+`define ysyx_25110285_ALU_OP_SUB  4'b0001
+`define ysyx_25110285_ALU_OP_SRL  4'b0010
+`define ysyx_25110285_ALU_OP_SLL  4'b0011
+`define ysyx_25110285_ALU_OP_SLTU 4'b0100
+`define ysyx_25110285_ALU_OP_SLT  4'b0101
+`define ysyx_25110285_ALU_OP_XOR  4'b0110
+`define ysyx_25110285_ALU_OP_OR   4'b0111
+`define ysyx_25110285_ALU_OP_AND  4'b1000
+`define ysyx_25110285_ALU_OP_LUI  4'b1001
+`define ysyx_25110285_ALU_OP_SRA  4'b1010
+
+`define ysyx_25110285_WB_CSR     2'b11
+
+`define ysyx_25110285_F3_CSRRW   3'b001 
+`define ysyx_25110285_F3_CSRRS   3'b010
+`define ysyx_25110285_F3_CSRRC   3'b011
+`define ysyx_25110285_F3_CSRRWI  3'b101
+`define ysyx_25110285_F3_CSRRSI  3'b110
+`define ysyx_25110285_F3_CSRRCI  3'b111
+
+`define ysyx_25110285_CSR_MCYCLE  12'hB00
+`define ysyx_25110285_CSR_MCYCLEH 12'hB80
+
+`define ysyx_25110285_CSR_MVENDORID 12'hF11
+`define ysyx_25110285_CSR_MARCHID   12'hF12
+
+`define ysyx_25110285_CSR_MTVEC   12'h305
+`define ysyx_25110285_CSR_MEPC    12'h341
+`define ysyx_25110285_CSR_MCAUSE  12'h342
+`define ysyx_25110285_CSR_MSTATUS 12'h300
+
+`define ysyx_25110285_CSR_MIE 12'h304
+`define ysyx_25110285_CSR_MIP 12'h344
+
+`define ysyx_25110285_SRC1_RS1  2'b00
+`define ysyx_25110285_SRC1_PC   2'b01
+`define ysyx_25110285_SRC1_ZERO 2'b10
+
+`define ysyx_25110285_SRC2_RS2  1'b0
+`define ysyx_25110285_SRC2_IMM  1'b1
+`ifndef ysyx_25110285___NPC_DPI_VH__
+`define ysyx_25110285___NPC_DPI_VH__
+
+`ifdef NPC_DPI
+import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input int len);
+import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
+import "DPI-C" function void dpi_sync_state(
+    input bit commit_valid,
+    input int pc,
+    input int mstatus,
+    input int mtvec,
+    input int mepc,
+    input int mcause
+);
+import "DPI-C" function void dpi_sync_gpr(input int idx, input int val);
+import "DPI-C" function void set_npc_state(input int state);
+
+import "DPI-C" function void perf_ifu_tick(
+    input int state,
+    input bit ar_fire,
+    input bit r_fire,
+    input bit is_drop,
+    input bit rvalid,
+    input int pc
+);
+
+import "DPI-C" function void perf_lsu_tick(
+    input int lsu_state,
+    input bit exec_valid,
+    input bit mem_re,
+    input bit mem_we,
+    input bit r_fire,
+    input bit b_fire,
+    input int addr
+);
+
+import "DPI-C" function void perf_icache_tick(
+    input int state,
+    input bit ar_fire,
+    input bit r_fire,
+    input bit cacheable,
+    input bit hit,
+    input int araddr,
+    input int offset_w,
+    input int index_w
+);
+
+import "DPI-C" function void perf_pipe_tick(
+    input bit if_to_id_valid,
+    input bit if_to_id_ready,
+    input bit ifu_in_idle,
+    input bit ifu_drop_resp,
+    input int ifu_inflight_pc,
+
+    input bit id_valid,
+    input bit id_hazard_stall,
+    input bit raw_ex,
+    input bit ex_is_load,
+    input bit raw_ls,
+    input bit ls_is_load,
+    input bit raw_wb,
+    input bit csr_hazard,
+    input bit id_to_ex_valid,
+    input bit id_to_ex_ready,
+
+    input bit ex_valid,
+    input bit ex_to_ls_ready,
+
+    input bit ls_valid,
+    input bit ls_to_wb_valid,
+    input bit ls_to_wb_ready,
+    input bit ls_is_store,
+    input bit ls_is_branch,
+    input bit ls_pc_src,
+    input bit ls_exc_taken,
+
+    input bit ls_flush,
+    input bit ex_flush,
+    input int flush_cause,
+
+    input bit wb_valid
+);
+
+import "DPI-C" function void perf_arb_tick(
+    input int arb_state,
+    input bit m0_req,
+    input bit m1_req,
+    input bit choose_m1
+);
+
+import "DPI-C" function void difftest_skip_mmio();
+
+`endif
+
+`endif
+
+module ysyx_25110285_alu(
+    input  [3:0]   alu_op,
+    input  [31:0]  alu_in1,
+    input  [31:0]  alu_in2,
+    output reg [31:0]  alu_res
+    //output         alu_zero
+);
+
+    always@(*)begin
+        case (alu_op)
+            `ysyx_25110285_ALU_OP_ADD : alu_res = alu_in1 +   alu_in2;
+            `ysyx_25110285_ALU_OP_SUB : alu_res = alu_in1 -   alu_in2;
+            `ysyx_25110285_ALU_OP_SRL : alu_res = alu_in1 >> alu_in2[4:0];
+            `ysyx_25110285_ALU_OP_SLL : alu_res = alu_in1 << alu_in2[4:0];
+            `ysyx_25110285_ALU_OP_SLTU: alu_res = ($unsigned(alu_in1) < $unsigned(alu_in2)) ? 32'b1 : 32'b0;
+            `ysyx_25110285_ALU_OP_SLT : alu_res = ($signed  (alu_in1)   < $signed(alu_in2)) ? 32'b1 : 32'b0;
+            `ysyx_25110285_ALU_OP_XOR : alu_res = alu_in1 ^   alu_in2;
+            `ysyx_25110285_ALU_OP_OR  : alu_res = alu_in1 |   alu_in2;
+            `ysyx_25110285_ALU_OP_AND : alu_res = alu_in1 &   alu_in2;
+            `ysyx_25110285_ALU_OP_LUI : alu_res = alu_in2;
+            `ysyx_25110285_ALU_OP_SRA : alu_res =$signed(alu_in1) >>> alu_in2[4:0];
+            default     : alu_res = 32'b0;
+        endcase
+    end
+
+    //assign alu_zero = (alu_res == 32'b0);
+
+endmodule
+
+module ysyx_25110285_axi_arbiter #(
+    parameter ROUND_ROBIN = 1   //1:轮询，0:优先级
+)(
+    input clk,
+    input rst,
+
+//MASTER 0 
+    input  [31:0] m0_araddr,
+    input         m0_arvalid,
+    output        m0_arready,
+
+    output [31:0] m0_radata,
+    output [1:0]  m0_rresp,
+    output        m0_rvalid,
+    output        m0_rlast,
+    input         m0_rready,
+
+    input  [31:0] m0_awaddr,
+    input         m0_awvalid,
+    output        m0_awready,
+
+    input  [31:0] m0_wdata,
+    input  [3:0]  m0_wstrb,
+    input         m0_wvalid,
+    output        m0_wready,
+
+    output [1:0]  m0_bresp,
+    output        m0_bvalid,
+    input         m0_bready,
+
+//MASTER 1
+    input  [31:0] m1_araddr,
+    input         m1_arvalid,
+    output        m1_arready,
+
+    output [31:0] m1_radata,
+    output [1:0]  m1_rresp,
+    output        m1_rvalid,
+    output        m1_rlast,
+    input         m1_rready,
+
+    input  [31:0] m1_awaddr,
+    input         m1_awvalid,
+    output        m1_awready,
+
+    input  [31:0] m1_wdata,
+    input  [3:0]  m1_wstrb,
+    input         m1_wvalid,
+    output        m1_wready,
+
+    output [1:0]  m1_bresp,
+    output        m1_bvalid,
+    input         m1_bready,
+
+//SLAVE
+    output [31:0] s_araddr,
+    output        s_arvalid,
+    input         s_arready,
+
+    input  [31:0] s_rdata,
+    input  [1:0]  s_rresp,
+    input         s_rvalid,
+    input         s_rlast,
+    output        s_rready,
+
+    output [31:0] s_awaddr,
+    output        s_awvalid,
+    input         s_awready,
+
+    output [31:0] s_wdata,
+    output [3:0]  s_wstrb,
+    output        s_wvalid,
+    input         s_wready,
+
+    input  [1:0]  s_bresp,
+    input         s_bvalid,
+    output        s_bready,
+
+    output [2:0]  s_arsize,
+    output [7:0]  s_arlen,
+    output [1:0]  s_arburst,
+    output [2:0]  s_awsize,
+    input  [2:0]  m0_arsize,
+    input  [7:0]  m0_arlen,
+    input  [1:0]  m0_arburst,
+    input  [2:0]  m0_awsize,
+    input  [2:0]  m1_arsize,
+    input  [7:0]  m1_arlen,
+    input  [1:0]  m1_arburst,
+    input  [2:0]  m1_awsize
+);
+
+    localparam ARB_IDLE = 2'b00;
+    localparam ARB_M0   = 2'b01;
+    localparam ARB_M1   = 2'b10;
+
+    reg [1:0] arb_state;
+    reg       lock_write; //0:读锁定，1:写锁定
+    reg       last_grant; //0:上次m0，1:上次m1
+
+    wire m0_rd_req = m0_arvalid;
+    wire m0_wr_req = m0_awvalid || m0_wvalid;
+    wire m0_req    = m0_rd_req  || m0_wr_req;
+
+    wire m1_rd_req = m1_arvalid;
+    wire m1_wr_req = m1_awvalid || m1_wvalid;
+    wire m1_req    = m1_rd_req  || m1_wr_req;
+
+    //m0,m1同时请求时的裁决：固定优先级选m1,轮询选 !last_grant
+    wire grant_m1_on_tie = (ROUND_ROBIN == 0) ? 1'b1 : !last_grant;
+    wire choose_m1 = m1_req && (!m0_req || grant_m1_on_tie);
+
+    wire r_done = s_rvalid && s_rready && s_rlast;
+    wire b_done = s_bvalid && s_bready;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            arb_state <= ARB_IDLE;
+            lock_write <= 1'b0;
+            last_grant <= 1'b0;
+        end else begin
+            case (arb_state)
+                ARB_IDLE: begin
+                    if (choose_m1) begin
+                        arb_state <= ARB_M1;
+                        last_grant <= 1'b1;
+                        lock_write <= m1_wr_req;
+                    end else if (m0_req) begin
+                            arb_state <= ARB_M0;
+                            last_grant <= 1'b0;
+                            lock_write <= m0_wr_req;
+                        end
+                    end
+                ARB_M0,ARB_M1:begin
+                    if ((!lock_write && r_done) || (lock_write && b_done)) begin
+                        arb_state <= ARB_IDLE;
+                    end
+                end
+                default: arb_state <= ARB_IDLE;
+            endcase
+        end
+    end
+
+    wire sel_m0_rd = !rst && (arb_state == ARB_M0) && !lock_write;
+    wire sel_m0_wr = !rst && (arb_state == ARB_M0) && lock_write;
+
+    wire sel_m1_rd = !rst && (arb_state == ARB_M1) && !lock_write;
+    wire sel_m1_wr = !rst && (arb_state == ARB_M1) && lock_write;
+
+//ar M->S
+    assign s_araddr  = sel_m1_rd ? m1_araddr : m0_araddr;
+    assign s_arvalid = sel_m0_rd ? m0_arvalid :
+                       sel_m1_rd ? m1_arvalid : 1'b0;
+    assign m0_arready = sel_m0_rd ? s_arready : 1'b0;
+    assign m1_arready = sel_m1_rd ? s_arready : 1'b0;
+
+    assign s_arsize  = sel_m1_rd ? m1_arsize  : m0_arsize;
+    assign s_arlen   = sel_m1_rd ? m1_arlen   : m0_arlen;
+    assign s_arburst = sel_m1_rd ? m1_arburst : m0_arburst;
+
+//r S->M
+    assign m0_radata = s_rdata;
+    assign m0_rresp  = s_rresp;
+    assign m0_rvalid = sel_m0_rd ? s_rvalid : 1'b0;
+    assign m0_rlast  = s_rlast;
+
+    assign m1_radata = s_rdata;
+    assign m1_rresp  = s_rresp;
+    assign m1_rvalid = sel_m1_rd ? s_rvalid : 1'b0;
+    assign m1_rlast  = s_rlast;
+
+    assign s_rready  = sel_m0_rd ? m0_rready :
+                       sel_m1_rd ? m1_rready : 1'b0;
+
+//aw M->S
+    assign s_awaddr  = sel_m1_wr ? m1_awaddr : m0_awaddr;
+    assign s_awvalid = sel_m0_wr ? m0_awvalid :
+                       sel_m1_wr ? m1_awvalid : 1'b0;
+    assign m0_awready = sel_m0_wr ? s_awready : 1'b0;
+    assign m1_awready = sel_m1_wr ? s_awready : 1'b0;
+
+    assign s_awsize  = sel_m1_wr ? m1_awsize : m0_awsize;
+
+//w M->S
+    assign s_wdata   = sel_m1_wr ? m1_wdata : m0_wdata;
+    assign s_wstrb   = sel_m1_wr ? m1_wstrb : m0_wstrb;
+    assign s_wvalid  = sel_m0_wr ? m0_wvalid :
+                       sel_m1_wr ? m1_wvalid : 1'b0;
+    assign m0_wready = sel_m0_wr ? s_wready : 1'b0;
+    assign m1_wready = sel_m1_wr ? s_wready : 1'b0;
+
+//b S->M
+    assign m0_bresp  = s_bresp;
+    assign m0_bvalid = sel_m0_wr ? s_bvalid : 1'b0;
+
+    assign m1_bresp  = s_bresp;
+    assign m1_bvalid = sel_m1_wr ? s_bvalid : 1'b0;
+
+    assign s_bready  = sel_m0_wr ? m0_bready :
+                       sel_m1_wr ? m1_bready : 1'b0;
+
+    `ifdef NPC_DPI
+    always @(posedge clk) begin
+        if (!rst) begin
+            assert(!m0_awvalid && !m0_wvalid && !m0_bready);
+            `ifdef NPC_PERF
+            perf_arb_tick(
+                {30'b0, arb_state},
+                m0_req,
+                m1_req,
+                choose_m1
+            );
+            `endif
+        end
+    end
+    `endif
+
+endmodule
+module ysyx_25110285_axi_bar #(
+    parameter [31:0] CLINT_BASE = 32'h0200_0000,
+    parameter [31:0] CLINT_MASK = 32'hffff_0000  // [0x0200_0000, 0x0200_ffff]
+)(
+    input         clk,
+    input         rst,
+
+    // ================= 上游入口 (接 u_axi_arbiter) =================
+    input  [31:0] m_araddr,
+    input  [2:0]  m_arsize,
+    input  [7:0]  m_arlen,
+    input  [1:0]  m_arburst,
+    input         m_arvalid,
+    output        m_arready,
+    output [31:0] m_rdata,
+    output [1:0]  m_rresp,
+    output        m_rvalid,
+    output        m_rlast,
+    input         m_rready,
+    input  [31:0] m_awaddr,
+    input  [2:0]  m_awsize,
+    input         m_awvalid,
+    output        m_awready,
+    input  [31:0] m_wdata,
+    input  [3:0]  m_wstrb,
+    input         m_wvalid,
+    output        m_wready,
+    output [1:0]  m_bresp,
+    output        m_bvalid,
+    input         m_bready,
+
+    // ================= S0: 外部 SoC (接 io_master_*) =================
+    output [31:0] s0_araddr,
+    output [2:0]  s0_arsize,
+    output [7:0]  s0_arlen,
+    output [1:0]  s0_arburst,
+    output        s0_arvalid,
+    input         s0_arready,
+    input  [31:0] s0_rdata,
+    input  [1:0]  s0_rresp,
+    input         s0_rvalid,
+    input         s0_rlast,
+    output        s0_rready,
+    output [31:0] s0_awaddr,
+    output [2:0]  s0_awsize,
+    output        s0_awvalid,
+    input         s0_awready,
+    output [31:0] s0_wdata,
+    output [3:0]  s0_wstrb,
+    output        s0_wvalid,
+    input         s0_wready,
+    input  [1:0]  s0_bresp,
+    input         s0_bvalid,
+    output        s0_bready,
+
+    // ================= S1: 核内 CLINT =================
+    output [31:0] s1_araddr,
+    output        s1_arvalid,
+    input         s1_arready,
+    input  [31:0] s1_rdata,
+    input  [1:0]  s1_rresp,
+    input         s1_rvalid,
+    output        s1_rready,
+    output [31:0] s1_awaddr,
+    output        s1_awvalid,
+    input         s1_awready,
+    output [31:0] s1_wdata,
+    output [3:0]  s1_wstrb,
+    output        s1_wvalid,
+    input         s1_wready,
+    input  [1:0]  s1_bresp,
+    input         s1_bvalid,
+    output        s1_bready
+);
+
+    localparam XBAR_IDLE = 1'b0;
+    localparam XBAR_BUSY = 1'b1;
+
+    localparam SEL_SOC   = 1'b0;
+    localparam SEL_CLINT = 1'b1;
+
+    reg       state;
+    reg       target_q;
+    reg       lock_write;
+
+    // 写请求仅看 m_awvalid，确保译码时 m_awaddr 有效
+    wire rd_req = m_arvalid;
+    wire wr_req = m_awvalid;
+
+    wire [31:0] req_addr = wr_req ? m_awaddr : m_araddr;
+    wire        hit_clint   = ((req_addr & CLINT_MASK) == CLINT_BASE);
+    wire        dec_sel  = hit_clint ? SEL_CLINT : SEL_SOC;
+
+    wire r_done = m_rvalid && m_rready && m_rlast;
+    wire b_done = m_bvalid && m_bready;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            state      <= XBAR_IDLE;
+            target_q   <= SEL_SOC;
+            lock_write <= 1'b0;
+        end else begin
+            case (state)
+                XBAR_IDLE: begin
+                    if (wr_req || rd_req) begin
+                        state      <= XBAR_BUSY;
+                        target_q   <= dec_sel;
+                        lock_write <= wr_req;
+                    end
+                end
+                XBAR_BUSY: begin
+                    if ((!lock_write && r_done) || (lock_write && b_done)) begin
+                        state <= XBAR_IDLE;
+                    end
+                end
+            endcase
+        end
+    end
+/*
+    // 凡访问非 SRAM 区域（UART / CLINT 等 MMIO），统一通知 C++ 跳过本条指令的 DiffTest
+    `ifndef SYNTHESIS
+    import "DPI-C" function void difftest_skip_mmio();
+    `ifdef NPC_SIM
+    wire is_mmio = hit_clint || (req_addr < 32'h8000_0000) || (req_addr >= 32'h8800_0000);
+    `else
+    wire is_mmio = hit_clint || ((req_addr & 32'hffff_fffc) == 32'h1000_0000) ||
+                                ((req_addr & 32'hff00_0000) == 32'h2100_0000);
+    `endif
+    always @(posedge clk) begin
+        if (!rst && (state == XBAR_IDLE) && (wr_req || rd_req) && is_mmio) begin
+            difftest_skip_mmio();
+        end
+    end
+    `endif
+*/
+    wire sel_s0_rd = !rst && (state == XBAR_BUSY) && !lock_write && (target_q == SEL_SOC);
+    wire sel_s1_rd = !rst && (state == XBAR_BUSY) && !lock_write && (target_q == SEL_CLINT);
+
+    wire sel_s0_wr = !rst && (state == XBAR_BUSY) &&  lock_write && (target_q == SEL_SOC);
+    wire sel_s1_wr = !rst && (state == XBAR_BUSY) &&  lock_write && (target_q == SEL_CLINT);
+
+    // 1. AR
+    assign s0_araddr  = m_araddr;
+    assign s0_arsize  = m_arsize;
+    assign s0_arlen   = m_arlen;
+    assign s0_arburst = m_arburst;
+    assign s1_araddr  = m_araddr;
+    assign s0_arvalid = sel_s0_rd ? m_arvalid : 1'b0;
+    assign s1_arvalid = sel_s1_rd ? m_arvalid : 1'b0;
+    assign m_arready  = sel_s0_rd ? s0_arready :
+                        sel_s1_rd ? s1_arready : 1'b0;
+
+    // 2. R
+    assign m_rdata    = (target_q == SEL_CLINT) ? s1_rdata : s0_rdata;
+    assign m_rresp    = (target_q == SEL_CLINT) ? s1_rresp : s0_rresp;
+    assign m_rlast    = (target_q == SEL_CLINT) ? 1'b1     : s0_rlast;
+    assign m_rvalid   = sel_s0_rd ? s0_rvalid :
+                        sel_s1_rd ? s1_rvalid : 1'b0;
+    assign s0_rready  = sel_s0_rd ? m_rready : 1'b0;
+    assign s1_rready  = sel_s1_rd ? m_rready : 1'b0;
+
+    // 3. AW
+    assign s0_awaddr  = m_awaddr;
+    assign s0_awsize  = m_awsize;
+    assign s1_awaddr  = m_awaddr;
+    assign s0_awvalid = sel_s0_wr ? m_awvalid : 1'b0;
+    assign s1_awvalid = sel_s1_wr ? m_awvalid : 1'b0;
+    assign m_awready  = sel_s0_wr ? s0_awready :
+                        sel_s1_wr ? s1_awready : 1'b0;
+
+    // 4. W
+    assign s0_wdata   = m_wdata;  assign s0_wstrb = m_wstrb;
+    assign s1_wdata   = m_wdata;  assign s1_wstrb = m_wstrb;
+    assign s0_wvalid  = sel_s0_wr ? m_wvalid : 1'b0;
+    assign s1_wvalid  = sel_s1_wr ? m_wvalid : 1'b0;
+    assign m_wready   = sel_s0_wr ? s0_wready :
+                        sel_s1_wr ? s1_wready : 1'b0;
+
+    // 5. B
+    assign m_bresp    = (target_q == SEL_CLINT) ? s1_bresp : s0_bresp;
+    assign m_bvalid   = sel_s0_wr ? s0_bvalid :
+                        sel_s1_wr ? s1_bvalid : 1'b0;
+    assign s0_bready  = sel_s0_wr ? m_bready : 1'b0;
+    assign s1_bready  = sel_s1_wr ? m_bready : 1'b0;
+
+endmodule
+module ysyx_25110285_clint (
+    input         clk,
+    input         rst,
+
+    input  [31:0] araddr,
+    input         arvalid,
+    output        arready,
+    output reg [31:0] rdata,
+    output [1:0]  rresp,
+    output        rvalid,
+    input         rready,
+
+    input  [31:0] awaddr,
+    input         awvalid,
+    output        awready,
+    input  [31:0] wdata,
+    input  [3:0]  wstrb,
+    input         wvalid,
+    output        wready,
+    output [1:0]  bresp,
+    output        bvalid,
+    input         bready
+);
+    wire _unused_ok = &{1'b0, araddr[31:3], araddr[1:0], awaddr, wdata, wstrb};
+
+    reg [63:0] mtime;
+    always @(posedge clk) begin
+        if (rst) mtime <= 64'b0;
+        else     mtime <= mtime + 64'd1;
+    end
+
+    // ---- 读通道 ----
+    reg r_pending;
+    assign arready = !rst && !r_pending;
+    assign rvalid  = !rst &&  r_pending;
+    assign rresp   = 2'b00; // OKAY
+
+    always @(posedge clk) begin
+        if (rst) begin
+            r_pending <= 1'b0;
+            rdata     <= 32'b0;
+        end else if (!r_pending) begin
+            if (arvalid) begin
+                r_pending <= 1'b1;
+                rdata     <= araddr[2] ? mtime[63:32] : mtime[31:0];
+            end
+        end else if (rready) begin
+            r_pending <= 1'b0;
+        end
+    end
+
+    // ---- 写通道（只读寄存器：空握手防误写死锁，不修改 mtime） ----
+    reg aw_got, w_got, b_pending;
+    wire aw_fire = awvalid && awready;
+    wire w_fire  = wvalid  && wready;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            aw_got    <= 1'b0;
+            w_got     <= 1'b0;
+            b_pending <= 1'b0;
+        end else if (!b_pending) begin
+            if ((aw_got || aw_fire) && (w_got || w_fire)) begin
+                aw_got    <= 1'b0;
+                w_got     <= 1'b0;
+                b_pending <= 1'b1;
+            end else begin
+                if (aw_fire) aw_got <= 1'b1;
+                if (w_fire)  w_got  <= 1'b1;
+            end
+        end else if (bready) begin
+            b_pending <= 1'b0;
+        end
+    end
+
+    assign awready = !rst && !b_pending && !aw_got;
+    assign wready  = !rst && !b_pending && !w_got;
+    assign bvalid  = !rst &&  b_pending;
+    assign bresp   = 2'b00;
+
+endmodule
+
+module ysyx_25110285_csr(
+    input clk,
+    input rst,
+    input [11:0] csr_raddr,
+    input [11:0] csr_waddr,
+    input csr_write_en,
+    input exc_taken,
+    input[31:0] exc_cause,
+    input mret_taken,
+    input [31:0] pc, 
+    input [31:0] alu_res,
+
+    input inst_valid,
+
+    output [31:0] csr_rdata,
+    output [31:0] csr_mtvec,
+    output [31:0] csr_mepc,
+    output [31:0] csr_mcause,
+    output [31:0] csr_mstatus
+
+    //input  timer_irq,
+    //input  [31:0] intr_epc,
+    //output intr_taken
+);
+
+    //reg [31:0] r_mie;
+
+    reg [31:0] r_mtvec, r_mepc, r_mcause, r_mstatus;
+    reg [63:0] mcycle; // 64位计数器
+
+    assign csr_mtvec = r_mtvec;
+    assign csr_mepc = r_mepc;
+    assign csr_mcause = r_mcause;
+    assign csr_mstatus = r_mstatus;
+
+    //assign intr_taken = inst_valid && timer_irq && r_mie[7] && r_mstatus[3] && !ecall_taken && !mret_taken && !csr_write_en;
+
+    // CSR 读
+    assign csr_rdata =  (csr_raddr == `ysyx_25110285_CSR_MCYCLE) ? mcycle[31:0] :
+                        (csr_raddr == `ysyx_25110285_CSR_MCYCLEH)? mcycle[63:32] :
+                        (csr_raddr == `ysyx_25110285_CSR_MVENDORID)? 32'h79737978 :
+                        (csr_raddr == `ysyx_25110285_CSR_MARCHID)? 32'd25110285 :
+                        (csr_raddr == `ysyx_25110285_CSR_MTVEC) ? r_mtvec :
+                        (csr_raddr == `ysyx_25110285_CSR_MEPC)  ? r_mepc  :
+                        (csr_raddr == `ysyx_25110285_CSR_MCAUSE)? r_mcause:
+                        (csr_raddr == `ysyx_25110285_CSR_MSTATUS)? r_mstatus:
+                        32'b0;
+
+    // CSR 写
+    always @(posedge clk) begin
+        if (rst) begin
+            r_mtvec <= 32'b0;
+            r_mcause <= 32'b0;
+            r_mepc <= 32'b0;
+            r_mstatus <= 32'h1800;
+            mcycle <= 64'b0;
+            //r_mie <= 32'b0;
+        end else begin
+            // mcycle 计数器自增
+            mcycle <= mcycle + 1;
+
+            if (inst_valid) begin
+                if (exc_taken) begin
+                    r_mcause <= exc_cause; // ecall 异常号为 11
+                    r_mepc <= pc;       // 保存异常发生时的 PC
+                    r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8], r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]}; // 更新 mstatus
+                //end else if (intr_taken) begin
+                //    r_mcause <= 32'h8000_0007;
+                //    r_mepc   <= intr_epc;
+                //    r_mstatus <= {r_mstatus[31:13], 2'b11, r_mstatus[10:8],r_mstatus[3], r_mstatus[6:4], 1'b0, r_mstatus[2:0]};
+                end else if (mret_taken) begin
+                    r_mstatus <= {r_mstatus[31:13], 2'b00, r_mstatus[10:8], 1'b1, r_mstatus[6:4], r_mstatus[7], r_mstatus[2:0]}; // 恢复 mstatus
+                end else if (csr_write_en) begin
+                    case (csr_waddr)
+                        `ysyx_25110285_CSR_MCYCLE:  mcycle[31:0]  <= alu_res;
+                        `ysyx_25110285_CSR_MCYCLEH: mcycle[63:32] <= alu_res;
+                        `ysyx_25110285_CSR_MTVEC: r_mtvec <= alu_res;
+                        `ysyx_25110285_CSR_MEPC:  r_mepc <= alu_res;
+                        `ysyx_25110285_CSR_MCAUSE:r_mcause <= alu_res;
+                        `ysyx_25110285_CSR_MSTATUS:r_mstatus <= alu_res;
+                       // `ysyx_25110285_CSR_MIE: r_mie <= csr_wdata & 32'h0000_0888;
+                        default: ; 
+                    endcase
+                end
+            end
+        end
+    end
+
+    endmodule
+module ysyx_25110285_exu(
+    input         clk,
+    input         rst,
+
+    input         in_pred_taken,
+    output reg    ex_pred_taken,
+    output        ex_is_branch,
+    output        ex_is_jal,
+    output        ex_is_jalr,
+
+    input         in_valid,
+    output        in_ready,
+    output        out_valid,
+    input         out_ready,
+    input         flush,
+
+    input  [31:0] in_pc,
+    input  [31:0] in_inst,
+    input         in_ifu_fault,
+
+    input  [31:0] in_rs1_data,
+    input  [31:0] in_rs2_data,
+    input  [31:0] in_imm,
+    input  [3:0] in_rd_addr,
+
+    input  [3:0]  in_alu_op,
+    input  [1:0]  in_alu_src1_sel,
+    input         in_alu_src2_sel,
+
+    input         in_is_branch,
+    input         in_is_jal,
+    input         in_is_jalr,
+    input  [2:0]  in_branch_funct3,
+
+    input         in_reg_write_en,
+    input  [1:0]  in_wb_src,
+    input         in_ls_read_en,
+    input         in_ls_write_en,
+    input  [2:0]  in_ls_type,
+
+    input  [11:0] in_csr_addr,
+    input         in_csr_write_en,
+    input  [2:0]  in_csr_funct3,
+
+    input         in_ebreak_taken,
+    input         in_ecall_taken,
+    input         in_mret_taken,
+    input         in_fence_i_taken,
+
+    input  [31:0] csr_rdata,
+
+    output reg [31:0] ex_pc,
+    output reg [31:0] ex_inst,
+    output reg        ex_ifu_fault,
+
+    output     [31:0] ex_alu_res,
+    output reg [31:0] ex_rs2_data,
+    output reg [3:0]  ex_rd_addr,
+    output            ex_pc_src,
+
+    output reg        ex_reg_write_en,
+    output reg [1:0]  ex_wb_src,
+    output reg        ex_ls_write_en,
+    output reg        ex_ls_read_en,
+    output reg [2:0]  ex_ls_type,
+
+    output reg [11:0] ex_csr_addr,
+    output reg        ex_csr_write_en,
+
+    output reg        ex_ebreak_taken,
+    output reg        ex_ecall_taken,
+    output reg        ex_mret_taken,
+    output reg        ex_fence_i_taken
+);
+    reg ex_valid_r;
+    wire ready_go = 1'b1;
+
+    assign in_ready  = !rst && (!ex_valid_r || (ready_go && out_ready));
+    assign out_valid = ex_valid_r && ready_go;
+    wire   pipe_en   = in_valid && in_ready; 
+
+    //ID/EX 寄存器
+    reg [31:0] ex_rs1_data_r;
+    reg [31:0] ex_imm_r;
+    reg [3:0]  ex_alu_op_r;
+    reg [1:0]  ex_alu_src1_sel_r;
+    reg        ex_alu_src2_sel_r;
+    reg        ex_is_branch_r;
+    reg        ex_is_jal_r;
+    reg        ex_is_jalr_r;
+    reg [2:0]  ex_branch_funct3_r;
+    reg [2:0]  ex_csr_funct3;
+
+    always @(posedge clk) begin
+        if(rst || flush) begin
+            ex_valid_r <= 1'b0;
+        end else if(in_ready) begin
+            ex_valid_r <= in_valid;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            ex_pc              <= 32'b0;
+            ex_inst            <= 32'h0000_0013;
+            ex_ifu_fault       <= 1'b0;
+
+            ex_rs1_data_r      <= 32'b0;
+            ex_rs2_data        <= 32'b0;
+            ex_imm_r           <= 32'b0;
+            ex_rd_addr         <= 4'b0;
+
+            ex_alu_op_r        <= `ysyx_25110285_ALU_OP_ADD;
+            ex_alu_src1_sel_r  <= `ysyx_25110285_SRC1_RS1;
+            ex_alu_src2_sel_r  <= `ysyx_25110285_SRC2_RS2;
+
+            ex_is_branch_r     <= 1'b0;
+            ex_is_jal_r        <= 1'b0;
+            ex_is_jalr_r       <= 1'b0;
+            ex_branch_funct3_r <= 3'b0;
+
+            ex_reg_write_en    <= 1'b0;
+            ex_wb_src          <= `ysyx_25110285_WB_ALU;
+            ex_ls_write_en    <= 1'b0;
+            ex_ls_read_en     <= 1'b0;
+            ex_ls_type        <= 3'b0;
+
+            ex_csr_addr        <= 12'b0;
+            ex_csr_write_en    <= 1'b0;
+            ex_csr_funct3      <= 3'b0;
+
+            ex_ebreak_taken    <= 1'b0;
+            ex_ecall_taken     <= 1'b0;
+            ex_mret_taken      <= 1'b0;
+            ex_fence_i_taken   <= 1'b0;
+
+            ex_pred_taken      <= 1'b0;
+        end else if (pipe_en) begin
+            ex_pc              <= in_pc;
+            ex_inst            <= in_inst;
+            ex_ifu_fault       <= in_ifu_fault;
+
+            ex_rs1_data_r      <= in_rs1_data;
+            ex_rs2_data        <= in_rs2_data;
+            ex_imm_r           <= in_imm;
+            ex_rd_addr         <= in_rd_addr;
+
+            ex_alu_op_r        <= in_alu_op;
+            ex_alu_src1_sel_r  <= in_alu_src1_sel;
+            ex_alu_src2_sel_r  <= in_alu_src2_sel;
+
+            ex_is_branch_r     <= in_is_branch;
+            ex_is_jal_r        <= in_is_jal;
+            ex_is_jalr_r       <= in_is_jalr;
+            ex_branch_funct3_r <= in_branch_funct3;
+
+            ex_reg_write_en    <= in_reg_write_en;
+            ex_wb_src          <= in_wb_src;
+            ex_ls_write_en    <= in_ls_write_en;
+            ex_ls_read_en     <= in_ls_read_en;
+            ex_ls_type        <= in_ls_type;
+
+            ex_csr_addr        <= in_csr_addr;
+            ex_csr_write_en    <= in_csr_write_en;
+            ex_csr_funct3      <= in_csr_funct3;
+
+            ex_ebreak_taken    <= in_ebreak_taken;
+            ex_ecall_taken     <= in_ecall_taken;
+            ex_mret_taken      <= in_mret_taken;
+            ex_fence_i_taken   <= in_fence_i_taken;
+
+            ex_pred_taken      <= in_pred_taken;
+        end
+    end
+
+    wire [31:0] alu_in1 = (ex_alu_src1_sel_r == `ysyx_25110285_SRC1_PC)   ? ex_pc :
+                          (ex_alu_src1_sel_r == `ysyx_25110285_SRC1_ZERO) ? 32'b0 :
+                                                              ex_rs1_data_r;
+
+    wire [31:0] alu_in2_raw = (ex_alu_src2_sel_r == `ysyx_25110285_SRC2_IMM) ? ex_imm_r : ex_rs2_data;
+    wire        is_csrrw    = (ex_csr_funct3 == `ysyx_25110285_F3_CSRRW) && (ex_wb_src == `ysyx_25110285_WB_CSR);
+    wire [31:0] alu_in2     = is_csrrw               ? 32'b0 :
+                              (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
+                                                       alu_in2_raw;
+
+    ysyx_25110285_alu alu(
+        .alu_op(ex_alu_op_r),
+        .alu_in1(alu_in1),
+        .alu_in2(alu_in2),
+        .alu_res(ex_alu_res)
+    );
+
+    reg branch_cond;
+    always @(*) begin
+        case (ex_branch_funct3_r)
+            `ysyx_25110285_F3_BEQ:  branch_cond = (ex_rs1_data_r == ex_rs2_data);
+            `ysyx_25110285_F3_BNE:  branch_cond = (ex_rs1_data_r != ex_rs2_data);
+            `ysyx_25110285_F3_BLT:  branch_cond = ($signed(ex_rs1_data_r) <  $signed(ex_rs2_data));
+            `ysyx_25110285_F3_BGE:  branch_cond = ($signed(ex_rs1_data_r) >= $signed(ex_rs2_data));
+            `ysyx_25110285_F3_BLTU: branch_cond = (ex_rs1_data_r <  ex_rs2_data);
+            `ysyx_25110285_F3_BGEU: branch_cond = (ex_rs1_data_r >= ex_rs2_data);
+            default:  branch_cond = 1'b0;
+        endcase
+    end
+
+    assign ex_pc_src = ex_is_jal_r || ex_is_jalr_r || (ex_is_branch_r && branch_cond);
+
+    assign ex_is_branch = ex_is_branch_r;
+    assign ex_is_jal    = ex_is_jal_r;
+    assign ex_is_jalr   = ex_is_jalr_r;
+
+endmodule
+
+module ysyx_25110285_icache #(
+    parameter OFFSET_WIDTH = `ysyx_25110285_ICACHE_OFFSET_WIDTH, // 2: 4B(1 word), 3: 8B(2 words), 4: 16B(4 words)
+    parameter INDEX_WIDTH  = `ysyx_25110285_ICACHE_INDEX_WIDTH
+)(
+
+    input fence_i_flush,
+
+    input clk,
+    input rst,
+
+    // 上游接口 (面对 IFU，icache 是 Slave)
+    input [31:0] ifu_araddr,
+    input        ifu_arvalid,
+    output       ifu_arready,
+
+    output [31:0] ifu_rdata,
+    output [1:0]  ifu_rresp,
+    output        ifu_rvalid,
+    input         ifu_rready,
+
+    // 下游接口 (面对 axi_arbiter，icache 是 Master)
+    output [31:0] mem_araddr,
+    output        mem_arvalid,
+    output [2:0]  mem_arsize,
+    output [7:0]  mem_arlen,
+    output [1:0]  mem_arburst,
+    input         mem_arready,
+
+    input [31:0] mem_rdata,
+    input [1:0]  mem_rresp,
+    input        mem_rvalid,
+    input        mem_rlast,
+    output       mem_rready
+);
+
+    localparam S_IDLE   = 2'b00;
+    localparam S_MEM_AR = 2'b01;
+    localparam S_MEM_R  = 2'b10;
+    localparam S_RESP   = 2'b11;
+
+    localparam TAG_WIDTH       = 32 - INDEX_WIDTH - OFFSET_WIDTH;
+    localparam BLOCK_NUM       = 1 << INDEX_WIDTH;
+    localparam BLOCK_BITS      = (1 << OFFSET_WIDTH) * 8;
+    localparam WORDS_PER_BLOCK = 1 << (OFFSET_WIDTH - 2);
+    localparam WORD_OFF_W      = (OFFSET_WIDTH > 2) ? (OFFSET_WIDTH - 2) : 1;
+    localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
+    localparam [WORD_OFF_W - 1:0] BEAT_ONE = 1;
+
+    // 状态机与控制/暂存寄存器
+    reg [1:0]              state;
+    reg                    bypass_q;
+    reg [31:0]             req_addr_q;
+    reg [31:0]             resp_data_q;
+    reg [1:0]              resp_rresp_q;
+    reg [1:0]              burst_rresp_q;
+    reg [WORD_OFF_W - 1:0] beat_cnt;
+
+    // Cache 存储阵列
+    reg [BLOCK_BITS - 1 : 0] inst_arr [BLOCK_NUM - 1 : 0];
+    reg [TAG_WIDTH  - 1 : 0] tag_arr  [BLOCK_NUM - 1 : 0];
+    reg [BLOCK_NUM  - 1 : 0] valid_arr;
+
+    // 地址切分
+    wire [INDEX_WIDTH - 1 : 0] ar_idx  = ifu_araddr[OFFSET_WIDTH + INDEX_WIDTH - 1 : OFFSET_WIDTH];
+    wire [TAG_WIDTH   - 1 : 0] ar_tag  = ifu_araddr[31 : OFFSET_WIDTH + INDEX_WIDTH];
+    wire [INDEX_WIDTH - 1 : 0] req_idx = req_addr_q[OFFSET_WIDTH + INDEX_WIDTH - 1 : OFFSET_WIDTH];
+    wire [TAG_WIDTH   - 1 : 0] req_tag = req_addr_q[31 : OFFSET_WIDTH + INDEX_WIDTH];
+
+    wire [WORD_OFF_W - 1 : 0] ar_word_off;
+    wire [WORD_OFF_W - 1 : 0] req_word_off;
+    wire [31:0]               block_base_addr;
+    wire [31:0]               hit_rdata;
+
+    wire cache_fill_we = !rst && (state == S_MEM_R) && mem_rvalid && mem_rready && !bypass_q;
+
+    generate
+        if (OFFSET_WIDTH > 2) begin : gen_multi_word
+            assign ar_word_off     = ifu_araddr[OFFSET_WIDTH - 1 : 2];
+            assign req_word_off    = req_addr_q[OFFSET_WIDTH - 1 : 2];
+            assign block_base_addr = {req_addr_q[31 : OFFSET_WIDTH], {OFFSET_WIDTH{1'b0}}};
+            assign hit_rdata       = inst_arr[ar_idx][{ar_word_off, 5'b0} +: 32];
+
+            always @(posedge clk) begin
+                if (cache_fill_we) begin
+                    inst_arr[req_idx][{beat_cnt, 5'b0} +: 32] <= mem_rdata;
+                end
+            end
+        end else begin : gen_single_word
+            assign ar_word_off     = 1'b0;
+            assign req_word_off    = 1'b0;
+            assign block_base_addr = req_addr_q;
+            assign hit_rdata       = inst_arr[ar_idx];
+
+            always @(posedge clk) begin
+                if (cache_fill_we) begin
+                    inst_arr[req_idx] <= mem_rdata;
+                end
+            end
+        end
+    endgenerate
+
+    // 可缓存区域与命中判断
+    wire [3:0] ar_region = ifu_araddr[31:28];
+    wire ar_cacheable = (ar_region == 4'h3) || // Flash
+                        (ar_region == 4'h8) || (ar_region == 4'h9) || // PSRAM / riscv32e-npc 主存
+                        (ar_region == 4'ha) || (ar_region == 4'hb);   // SDRAM
+
+    wire ar_hit = ar_cacheable && valid_arr[ar_idx] && (tag_arr[ar_idx] == ar_tag);
+
+    wire [1:0] cur_rresp = (burst_rresp_q != 2'b00) ? burst_rresp_q : mem_rresp;
+
+    // 对外 AXI 通道输出
+    assign ifu_arready = (!rst) && (state == S_IDLE);
+    assign ifu_rvalid  = (!rst) && (state == S_RESP);
+    assign ifu_rresp   = resp_rresp_q;
+    assign ifu_rdata   = resp_data_q;
+
+    assign mem_arsize  = 3'b010;
+    assign mem_araddr  = bypass_q ? req_addr_q : block_base_addr;
+    assign mem_arlen   = bypass_q ? 8'd0 : BURST_LEN;
+    assign mem_arburst = 2'b01; // INCR
+    assign mem_arvalid = (!rst) && (state == S_MEM_AR);
+    assign mem_rready  = (!rst) && (state == S_MEM_R);
+
+    always @(posedge clk) begin
+        if (rst) begin
+            state         <= S_IDLE;
+            valid_arr     <= {BLOCK_NUM{1'b0}};
+            bypass_q      <= 1'b0;
+            req_addr_q    <= 32'b0;
+            resp_data_q   <= 32'b0;
+            resp_rresp_q  <= 2'b0;
+            burst_rresp_q <= 2'b0;
+            beat_cnt      <= {WORD_OFF_W{1'b0}};
+        end else begin
+            case (state)
+                S_IDLE: begin
+                    if (ifu_arready && ifu_arvalid) begin
+                        if (ar_hit) begin
+                            state        <= S_RESP;
+                            resp_data_q  <= hit_rdata;
+                            resp_rresp_q <= 2'b00;
+                        end else begin
+                            state         <= S_MEM_AR;
+                            req_addr_q    <= ifu_araddr;
+                            bypass_q      <= !ar_cacheable;
+                            burst_rresp_q <= 2'b00;
+                            beat_cnt      <= {WORD_OFF_W{1'b0}};
+                        end
+                    end
+                end
+                S_MEM_AR: begin
+                    if (mem_arvalid && mem_arready) begin
+                        state <= S_MEM_R;
+                    end
+                end
+                S_MEM_R: begin
+                    if (mem_rvalid && mem_rready) begin
+                        if (bypass_q) begin
+                            resp_data_q  <= mem_rdata;
+                            resp_rresp_q <= mem_rresp;
+                            state        <= S_RESP;
+                        end else begin
+                            if (beat_cnt == req_word_off) begin
+                                resp_data_q <= mem_rdata;
+                            end
+                            burst_rresp_q <= cur_rresp;
+
+                            if (mem_rlast) begin
+                                if (cur_rresp == 2'b00) begin
+                                    valid_arr[req_idx] <= 1'b1;
+                                    tag_arr[req_idx]   <= req_tag;
+                                end else begin
+                                    valid_arr[req_idx] <= 1'b0;
+                                end
+                                resp_rresp_q <= cur_rresp;
+                                state        <= S_RESP;
+                            end else begin
+                                beat_cnt <= beat_cnt + BEAT_ONE;
+                            end
+                        end
+                    end
+                end
+                S_RESP: begin
+                    if (ifu_rvalid && ifu_rready) begin
+                        state <= S_IDLE;
+                    end
+                end
+                default: state <= S_IDLE;
+            endcase
+            if(fence_i_flush) begin
+                valid_arr <= {BLOCK_NUM{1'b0}};
+            end
+        end
+    end
+
+    `ifdef NPC_DPI
+    always @(posedge clk) begin
+        if (!rst) begin
+            `ifdef NPC_PERF
+            perf_icache_tick(
+                {30'b0, state},
+                ifu_arvalid && ifu_arready,
+                ifu_rvalid  && ifu_rready,
+                ar_cacheable,
+                ar_hit,
+                ifu_araddr,
+                OFFSET_WIDTH,
+                INDEX_WIDTH
+            );
+            `endif
+        end
+    end
+    `endif
+
+    wire _unused_ok = &{1'b0, ar_word_off};
+
+endmodule
+
+module ysyx_25110285_idu(
+
+    input  rst,
+    input  clk,
+
+    input      ifu_pred_taken,
+    output reg id_pred_taken,
+
+    //input  lsu_done,
+    input  [31:0] ifu_pc,
+    input  [31:0] ifu_inst,
+    input  ifu_fault,
+    input  in_valid,
+    output in_ready,
+    output out_valid,
+    output [31:0] id_pc,
+    output [31:0] id_inst,
+    output id_ifu_fault,
+    output reg ebreak_taken,
+
+    input out_ready,
+    input flush,
+
+    input hazard_stall,
+
+    output reg [31:0] imm,
+    output reg [1:0]  alu_src1_sel,
+    output reg        alu_src2_sel,
+    output reg        is_branch,
+    output reg        is_jal,
+    output reg        is_jalr,
+    output     [2:0]  branch_funct3,
+    output reg        rs1_used,
+    output reg        rs2_used,
+
+    //input  [31:0] rs1_data,
+    //input  [31:0] rs2_data,
+
+    output [3:0]  rs1_addr, 
+    output [3:0]  rs2_addr,
+    output [3:0]  rd_addr,
+    //output reg [31:0] imm,
+    output reg [3:0]  alu_op,
+    output reg        reg_write_en,
+    //output reg [31:0] alu_in1,
+    //output reg [31:0] alu_in2,
+    //output reg        pc_src,
+    output reg [1:0]  wb_src,         // 0: ALU, 1: PC+4, 2: MEM
+    output reg        ls_write_en,
+    output reg        ls_read_en,
+    output reg [2:0]  ls_type,       // 0: word, 1: half, 2: byte
+
+    output reg [11:0] csr_addr,
+    output reg        csr_write_en,
+
+    output reg        ecall_taken,
+    output reg        mret_taken,
+
+    output reg        fence_i_taken,
+
+    output reg [2:0]  csr_funct3
+);
+
+    //localparam  IF_ID_IDLE = 1'b0;
+    //localparam  IF_ID_FULL = 1'b1;
+    //reg state;
+
+    reg [31:0] if_id_inst;
+    reg [31:0] if_id_pc;
+    reg        if_id_ifu_fault;
+    reg        id_valid_r;
+
+    wire ready_go = !hazard_stall;
+    wire pipe_en;
+
+    assign branch_funct3 = if_id_inst[14:12];
+
+    assign in_ready  = !rst && (!id_valid_r || (ready_go && out_ready));
+    assign out_valid = id_valid_r && ready_go;
+    assign pipe_en   = in_valid && in_ready;
+
+    assign id_pc        = if_id_pc;
+    assign id_inst      = if_id_inst;
+    assign id_ifu_fault = if_id_ifu_fault;
+
+    always @(posedge clk) begin
+        if (rst || flush) begin
+            id_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            id_valid_r <= in_valid;
+        end
+    end
+
+    always @(posedge clk) begin
+        if(rst) begin
+            if_id_inst      <= 32'h0000_0013;
+            if_id_pc        <= 32'b0;
+            if_id_ifu_fault <= 1'b0;
+            id_pred_taken   <= 1'b0;
+        end else if (pipe_en) begin
+            if_id_pc        <= ifu_pc;
+            if_id_inst      <= ifu_inst;
+            if_id_ifu_fault <= ifu_fault;
+            id_pred_taken   <= ifu_pred_taken;
+        end
+    end
+
+
+    wire [6:0] opcode = if_id_inst[6:0];
+    wire [6:0] funct7 = if_id_inst[31:25];
+    wire [2:0] funct3 = if_id_inst[14:12];
+    wire [5:0] funct6 = if_id_inst[31:26];
+
+    assign rs1_addr = if_id_inst[18:15];
+    assign rs2_addr = if_id_inst[23:20];
+    assign rd_addr  = if_id_inst[10:7];
+
+    wire [31:0] i_imm = {{20{if_id_inst[31]}},if_id_inst[31:20]};
+    wire [31:0] s_imm = {{20{if_id_inst[31]}},if_id_inst[31:25],if_id_inst[11:7]};
+    wire [31:0] b_imm = {{19{if_id_inst[31]}},if_id_inst[31],if_id_inst[7],if_id_inst[30:25],if_id_inst[11:8],1'b0};
+    wire [31:0] u_imm = {if_id_inst[31:12],12'b0};
+    wire [31:0] j_imm = {{11{if_id_inst[31]}}, if_id_inst[31], if_id_inst[19:12], if_id_inst[20], if_id_inst[30:21], 1'b0};
+
+    always @* begin
+
+        fence_i_taken  = 1'b0;
+
+        alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+        alu_src2_sel = `ysyx_25110285_SRC2_RS2;
+        is_branch     = 1'b0;
+        is_jal        = 1'b0;
+        is_jalr       = 1'b0;
+        rs1_used      = 1'b0;
+        rs2_used      = 1'b0;
+
+        imm            = 32'b0;
+        alu_op         = `ysyx_25110285_ALU_OP_ADD; 
+        //alu_in1        = 32'b0;
+        //alu_in2        = 32'b0;
+        //pc_src         = 1'b0;
+        wb_src         = `ysyx_25110285_WB_ALU;
+        reg_write_en   = 1'b0;
+        ls_write_en   = 1'b0;
+        ls_read_en    = 1'b0;
+        ls_type       = 3'b0;
+
+        csr_addr       = 12'b0;
+        csr_write_en   = 1'b0;
+        
+        ebreak_taken   = 1'b0;
+        ecall_taken    = 1'b0;
+        mret_taken     = 1'b0;
+        csr_funct3     = 3'b0;
+
+        case(opcode)
+
+            `ysyx_25110285_OP_FENCE:begin
+                if(funct3 == `ysyx_25110285_F3_FENCE_I)begin
+                    fence_i_taken = 1'b1;
+                end
+            end
+
+            `ysyx_25110285_OP_I_IMM:begin 
+                imm = i_imm;
+                reg_write_en = 1'b1;
+                //alu_in1 = rs1_data;
+                alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                rs1_used     = 1'b1;
+                case(funct3)
+                    `ysyx_25110285_F3_ADDI :begin alu_op = `ysyx_25110285_ALU_OP_ADD ;end
+                    `ysyx_25110285_F3_XORI :begin alu_op = `ysyx_25110285_ALU_OP_XOR ;end
+                    `ysyx_25110285_F3_ANDI :begin alu_op = `ysyx_25110285_ALU_OP_AND ;end
+                    `ysyx_25110285_F3_ORI  :begin alu_op = `ysyx_25110285_ALU_OP_OR  ;end
+                    `ysyx_25110285_F3_SLTI :begin alu_op = `ysyx_25110285_ALU_OP_SLT ;end
+                    `ysyx_25110285_F3_SLTIU:begin alu_op = `ysyx_25110285_ALU_OP_SLTU;end
+                    `ysyx_25110285_F3_SLLI:  begin imm = {27'b0, if_id_inst[24:20]}; alu_op = `ysyx_25110285_ALU_OP_SLL; end
+                    `ysyx_25110285_F3_SR:case(funct6)
+                        `ysyx_25110285_F6_SRAI:begin imm = {27'b0,if_id_inst[24:20]}; alu_op = `ysyx_25110285_ALU_OP_SRA;end
+                        `ysyx_25110285_F6_SRLI:begin imm = {27'b0,if_id_inst[24:20]}; alu_op = `ysyx_25110285_ALU_OP_SRL;end
+                        default:;
+                        endcase
+                    default:;
+                endcase
+            end
+            `ysyx_25110285_OP_I_LOAD:begin
+                reg_write_en = 1'b1;
+                ls_read_en  = 1'b1;
+                //alu_in1      = rs1_data;
+                //alu_in2      = i_imm;
+                alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = i_imm;
+                rs1_used     = 1'b1;
+                alu_op       = `ysyx_25110285_ALU_OP_ADD;
+                wb_src       = `ysyx_25110285_WB_MEM;
+                case(funct3)
+                    `ysyx_25110285_F3_LB : ls_type = `ysyx_25110285_MEM_TYPE_BYTE;
+                    `ysyx_25110285_F3_LH : ls_type = `ysyx_25110285_MEM_TYPE_HALF;
+                    `ysyx_25110285_F3_LW : ls_type = `ysyx_25110285_MEM_TYPE_WORD;
+                    `ysyx_25110285_F3_LBU: ls_type = `ysyx_25110285_MEM_TYPE_BYTE_U;
+                    `ysyx_25110285_F3_LHU: ls_type = `ysyx_25110285_MEM_TYPE_HALF_U;
+                    default:;
+                endcase
+            end
+            
+            `ysyx_25110285_OP_I_JALR:begin 
+                if (funct3 == `ysyx_25110285_F3_JALR) begin
+                    reg_write_en = 1'b1;
+                    //pc_src       = 1'b1;
+                    //alu_in1      = rs1_data;
+                    //alu_in2      = i_imm;
+                    is_jalr      = 1'b1;
+                    alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                    alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                    imm          = i_imm;
+                    rs1_used     = 1'b1;
+                    alu_op       = `ysyx_25110285_ALU_OP_ADD;
+                    wb_src       = `ysyx_25110285_WB_PC;
+                    end
+            end
+            `ysyx_25110285_OP_R:begin
+                reg_write_en = 1'b1;
+                //alu_in1      = rs1_data;
+                //alu_in2      = rs2_data;
+                alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                alu_src2_sel = `ysyx_25110285_SRC2_RS2;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1;
+                case(funct3)
+                    `ysyx_25110285_F3_AND :alu_op = `ysyx_25110285_ALU_OP_AND;
+                    `ysyx_25110285_F3_OR  :alu_op = `ysyx_25110285_ALU_OP_OR;
+                    `ysyx_25110285_F3_SLL :alu_op = `ysyx_25110285_ALU_OP_SLL;
+                    `ysyx_25110285_F3_SLT :alu_op = `ysyx_25110285_ALU_OP_SLT;
+                    `ysyx_25110285_F3_SLTU:alu_op = `ysyx_25110285_ALU_OP_SLTU;
+                    `ysyx_25110285_F3_XOR :alu_op = `ysyx_25110285_ALU_OP_XOR;
+                    `ysyx_25110285_F3_ADD_SUB:begin
+                        case(funct7)
+                            `ysyx_25110285_F7_ADD: alu_op = `ysyx_25110285_ALU_OP_ADD;
+                            `ysyx_25110285_F7_SUB: alu_op = `ysyx_25110285_ALU_OP_SUB;
+                            default:;
+                        endcase
+                    end 
+                    `ysyx_25110285_F3_SRA_SRL:begin
+                        case(funct7)
+                            `ysyx_25110285_F7_SRA: alu_op = `ysyx_25110285_ALU_OP_SRA;
+                            `ysyx_25110285_F7_SRL: alu_op = `ysyx_25110285_ALU_OP_SRL;
+                            default:;
+                        endcase
+                    end
+                endcase
+            end
+            `ysyx_25110285_OP_S:begin
+                ls_write_en = 1'b1;
+                //alu_in1 = rs1_data;
+                //alu_in2 = s_imm;
+                alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = s_imm;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1; 
+                alu_op = `ysyx_25110285_ALU_OP_ADD;
+                case(funct3)
+                    `ysyx_25110285_F3_SB:ls_type = `ysyx_25110285_MEM_TYPE_BYTE;
+                    `ysyx_25110285_F3_SH:ls_type = `ysyx_25110285_MEM_TYPE_HALF;
+                    `ysyx_25110285_F3_SW:ls_type = `ysyx_25110285_MEM_TYPE_WORD;
+                    default:;
+                endcase
+            end
+            `ysyx_25110285_OP_U_LUI:begin
+                reg_write_en = 1'b1;
+                //alu_in1      = u_imm;
+                //alu_in2      = 32'b0;
+                alu_src1_sel = `ysyx_25110285_SRC1_ZERO;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = u_imm;
+                alu_op       = `ysyx_25110285_ALU_OP_ADD;
+            end
+            `ysyx_25110285_OP_U_AUIPC:begin
+                reg_write_en = 1'b1;
+                //alu_in2      = u_imm;
+                //alu_in1      = if_id_pc;
+                alu_src1_sel = `ysyx_25110285_SRC1_PC;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = u_imm;  
+                alu_op       = `ysyx_25110285_ALU_OP_ADD;
+            end
+            `ysyx_25110285_OP_J:begin 
+                reg_write_en = 1'b1;
+                //pc_src       = 1'b1;
+                //alu_in1      = if_id_pc;
+                //alu_in2      = j_imm;
+                is_jal       = 1'b1;
+                alu_src1_sel = `ysyx_25110285_SRC1_PC;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = j_imm;
+                alu_op       = `ysyx_25110285_ALU_OP_ADD;
+                wb_src       = `ysyx_25110285_WB_PC;
+            end
+            `ysyx_25110285_OP_B:begin
+                is_branch    = 1'b1;
+                rs1_used     = 1'b1;
+                rs2_used     = 1'b1;
+                alu_src1_sel = `ysyx_25110285_SRC1_PC;
+                alu_src2_sel = `ysyx_25110285_SRC2_IMM;
+                imm          = b_imm;
+                alu_op       = `ysyx_25110285_ALU_OP_ADD;
+            end
+
+            `ysyx_25110285_OP_SYSEMTE:begin
+                if(if_id_inst == 32'h00100073) begin //ebreak
+                    ebreak_taken = 1'b1;
+                end
+                else if(if_id_inst == 32'h00000073) begin //ecall
+                    ecall_taken  = 1'b1;
+                    csr_write_en = 1'b1;
+                    csr_addr     = `ysyx_25110285_CSR_MEPC;
+                end
+                else if(if_id_inst == 32'h30200073) begin //mret
+                    mret_taken = 1'b1;
+                end
+                else if (funct3 == `ysyx_25110285_F3_CSRRW  || funct3 == `ysyx_25110285_F3_CSRRS  || funct3 == `ysyx_25110285_F3_CSRRC || funct3 == `ysyx_25110285_F3_CSRRWI || funct3 == `ysyx_25110285_F3_CSRRSI || funct3 == `ysyx_25110285_F3_CSRRCI) begin
+                    csr_addr     = if_id_inst[31:20];
+                    csr_funct3   = funct3;
+                    csr_write_en = (funct3 == `ysyx_25110285_F3_CSRRW) || (funct3 == `ysyx_25110285_F3_CSRRWI) || (if_id_inst[19:15] != 5'b0);
+                    reg_write_en = 1'b1;
+                    //alu_in1      = rs1_data;
+                    alu_src1_sel = `ysyx_25110285_SRC1_RS1;
+                    rs1_used     = 1'b1;
+                    alu_op       = `ysyx_25110285_ALU_OP_OR;
+                    wb_src       = `ysyx_25110285_WB_CSR;
+                end
+            end
+            default:;
+        endcase
+    end
+endmodule
+//import "DPI-C" function int  pmem_read(input int raddr);
+
+module ysyx_25110285_ifu(
+
+    input clk,
+    input rst,
+
+    output [31:0] ifu_pc,
+    output [31:0] ifu_inst,
+    output        ifu_fault,
+    output        ifu_pred_taken,
+
+//ar读地址
+    output [31:0] araddr,
+    output        arvalid,
+    input         arready,
+
+//r读数据
+    input [31:0]  rdata,
+    input  [1:0]  rresp,
+    input         rvalid,
+    output        rready,
+
+//aw写地址
+    output [31:0] awaddr,
+    output        awvalid,
+    input         awready,
+
+//w写数据
+    output [31:0] wdata,
+    output [3:0]  wstrb,
+    output        wvalid,
+    input         wready,
+
+//b写响应
+    input  [1:0]  bresp,
+    input         bvalid,
+    output        bready,
+
+    output [2:0] arsize,
+    output [2:0] awsize,
+
+    output out_valid,
+    input  out_ready,
+
+    input flush,
+    input [31:0]redirect_pc
+);
+
+    assign arsize = 3'b010; 
+    assign awsize = 3'b000; 
+
+    localparam IFU_IDLE = 1'b0;
+    localparam IFU_BUSY = 1'b1;
+    //localparam IFU_EXEC   = 2'b10;
+
+    reg state;
+    reg drop_resp;
+    reg [31:0] pc_reg;
+    //reg [31:0] inst_reg;
+
+    assign ifu_pc = pc_reg;
+
+    assign ifu_fault = (rresp == 2'b00) ? 1'b0 : 1'b1; 
+    assign ifu_inst  = (ifu_fault == 1'b1) ? 32'h0000_0013 : rdata;
+
+    //分支预测
+    wire [6:0]  pre_opcode  = ifu_inst[6:0];
+    wire        pre_is_jal  = (pre_opcode == `ysyx_25110285_OP_J);
+    wire        pre_is_br   = (pre_opcode == `ysyx_25110285_OP_B);
+    wire [31:0] pre_b_imm   = {{19{ifu_inst[31]}}, ifu_inst[31], ifu_inst[7], ifu_inst[30:25], ifu_inst[11:8], 1'b0};
+    wire [31:0] pre_j_imm   = {{11{ifu_inst[31]}}, ifu_inst[31], ifu_inst[19:12], ifu_inst[20], ifu_inst[30:21], 1'b0};
+    wire [31:0] pred_target = pc_reg + (pre_is_jal ? pre_j_imm : pre_b_imm);
+
+    assign ifu_pred_taken = pre_is_jal || (pre_is_br && ifu_inst[31]); 
+
+    assign awaddr  = 32'b0;
+    assign awvalid = 1'b0;
+    assign wdata   = 32'b0;
+    assign wstrb   = 4'b0;
+    assign wvalid  = 1'b0;
+    assign bready  = 1'b0;
+
+    assign araddr   = pc_reg;
+    assign arvalid  = !rst && (state == IFU_IDLE);
+    assign rready   = !rst && (state == IFU_BUSY) && (out_ready  || drop_resp || flush);
+    wire   get_inst = !rst && (state == IFU_BUSY) && rvalid;
+    assign out_valid = get_inst && !drop_resp;
+
+    wire [31:0] pc_plus4 = pc_reg + 32'd4;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            pc_reg <= `ysyx_25110285_RESET_PC;
+            //ifu_fault <= 1'b0;
+            state <= IFU_IDLE;
+            drop_resp <= 1'b0;
+        end else begin
+            case (state)
+                IFU_IDLE: begin
+                     if(arvalid && arready) begin
+                        if (flush) begin
+                            drop_resp <= 1'b1;
+                            pc_reg <= redirect_pc;
+                            state <= IFU_BUSY;
+                        end else begin
+                            drop_resp <= 1'b0;
+                            state <= IFU_BUSY;
+                        end 
+                     end else if (flush) begin
+                        drop_resp <= 1'b0;
+                        pc_reg <= redirect_pc;
+                        state <= IFU_IDLE;
+                     end
+                end
+                IFU_BUSY: begin 
+                    if(rvalid && rready) begin
+                        if (flush) begin
+                            drop_resp <= 1'b0;
+                            pc_reg <= redirect_pc;
+                            state <= IFU_IDLE;
+                        end else if (drop_resp) begin
+                            drop_resp <= 1'b0;
+                            state     <= IFU_IDLE;
+                        end else begin
+                            pc_reg <= ifu_pred_taken ? pred_target : pc_plus4;
+                            state  <= IFU_IDLE;
+                        end
+                    end else if (flush) begin
+                        drop_resp <= 1'b1;
+                        pc_reg    <= redirect_pc;
+                        state     <= IFU_BUSY;
+                    end
+                end
+                default: begin
+                    pc_reg <= 32'h2000_0000;
+                    //inst_reg <= 32'h0000_0013;
+                    //ifu_fault <= 1'b0;
+                    state <= IFU_IDLE;
+                    drop_resp <= 1'b0;
+                end
+            endcase
+        end
+    end
+
+    `ifdef NPC_DPI
+    always @(posedge clk) begin
+        if (!rst) begin
+            if (rvalid && rready && (rresp != 2'b00)) begin
+                $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
+            end
+            `ifdef NPC_PERF
+            perf_ifu_tick(
+                {31'b0, state},
+                arvalid && arready,
+                rvalid && rready,
+                drop_resp || flush,
+                rvalid,
+                pc_reg
+            );
+            `endif
+        end
+    end
+    `endif
+
+/*
+    `ifndef SYNTHESIS
+    always @(posedge clk) begin
+        if (!rst && rvalid && rready && (rresp != 2'b00)) begin
+            $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
+        end
+    end
+    `endif
+*/
+
+    // 消除 Verilator -Wall 未使用输入告警
+    wire _unused_ok = &{1'b0, rresp, awready, wready, bresp, bvalid};
+
+endmodule
+
+module ysyx_25110285_lsu(
+    input         clk,
+    input         rst,
+
+    // ---- 标准流水握手 ----
+    input         in_valid,
+    output        in_ready,
+    output        out_valid,    // ls_valid_r && lsu_done（可传往 WBU）
+    input         out_ready,
+    input         flush,
+    output        ls_valid,    // ls_valid_r（给 ID 冒险检测用）
+
+    // ---- 来自 EXU ----
+    input  [31:0] in_pc,
+    input  [31:0] in_inst,
+    input         in_ifu_fault,
+    input  [31:0] in_alu_res,
+    input  [31:0] in_rs2_data,
+    input  [3:0]  in_rd_addr,
+    input         in_pc_src,
+
+    input         in_reg_write_en,
+    input  [1:0]  in_wb_src,
+    input         in_ls_write_en,
+    input         in_ls_read_en,
+    input  [2:0]  in_ls_type,
+
+    input  [11:0] in_csr_addr,
+    input         in_csr_write_en,
+    input  [31:0] in_csr_rdata,
+
+    input         in_ebreak_taken,
+    input         in_ecall_taken,
+    input         in_mret_taken,
+    input         in_fence_i_taken,
+
+    // ---- 发往 WBU ----
+    output reg [31:0] ls_pc,
+    output reg [31:0] ls_inst,
+    output reg        ls_ifu_fault,
+    output reg [31:0] ls_alu_res,
+    output reg [3:0]  ls_rd_addr,
+    output reg        ls_pc_src,
+
+    output reg        ls_reg_write_en,
+    output reg [1:0]  ls_wb_src,
+    output reg [31:0] ls_rdata,
+    output            ls_load_fault,
+    output            ls_store_fault,
+    output            ls_is_mmio,
+
+    output reg [11:0] ls_csr_addr,
+    output reg        ls_csr_write_en,
+    output reg [31:0] ls_csr_rdata,
+
+    output reg        ls_ebreak_taken,
+    output reg        ls_ecall_taken,
+    output reg        ls_mret_taken,
+    output reg        ls_fence_i_taken,
+
+    // ---- AXI4 接口 ----
+    output [31:0] araddr,
+    output        arvalid,
+    input         arready,
+
+    input  [31:0] rdata,
+    input  [1:0]  rresp,
+    input         rvalid,
+    output        rready,
+
+    output [31:0] awaddr,
+    output        awvalid,
+    input         awready,
+
+    output reg [31:0] wdata,
+    output reg [3:0]  wstrb,
+    output        wvalid,
+    input         wready,
+
+    input  [1:0]  bresp,
+    input         bvalid,
+    output        bready,
+
+    output [2:0]  arsize,
+    output [2:0]  awsize
+);
+
+    // EX/LS 流水级寄存器 
+    reg        ls_valid_r;
+    reg [31:0] ls_rs2_data_r;
+    reg        ls_we_r;
+    reg        ls_re_r;
+    reg [2:0]  ls_type_r;
+
+    wire lsu_done;
+    wire ready_go = lsu_done;
+
+    assign ls_valid = ls_valid_r;
+    assign in_ready  = !rst && (!ls_valid_r || (ready_go && out_ready));
+    assign out_valid = ls_valid_r && ready_go;
+    wire   pipe_en   = in_valid && in_ready;
+
+    always @(posedge clk) begin
+        if (rst || flush) begin
+            ls_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            ls_valid_r <= in_valid;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            ls_pc            <= 32'b0;
+            ls_inst          <= 32'h0000_0013;
+            ls_ifu_fault     <= 1'b0;
+            ls_alu_res       <= 32'b0;
+            ls_rs2_data_r    <= 32'b0;
+            ls_rd_addr       <= 4'b0;
+            ls_pc_src        <= 1'b0;
+
+            ls_reg_write_en  <= 1'b0;
+            ls_wb_src        <= `ysyx_25110285_WB_ALU;
+            ls_we_r          <= 1'b0;
+            ls_re_r          <= 1'b0;
+            ls_type_r        <= 3'b0;
+
+            ls_csr_addr      <= 12'b0;
+            ls_csr_write_en  <= 1'b0;
+            ls_csr_rdata     <= 32'b0;
+
+            ls_ebreak_taken  <= 1'b0;
+            ls_ecall_taken   <= 1'b0;
+            ls_mret_taken    <= 1'b0;
+            ls_fence_i_taken <= 1'b0;
+        end else if (pipe_en) begin
+            ls_pc            <= in_pc;
+            ls_inst          <= in_inst;
+            ls_ifu_fault     <= in_ifu_fault;
+            ls_alu_res       <= in_alu_res;
+            ls_rs2_data_r    <= in_rs2_data;
+            ls_rd_addr       <= in_rd_addr;
+            ls_pc_src        <= in_pc_src;
+
+            ls_reg_write_en  <= in_reg_write_en;
+            ls_wb_src        <= in_wb_src;
+            ls_we_r          <= in_ls_write_en;
+            ls_re_r          <= in_ls_read_en;
+            ls_type_r        <= in_ls_type;
+
+            ls_csr_addr      <= in_csr_addr;
+            ls_csr_write_en  <= in_csr_write_en;
+            ls_csr_rdata     <= in_csr_rdata;
+
+            ls_ebreak_taken  <= in_ebreak_taken;
+            ls_ecall_taken   <= in_ecall_taken;
+            ls_mret_taken    <= in_mret_taken;
+            ls_fence_i_taken <= in_fence_i_taken;
+        end
+    end
+
+
+    wire [31:0] addr       = ls_alu_res;
+    wire [31:0] wdata_in   = ls_rs2_data_r;
+    wire [2:0]  ls_type   = ls_type_r;
+    wire        ls_we     = ls_we_r;
+    wire        ls_re     = ls_re_r;
+    wire        exec_valid = ls_valid_r;
+
+`ifdef NPC_SIM
+    wire ls_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
+                            (addr < 32'h8000_0000) || (addr >= 32'h8800_0000);
+`else
+    wire ls_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
+                            ((addr & 32'hffff_fffc) == 32'h1000_0000) ||
+                            ((addr & 32'hff00_0000) == 32'h2100_0000);
+`endif
+    assign ls_is_mmio = (ls_re || ls_we) && ls_addr_is_mmio;
+
+
+    wire [2:0] req_size = (ls_type == `ysyx_25110285_MEM_TYPE_BYTE || ls_type == `ysyx_25110285_MEM_TYPE_BYTE_U) ? 3'b000 :
+                          (ls_type == `ysyx_25110285_MEM_TYPE_HALF || ls_type == `ysyx_25110285_MEM_TYPE_HALF_U) ? 3'b001 : 3'b010;
+
+    assign arsize = req_size;
+    assign awsize = req_size;
+
+    wire [31:0] raw_rdata = rdata;
+
+    reg [15:0] half_data;
+    reg [7:0]  byte_data;
+    always @(*) begin
+        ls_rdata = raw_rdata;
+        half_data = 16'b0;
+        byte_data = 8'b0;
+
+        case (ls_type)
+            `ysyx_25110285_MEM_TYPE_WORD: ls_rdata = raw_rdata;
+
+            `ysyx_25110285_MEM_TYPE_HALF, `ysyx_25110285_MEM_TYPE_HALF_U: begin
+                half_data = addr[1] ? raw_rdata[31:16] : raw_rdata[15:0];
+                ls_rdata = (ls_type == `ysyx_25110285_MEM_TYPE_HALF)
+                          ? {{16{half_data[15]}}, half_data}
+                          : {16'b0, half_data};
+            end
+            `ysyx_25110285_MEM_TYPE_BYTE, `ysyx_25110285_MEM_TYPE_BYTE_U: begin
+                case (addr[1:0])
+                    2'b00: byte_data = raw_rdata[7:0];
+                    2'b01: byte_data = raw_rdata[15:8];
+                    2'b10: byte_data = raw_rdata[23:16];
+                    2'b11: byte_data = raw_rdata[31:24];
+                    default: byte_data = 8'b0;
+                endcase
+                ls_rdata = (ls_type == `ysyx_25110285_MEM_TYPE_BYTE)
+                          ? {{24{byte_data[7]}}, byte_data}
+                          : {24'b0, byte_data};
+            end
+
+            default: ls_rdata = raw_rdata;
+        endcase
+    end
+
+    always @(*) begin
+        wstrb = 4'b0000;
+        wdata = 32'd0;
+        if (ls_we) begin
+            case (ls_type)
+                `ysyx_25110285_MEM_TYPE_WORD: begin
+                    wstrb = 4'b1111;
+                    wdata = wdata_in;
+                end
+                `ysyx_25110285_MEM_TYPE_HALF: begin
+                    wstrb = (addr[1] ? 4'b1100 : 4'b0011);
+                    wdata = {wdata_in[15:0], wdata_in[15:0]};
+                end
+                `ysyx_25110285_MEM_TYPE_BYTE: begin
+                    wstrb = 4'b0001 << addr[1:0];
+                    wdata = {4{wdata_in[7:0]}};
+                end
+                default: ;
+            endcase
+        end
+    end
+
+    localparam LSU_IDLE      = 3'd0;
+    localparam LSU_READ_AR   = 3'd1;
+    localparam LSU_READ_R    = 3'd2;
+    localparam LSU_WRITE_REQ = 3'd3;
+    localparam LSU_WRITE_B   = 3'd4;
+
+    reg [2:0] lsu_state;
+    reg aw_done;
+    reg w_done;
+
+    assign araddr  = addr;
+    assign awaddr  = addr;
+
+    assign arvalid = !rst && (lsu_state == LSU_READ_AR);
+    assign rready  = !rst && (lsu_state == LSU_READ_R);
+    assign awvalid = !rst && (lsu_state == LSU_WRITE_REQ) && !aw_done;
+    assign wvalid  = !rst && (lsu_state == LSU_WRITE_REQ) && !w_done;
+    assign bready  = !rst && (lsu_state == LSU_WRITE_B);
+
+    wire aw_fire = awvalid && awready;
+    wire w_fire  = wvalid && wready;
+    wire b_fire  = bvalid && bready;
+    wire r_fire  = rvalid && rready;
+    wire ar_fire = arvalid && arready;
+
+    assign ls_load_fault  = (lsu_state == LSU_READ_R)  && r_fire && (rresp != 2'b00);
+    assign ls_store_fault = (lsu_state == LSU_WRITE_B) && b_fire && (bresp != 2'b00);
+
+    assign lsu_done = (lsu_state == LSU_IDLE)    ? (exec_valid && !ls_re && !ls_we) :
+                      (lsu_state == LSU_READ_R)  ? r_fire :
+                      (lsu_state == LSU_WRITE_B) ? b_fire : 1'b0;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            lsu_state <= LSU_IDLE;
+            aw_done   <= 1'b0;
+            w_done    <= 1'b0;
+        end else begin
+            case (lsu_state)
+                LSU_IDLE: begin
+                    if (exec_valid) begin
+                        if (ls_re) begin
+                            lsu_state <= LSU_READ_AR;
+                        end else if (ls_we) begin
+                            aw_done   <= 1'b0;
+                            w_done    <= 1'b0;
+                            lsu_state <= LSU_WRITE_REQ;
+                        end
+                    end
+                end
+                LSU_READ_AR: begin
+                    if (ar_fire) begin
+                        lsu_state <= LSU_READ_R;
+                    end
+                end
+                LSU_READ_R: begin
+                    if (r_fire) begin
+                        lsu_state <= LSU_IDLE;
+                    end
+                end
+                LSU_WRITE_REQ: begin
+                    if (aw_fire) begin
+                        aw_done <= 1'b1;
+                    end
+                    if (w_fire) begin
+                        w_done <= 1'b1;
+                    end
+                    if ((aw_done || aw_fire) && (w_done || w_fire)) begin
+                        aw_done   <= 1'b0;
+                        w_done    <= 1'b0;
+                        lsu_state <= LSU_WRITE_B;
+                    end
+                end
+                LSU_WRITE_B: begin
+                    if (b_fire) begin
+                        lsu_state <= LSU_IDLE;
+                    end
+                end
+                default: lsu_state <= LSU_IDLE;
+            endcase
+        end
+    end
+
+`ifdef NPC_DPI
+    always @(posedge clk) begin
+        if (!rst) begin
+            if (r_fire && (rresp != 2'b00))
+                $display("\033[1;31m[Access Fault] LSU load error at addr = 0x%08x, rresp = %b\033[0m", addr, rresp);
+            if (b_fire && (bresp != 2'b00))
+                $display("\033[1;31m[Access Fault] LSU store error at addr = 0x%08x, bresp = %b\033[0m", addr, bresp);
+            if ((ls_we || ls_re) && lsu_done) begin
+                trace_mem(ls_we, addr, ls_we ? wdata : ls_rdata, {29'b0, ls_type});
+            end
+            `ifdef NPC_PERF
+            perf_lsu_tick(
+                {29'b0, lsu_state},
+                exec_valid,
+                ls_re,
+                ls_we,
+                r_fire,
+                b_fire,
+                addr
+            );
+            `endif
+        end
+    end
+`endif
+
+    wire _unused_ok = &{1'b0, rresp, bresp};
+
+endmodule
+module ysyx_25110285_RegisterFile (
+
+  `ifdef NPC_DPI
+    output [31:0] gpr [15:0],
+  `endif
+  
+  input clk,
+  input rst,
+  input [31:0] wdata,
+  input [3:0] waddr,
+  input wen,
+
+  input  [3:0] raddr1,
+  input  [3:0] raddr2,
+
+  input inst_valid,
+
+  output [31:0] rdata1,
+  output [31:0] rdata2
+);
+  reg [31:0] rf [15:0];
+
+  assign rdata1 = (raddr1 == 4'b0) ? 32'b0 : rf[raddr1];
+  assign rdata2 = (raddr2 == 4'b0) ? 32'b0 : rf[raddr2]; 
+
+
+  `ifdef NPC_DPI
+      assign gpr = rf;
+  `endif
+
+  integer i;
+  always @(posedge clk) begin
+    if (rst) begin
+      for (i = 0 ; i < 16 ; i = i + 1)
+       rf[i] <= 32'b0;
+    end else if (wen && (waddr != 0) && inst_valid) begin
+      rf[waddr] <= wdata;
+    end
+  end
+endmodule
+
+module ysyx_25110285_wbu(
+    input         clk,
+    input         rst,
+
+    input         in_valid,
+    output        in_ready,
+    output        out_valid, 
+
+    // ---- 来自 LSU ----
+    input  [31:0] in_pc,
+    input  [31:0] in_inst,
+    input  [31:0] in_next_pc,
+    input  [31:0] in_pc_plus4,
+
+    input  [1:0]  in_wb_src,
+    input  [31:0] in_alu_res,
+    input  [31:0] in_ls_rdata,
+    input  [31:0] in_csr_rdata,
+    input  [3:0]  in_rd_addr,
+    input         in_reg_write_en,
+
+    input  [11:0] in_csr_addr,
+    input         in_csr_write_en,
+    input         in_exc_taken,
+    input  [31:0] in_exc_cause,
+    input         in_mret_taken,
+
+    input         in_ebreak_taken,
+    input         in_is_mmio,
+
+    // ---- 发往 RF / CSR / DiffTest ----
+    output reg [31:0] wb_pc,
+    output reg [31:0] wb_inst,
+    output reg [31:0] wb_next_pc,
+
+    output reg [31:0] wb_alu_res,
+    output reg [3:0]  wb_rd_addr,
+    output reg        wb_reg_write_en,
+    output reg [31:0] final_wb_data,
+
+    output reg [11:0] wb_csr_addr,
+    output reg        wb_csr_write_en,
+    output reg        wb_exc_taken,
+    output reg [31:0] wb_exc_cause,
+    output reg        wb_mret_taken,
+
+    output reg        wb_ebreak_taken,
+    output reg        wb_is_mmio
+);
+
+    reg        wb_valid_r;
+    reg [1:0]  wb_src_r;
+    reg [31:0] wb_pc_plus4_r;
+    reg [31:0] wb_ls_rdata_r;
+    reg [31:0] wb_csr_rdata_r;
+
+    assign in_ready  = !rst;          // ready_go=1 && out_ready=1
+    assign out_valid = wb_valid_r;
+    wire   pipe_en   = in_valid && in_ready;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            wb_valid_r <= 1'b0;
+        end else if (in_ready) begin
+            wb_valid_r <= in_valid;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            wb_pc           <= 32'b0;
+            wb_inst         <= 32'h0000_0013;
+            wb_next_pc      <= `ysyx_25110285_RESET_PC;
+            wb_pc_plus4_r   <= 32'b0;
+
+            wb_src_r        <= `ysyx_25110285_WB_ALU;
+            wb_alu_res      <= 32'b0;
+            wb_ls_rdata_r  <= 32'b0;
+            wb_csr_rdata_r  <= 32'b0;
+            wb_rd_addr      <= 4'b0;
+            wb_reg_write_en <= 1'b0;
+
+            wb_csr_addr     <= 12'b0;
+            wb_csr_write_en <= 1'b0;
+            wb_exc_taken    <= 1'b0;
+            wb_exc_cause    <= 32'b0;
+            wb_mret_taken   <= 1'b0;
+
+            wb_ebreak_taken <= 1'b0;
+            wb_is_mmio      <= 1'b0;
+        end else if (pipe_en) begin
+            wb_pc           <= in_pc;
+            wb_inst         <= in_inst;
+            wb_next_pc      <= in_next_pc;
+            wb_pc_plus4_r   <= in_pc_plus4;
+
+            wb_src_r        <= in_wb_src;
+            wb_alu_res      <= in_alu_res;
+            wb_ls_rdata_r  <= in_ls_rdata;
+            wb_csr_rdata_r  <= in_csr_rdata;
+            wb_rd_addr      <= in_rd_addr;
+            wb_reg_write_en <= in_reg_write_en;
+
+            wb_csr_addr     <= in_csr_addr;
+            wb_csr_write_en <= in_csr_write_en;
+            wb_exc_taken    <= in_exc_taken;
+            wb_exc_cause    <= in_exc_cause;
+            wb_mret_taken   <= in_mret_taken;
+
+            wb_ebreak_taken <= in_ebreak_taken;
+            wb_is_mmio      <= in_is_mmio;
+        end
+    end
+
+    always @(*) begin
+        case (wb_src_r)
+            `ysyx_25110285_WB_ALU: final_wb_data = wb_alu_res;
+            `ysyx_25110285_WB_PC : final_wb_data = wb_pc_plus4_r;
+            `ysyx_25110285_WB_MEM: final_wb_data = wb_ls_rdata_r;
+            `ysyx_25110285_WB_CSR: final_wb_data = wb_csr_rdata_r;
+            default: final_wb_data = wb_alu_res;
+        endcase
+    end
+    
+endmodule
 
 module ysyx_25110285(
     input clock,
@@ -187,8 +2479,8 @@ module ysyx_25110285(
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
     wire wb_writes_rd = wb_valid       && wb_reg_write_en && !wb_exc_taken && (wb_rd_addr != 4'b0);
 
-    wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `WB_MEM);
-    wire ls_is_load   = ls_valid       && (ls_wb_src == `WB_MEM);
+    wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `ysyx_25110285_WB_MEM);
+    wire ls_is_load   = ls_valid       && (ls_wb_src == `ysyx_25110285_WB_MEM);
 
     // 可前递命中
     wire fwd_ex_rs1   = ex_writes_rd && !ex_is_load && (id_rs1_addr == ex_rd_addr);
@@ -214,7 +2506,7 @@ module ysyx_25110285(
 
     assign inst_done = wb_valid;
 
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
         wire [31:0] gpr [15:0];
     `endif
 
@@ -250,12 +2542,12 @@ module ysyx_25110285(
     wire [31:0] redirect_pc    = ls_flush ? ls_next_pc : ex_real_nextpc;
 
         // ---- 前递数据选择
-    wire [31:0] ex_fwd_data = (ex_wb_src == `WB_PC)  ? (ex_pc + 32'd4) :
-                              (ex_wb_src == `WB_CSR) ? csr_rdata :
+    wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC)  ? (ex_pc + 32'd4) :
+                              (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
                                                        ex_alu_res;
 
-    wire [31:0] ls_fwd_data = (ls_wb_src == `WB_PC)  ? ls_pc_plus4 :
-                              (ls_wb_src == `WB_CSR) ? ls_csr_rdata :
+    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC)  ? ls_pc_plus4 :
+                              (ls_wb_src == `ysyx_25110285_WB_CSR) ? ls_csr_rdata :
                                                        ls_alu_res;
 
     wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
@@ -342,9 +2634,9 @@ module ysyx_25110285(
     wire        s_bvalid;
     wire        s_bready;
 
-    icache #(
-        .OFFSET_WIDTH(`ICACHE_OFFSET_WIDTH),
-        .INDEX_WIDTH (`ICACHE_INDEX_WIDTH)
+    ysyx_25110285_icache #(
+        .OFFSET_WIDTH(`ysyx_25110285_ICACHE_OFFSET_WIDTH),
+        .INDEX_WIDTH (`ysyx_25110285_ICACHE_INDEX_WIDTH)
     ) ysyx_25110285_icache (
 
         .fence_i_flush(ls_fire && ls_fence_i_taken),
@@ -373,7 +2665,7 @@ module ysyx_25110285(
         .mem_rready  (icache_rready)
     );
 
-    axi_arbiter ysyx_25110285_axi_arbiter (
+    ysyx_25110285_axi_arbiter ysyx_25110285_axi_arbiter (
         .clk        (clock),
         .rst        (reset),
         .m0_araddr  (icache_araddr),
@@ -452,7 +2744,7 @@ module ysyx_25110285(
     wire        clint_arvalid, clint_arready, clint_rvalid, clint_rready;
     wire        clint_awvalid, clint_awready, clint_wvalid, clint_wready, clint_bvalid, clint_bready;
 
-    axi_bar ysyx_25110285_xbar (
+    ysyx_25110285_axi_bar ysyx_25110285_xbar (
         .clk        (clock),
         .rst        (reset),
         // 上游接 u_axi_arbiter
@@ -505,7 +2797,7 @@ module ysyx_25110285(
     assign io_slave_rlast   = 1'b0;
     assign io_slave_rid     = 4'b0;
 
-    clint ysyx_25110285_clint (
+    ysyx_25110285_clint ysyx_25110285_clint (
     .clk(clock),
     .rst(reset),
     .araddr(clint_araddr),
@@ -528,7 +2820,7 @@ module ysyx_25110285(
     );
 
     // ---- 指令获取 (IFU) ----
-    ifu ysyx_25110285_ifu(
+    ysyx_25110285_ifu ysyx_25110285_ifu(
         .clk            (clock),
         .rst            (reset),
         .ifu_pc         (ifu_pc),
@@ -563,7 +2855,7 @@ module ysyx_25110285(
     );
 
     // ---- 译码 (IDU) ----
-    idu ysyx_25110285_idu(
+    ysyx_25110285_idu ysyx_25110285_idu(
         .rst            (reset),
         .clk            (clock),
 
@@ -613,7 +2905,7 @@ module ysyx_25110285(
 
 
     // ---- 执行 (EXU) ----
-    exu ysyx_25110285_exu(
+    ysyx_25110285_exu ysyx_25110285_exu(
         .clk              (clock),
         .rst              (reset),
 
@@ -677,7 +2969,6 @@ module ysyx_25110285(
 
         .ex_csr_addr      (ex_csr_addr),
         .ex_csr_write_en  (ex_csr_write_en),
-        .ex_csr_funct3    (),
 
         .ex_ebreak_taken  (ex_ebreak_taken),
         .ex_ecall_taken   (ex_ecall_taken),
@@ -686,7 +2977,7 @@ module ysyx_25110285(
     );
 
     // ---- 访存 (LSU) ----
-    lsu ysyx_25110285_lsu(
+    ysyx_25110285_lsu ysyx_25110285_lsu(
         .clk               (clock),
         .rst               (reset),
 
@@ -765,7 +3056,7 @@ module ysyx_25110285(
     );
 
     // ---- 写回 (WBU，内部含 LS/WB 寄存器) ----
-    wbu ysyx_25110285_wbu(
+    ysyx_25110285_wbu ysyx_25110285_wbu(
         .clk             (clock),
         .rst             (reset),
 
@@ -814,7 +3105,7 @@ module ysyx_25110285(
     );
 
     // ---- CSR（读口在 EX，写口在 WB）----
-    csr ysyx_25110285_csr(
+    ysyx_25110285_csr ysyx_25110285_csr(
         .clk          (clock),
         .rst          (reset),
         .csr_raddr    (ex_csr_addr),
@@ -834,7 +3125,7 @@ module ysyx_25110285(
     );
 
     // ---- 寄存器堆（读口在 ID，写口在 WB）----
-    RegisterFile ysyx_25110285_rf(
+    ysyx_25110285_RegisterFile ysyx_25110285_rf(
         .clk        (clock),
         .rst        (reset),
         .wdata      (final_wb_data),
@@ -844,35 +3135,35 @@ module ysyx_25110285(
         .raddr2     (id_rs2_addr),
         .inst_valid (inst_done),
         .rdata1     (id_rs1_data),
-        .rdata2     (id_rs2_data),
+        .rdata2     (id_rs2_data)
 
-        `ifndef SYNTHESIS
-            .gpr(gpr)
+        `ifdef NPC_DPI
+            , .gpr(gpr)
         `endif
     );
 
     // ---- Debug and Trace----
+    `ifdef NPC_DPI
     reg commit_valid_reg;
     reg [31:0] commit_dnpc_reg;
     always @(posedge clock) begin
         if (reset) begin
             commit_valid_reg <= 1'b0;
-            commit_dnpc_reg  <= `RESET_PC;
+            commit_dnpc_reg  <= `ysyx_25110285_RESET_PC;
         end else begin
             commit_valid_reg <= inst_done;
             if (inst_done) commit_dnpc_reg <= wb_next_pc;
         end
     end
 
-    `ifndef SYNTHESIS
     reg        dbg_id_valid_r;
     reg        dbg_ifu_drop_resp_r;
     reg [31:0] dbg_ifu_inflight_pc_r;
 
     wire dbg_ex_is_load   = ex_to_ls_valid && ex_ls_re;
-    wire dbg_ls_is_load   = ls_valid && (ls_inst[6:0] == `OP_I_LOAD);
-    wire dbg_ls_is_store  = ls_valid && (ls_inst[6:0] == `OP_S);
-    wire dbg_ls_is_branch = ls_valid && (ls_inst[6:0] == `OP_B);
+    wire dbg_ls_is_load   = ls_valid && (ls_inst[6:0] == `ysyx_25110285_OP_I_LOAD);
+    wire dbg_ls_is_store  = ls_valid && (ls_inst[6:0] == `ysyx_25110285_OP_S);
+    wire dbg_ls_is_branch = ls_valid && (ls_inst[6:0] == `ysyx_25110285_OP_B);
 
     wire [31:0] dbg_flush_cause =
         ls_flush ? (ls_exc_taken     ? 32'd1 :
@@ -888,7 +3179,7 @@ module ysyx_25110285(
         if (reset) begin
             dbg_id_valid_r        <= 1'b0;
             dbg_ifu_drop_resp_r   <= 1'b0;
-            dbg_ifu_inflight_pc_r <= `RESET_PC;
+            dbg_ifu_inflight_pc_r <= `ysyx_25110285_RESET_PC;
         end else begin
             if (inst_done) begin
                 if (wb_ebreak_taken) set_npc_state(0);
@@ -896,6 +3187,7 @@ module ysyx_25110285(
                 trace_inst(wb_pc, wb_inst, wb_next_pc);
             end
 
+            `ifdef NPC_PERF
             perf_pipe_tick(
                 if_to_id_valid,
                 if_to_id_ready,
@@ -931,6 +3223,7 @@ module ysyx_25110285(
 
                 wb_valid
             );
+            `endif
 
             if (flush) begin
                 dbg_id_valid_r <= 1'b0;
@@ -957,7 +3250,7 @@ module ysyx_25110285(
 
     always @(negedge clock) begin
         if (reset) begin
-            dpi_sync_state(1'b0, `RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
+            dpi_sync_state(1'b0, `ysyx_25110285_RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
             for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                 dpi_sync_gpr(dbg_i, 32'b0);
         end else begin
@@ -975,6 +3268,8 @@ wire _unused_ok = &{1'b0, io_interrupt, io_master_bid, io_master_rlast, io_maste
                     io_slave_awsize, io_slave_awburst, io_slave_wvalid, io_slave_wdata,
                     io_slave_wstrb, io_slave_wlast, io_slave_bready, io_slave_arvalid,
                     io_slave_araddr, io_slave_arid, io_slave_arlen, io_slave_arsize,
-                    io_slave_arburst, io_slave_rready};
+                    io_slave_arburst, io_slave_rready,
+                    ex_is_branch, ex_is_jal, ex_is_jalr, wb_inst, wb_next_pc, wb_ebreak_taken,
+                    wb_is_mmio, ifu_arsize, csr_mcause, csr_mstatus, lsu_rlast};
     
 endmodule
