@@ -454,12 +454,14 @@ module ysyx_25110285_axi_arbiter #(
     always @(posedge clk) begin
         if (!rst) begin
             assert(!m0_awvalid && !m0_wvalid && !m0_bready);
+            `ifdef NPC_PERF
             perf_arb_tick(
                 {30'b0, arb_state},
                 m0_req,
                 m1_req,
                 choose_m1
             );
+            `endif
         end
     end
     `endif
@@ -1234,6 +1236,7 @@ module ysyx_25110285_icache #(
     `ifdef NPC_DPI
     always @(posedge clk) begin
         if (!rst) begin
+            `ifdef NPC_PERF
             perf_icache_tick(
                 {30'b0, state},
                 ifu_arvalid && ifu_arready,
@@ -1244,6 +1247,7 @@ module ysyx_25110285_icache #(
                 OFFSET_WIDTH,
                 INDEX_WIDTH
             );
+            `endif
         end
     end
     `endif
@@ -1740,6 +1744,7 @@ module ysyx_25110285_ifu(
             if (rvalid && rready && (rresp != 2'b00)) begin
                 $display("\033[1;31m[Access Fault] IFU fetch error at pc = 0x%08x, rresp = %b\033[0m", pc_reg, rresp);
             end
+            `ifdef NPC_PERF
             perf_ifu_tick(
                 {31'b0, state},
                 arvalid && arready,
@@ -1748,6 +1753,7 @@ module ysyx_25110285_ifu(
                 rvalid,
                 pc_reg
             );
+            `endif
         end
     end
     `endif
@@ -2102,6 +2108,7 @@ module ysyx_25110285_lsu(
             if ((ls_we || ls_re) && lsu_done) begin
                 trace_mem(ls_we, addr, ls_we ? wdata : ls_rdata, {29'b0, ls_type});
             end
+            `ifdef NPC_PERF
             perf_lsu_tick(
                 {29'b0, lsu_state},
                 exec_valid,
@@ -2111,6 +2118,7 @@ module ysyx_25110285_lsu(
                 b_fire,
                 addr
             );
+            `endif
         end
     end
 `endif
@@ -3179,6 +3187,7 @@ module ysyx_25110285(
                 trace_inst(wb_pc, wb_inst, wb_next_pc);
             end
 
+            `ifdef NPC_PERF
             perf_pipe_tick(
                 if_to_id_valid,
                 if_to_id_ready,
@@ -3214,6 +3223,7 @@ module ysyx_25110285(
 
                 wb_valid
             );
+            `endif
 
             if (flush) begin
                 dbg_id_valid_r <= 1'b0;

@@ -63,13 +63,19 @@ ifeq ($(WAVE),1)
   WAVE_CFLAGS = -DENABLE_WAVE
 endif
 
+# 性能统计默认关闭：需要时用 make PERF=1 ... 重新编译
+PERF ?= 0
+ifeq ($(PERF),1)
+  PERF_VFLAGS = -DNPC_PERF
+endif
+
 VERILATOR_FLAGS += --cc --exe $(WAVE_VFLAGS) --assert -O3 -Wno-fatal -DNPC_DPI \
 	--timescale "1ns/1ns" --no-timing --autoflush \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
 	--Mdir $(MDIR) \
 	-I$(VSRC_PATH) \
-	$(ENV_VFLAGS) $(ICACHE_VFLAGS) \
+	$(ENV_VFLAGS) $(ICACHE_VFLAGS) $(PERF_VFLAGS) \
 	$(addprefix -I, $(INC_PATH)) \
 	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS) $(CAPSTONE_CFLAGS) $(WAVE_CFLAGS)" \
 	-LDFLAGS "$(ENV_LDFLAGS) $(CAPSTONE_LDFLAGS) -lreadline -ldl $(LDFLAGS)"
