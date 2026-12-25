@@ -11,8 +11,12 @@ void nvboard_bind_all_pins(TopModule *top);
 #endif
 
 TopModule  *top                = nullptr;
+#ifdef ENABLE_WAVE
 VerilatedVcdC *tfp             = nullptr;
+#endif
+#ifdef ENABLE_CAPSTONE
 csh            capstone_handle = 0;
+#endif
 
 bool dump_wave      = false;
 bool use_nvboard    = false;
@@ -65,11 +69,13 @@ static void init_all(int argc, char **argv) {
         }
     }
 
-    // 1. Capstone 反汇编引擎初始化
+    // 1. Capstone 反汇编引擎初始化（可选依赖）
+#ifdef ENABLE_CAPSTONE
     if (cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK) {
         panic("Failed to initialize Capstone");
     }
     cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
+#endif
 
     // 2. 存储区初始化与镜像/ELF 符号加载
     init_mem();
@@ -98,12 +104,18 @@ static void init_all(int argc, char **argv) {
     }
     #endif
 
+#ifdef ENABLE_WAVE
     if (dump_wave) {
         Verilated::traceEverOn(true);
         tfp = new VerilatedVcdC;
         top->trace(tfp, 99);
         tfp->open("waveform.vcd");
     }
+#else
+    if (dump_wave) {
+        fprintf(stderr, "Warning: built without wave trace support, rebuild with WAVE=1 to enable -w.\n");
+    }
+#endif
 
     // 4. DiffTest 与调试器初始化
     if (diff_so_file != nullptr) {

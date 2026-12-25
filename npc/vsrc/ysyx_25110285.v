@@ -127,7 +127,7 @@
 `ifndef ysyx_25110285___NPC_DPI_VH__
 `define ysyx_25110285___NPC_DPI_VH__
 
-`ifndef SYNTHESIS
+`ifdef NPC_DPI
 import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input int len);
 import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
 import "DPI-C" function void dpi_sync_state(
@@ -450,7 +450,7 @@ module ysyx_25110285_axi_arbiter #(
     assign s_bready  = sel_m0_wr ? m0_bready :
                        sel_m1_wr ? m1_bready : 1'b0;
 
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
     always @(posedge clk) begin
         if (!rst) begin
             assert(!m0_awvalid && !m0_wvalid && !m0_bready);
@@ -774,7 +774,7 @@ module ysyx_25110285_csr(
     assign csr_rdata =  (csr_raddr == `ysyx_25110285_CSR_MCYCLE) ? mcycle[31:0] :
                         (csr_raddr == `ysyx_25110285_CSR_MCYCLEH)? mcycle[63:32] :
                         (csr_raddr == `ysyx_25110285_CSR_MVENDORID)? 32'h79737978 :
-                        (csr_raddr == `ysyx_25110285_CSR_MARCHID)? 32'h0150be98 :
+                        (csr_raddr == `ysyx_25110285_CSR_MARCHID)? 32'd25110285 :
                         (csr_raddr == `ysyx_25110285_CSR_MTVEC) ? r_mtvec :
                         (csr_raddr == `ysyx_25110285_CSR_MEPC)  ? r_mepc  :
                         (csr_raddr == `ysyx_25110285_CSR_MCAUSE)? r_mcause:
@@ -1231,7 +1231,7 @@ module ysyx_25110285_icache #(
         end
     end
 
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
     always @(posedge clk) begin
         if (!rst) begin
             perf_icache_tick(
@@ -1734,7 +1734,7 @@ module ysyx_25110285_ifu(
         end
     end
 
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
     always @(posedge clk) begin
         if (!rst) begin
             if (rvalid && rready && (rresp != 2'b00)) begin
@@ -1954,9 +1954,9 @@ module ysyx_25110285_lsu(
 
     wire [31:0] raw_rdata = rdata;
 
+    reg [15:0] half_data;
+    reg [7:0]  byte_data;
     always @(*) begin
-        reg [15:0] half_data;
-        reg [7:0]  byte_data;
         ls_rdata = raw_rdata;
         half_data = 16'b0;
         byte_data = 8'b0;
@@ -2092,7 +2092,7 @@ module ysyx_25110285_lsu(
         end
     end
 
-`ifndef SYNTHESIS
+`ifdef NPC_DPI
     always @(posedge clk) begin
         if (!rst) begin
             if (r_fire && (rresp != 2'b00))
@@ -2120,7 +2120,7 @@ module ysyx_25110285_lsu(
 endmodule
 module ysyx_25110285_RegisterFile (
 
-  `ifndef SYNTHESIS
+  `ifdef NPC_DPI
     output [31:0] gpr [15:0],
   `endif
   
@@ -2144,7 +2144,7 @@ module ysyx_25110285_RegisterFile (
   assign rdata2 = (raddr2 == 4'b0) ? 32'b0 : rf[raddr2]; 
 
 
-  `ifndef SYNTHESIS
+  `ifdef NPC_DPI
       assign gpr = rf;
   `endif
 
@@ -2498,7 +2498,7 @@ module ysyx_25110285(
 
     assign inst_done = wb_valid;
 
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
         wire [31:0] gpr [15:0];
     `endif
 
@@ -3129,13 +3129,13 @@ module ysyx_25110285(
         .rdata1     (id_rs1_data),
         .rdata2     (id_rs2_data)
 
-        `ifndef SYNTHESIS
+        `ifdef NPC_DPI
             , .gpr(gpr)
         `endif
     );
 
     // ---- Debug and Trace----
-    `ifndef SYNTHESIS
+    `ifdef NPC_DPI
     reg commit_valid_reg;
     reg [31:0] commit_dnpc_reg;
     always @(posedge clock) begin

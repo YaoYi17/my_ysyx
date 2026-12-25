@@ -5,6 +5,8 @@ SOC_HOME = $(abspath ../ysyxSoC)
 NPC_VSRC = $(filter-out %/sram.v %/uart.v %/axi_err_slave.v, $(shell find $(VSRC_PATH) -name "*.v"))
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
+BUILD_DIR = $(abspath ./build)
+TARGET_V  = $(BUILD_DIR)/ysyx_25110285.v
 
 ifeq ($(SIM_ENV),npc)
   TOPNAME = npc_sim_top
@@ -47,7 +49,21 @@ ICACHE_OFFSET_WIDTH ?= 4
 ICACHE_INDEX_WIDTH  ?= 4
 ICACHE_VFLAGS = -DICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -DICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
 
-VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
+# Capstone 为可选依赖：CI 容器可能没有安装 libcapstone-dev
+HAS_CAPSTONE ?= $(shell test -f /usr/include/capstone/capstone.h && echo 1 || echo 0)
+ifeq ($(HAS_CAPSTONE),1)
+  CAPSTONE_CFLAGS  = -DENABLE_CAPSTONE
+  CAPSTONE_LDFLAGS = -lcapstone
+endif
+
+# 波形默认关闭：需要时用 make WAVE=1 ... 重新编译
+WAVE ?= 0
+ifeq ($(WAVE),1)
+  WAVE_VFLAGS = --trace
+  WAVE_CFLAGS = -DENABLE_WAVE
+endif
+
+VERILATOR_FLAGS += --cc --exe $(WAVE_VFLAGS) --assert -O3 -Wno-fatal -DNPC_DPI \
 	--timescale "1ns/1ns" --no-timing --autoflush \
 	--build -j 4 \
 	--x-assign fast --x-initial fast \
@@ -55,8 +71,8 @@ VERILATOR_FLAGS += --cc --exe --trace --assert -O3 -Wno-fatal \
 	-I$(VSRC_PATH) \
 	$(ENV_VFLAGS) $(ICACHE_VFLAGS) \
 	$(addprefix -I, $(INC_PATH)) \
-	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS)" \
-	-LDFLAGS "$(ENV_LDFLAGS) -lreadline -lcapstone -ldl $(LDFLAGS)"
+	-CFLAGS "$(addprefix -I, $(INC_PATH)) -DNEMU_SO_PATH='\"$(NEMU_SO)\"' $(ENV_CFLAGS) $(CAPSTONE_CFLAGS) $(WAVE_CFLAGS)" \
+	-LDFLAGS "$(ENV_LDFLAGS) $(CAPSTONE_LDFLAGS) -lreadline -ldl $(LDFLAGS)"
 
 IMG ?= 
 ARGS ?= 
@@ -77,6 +93,35 @@ perf:
 all:sim
 #@echo "Write this Makefile by your self."
 
+verilog: $(TARGET_V)
+$(TARGET_V): $(VSRC_PATH)/ysyx_25110285.v
+	@mkdir -p $(BUILD_DIR)
+	cp $< $@
+
+IVERILOG_HEX     = $(BUILD_DIR)/prog.hex
+IVERILOG_RTL_VVP = $(BUILD_DIR)/sim_rtl.vvp
+IVERILOG_NET_VVP = $(BUILD_DIR)/sim_netlist.vvp
+NETLIST ?=
+CELLS   ?=
+sim-iverilog: $(TARGET_V)
+	@test -n "$(IMG)" || (echo "Error: IMG is not set"; exit 1)
+	@mkdir -p $(BUILD_DIR)
+	od -An -tx1 -v $(IMG) > $(IVERILOG_HEX)
+	printf ' 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n' >> $(IVERILOG_HEX)
+	iverilog -g2012 -s npc_sim_top_iverilog -o $(IVERILOG_RTL_VVP) \
+		$(TARGET_V) $(abspath ./sim/npc_sim_top_iverilog.v)
+	vvp $(IVERILOG_RTL_VVP) +HEX=$(IVERILOG_HEX)
+sim-iverilog-netlist:
+	@test -n "$(IMG)" || (echo "Error: IMG is not set"; exit 1)
+	@test -n "$(NETLIST)" || (echo "Error: NETLIST is not set"; exit 1)
+	@test -n "$(CELLS)" || (echo "Error: CELLS is not set"; exit 1)
+	@mkdir -p $(BUILD_DIR)
+	od -An -tx1 -v $(IMG) > $(IVERILOG_HEX)
+	printf ' 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n' >> $(IVERILOG_HEX)
+	iverilog -g2012 -Dfunctional -s npc_sim_top_netlist -o $(IVERILOG_NET_VVP) \
+		$(abspath ./sim/npc_sim_top_netlist.v) $(NETLIST) $(CELLS)
+	vvp $(IVERILOG_NET_VVP) +HEX=$(IVERILOG_HEX)
+
 sim:$(VERILOG_SOURCES) $(SOURCES) $(SIM_DEPS)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "+ BUILD obj_dir/V$(TOPNAME)" 
@@ -90,5 +135,8 @@ clean:
 	rm -rf obj_dir
 	rm -f  *.vcd 
 	rm -rf obj_dir_npc
+	rm -rf build
 	
 include ../Makefile
+
+.PHONY: all sim run clean verilog sim-iverilog sim-iverilog-netlist

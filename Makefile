@@ -1,5 +1,5 @@
 STUID = ysyx_25110285
-STUNAME =姚熠铭 
+STUNAME = 姚熠铭
 
 # DO NOT modify the following code!!!
 

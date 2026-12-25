@@ -42,19 +42,23 @@ void cleanup_sim() {
     if(use_nvboard) nvboard_quit();
     #endif
 
+#ifdef ENABLE_WAVE
     if (tfp) {
         tfp->close();
         delete tfp;
         tfp = nullptr;
     }
+#endif
     if (top) {
         delete top;
         top = nullptr;
     }
+#ifdef ENABLE_CAPSTONE
     if (capstone_handle) {
         cs_close(&capstone_handle);
         capstone_handle = 0;
     }
+#endif
 }
 
 [[noreturn]] void finish_sim(int code) {
@@ -73,11 +77,15 @@ void cpu_exec(uint64_t n) {
 
         top->clock = 1;
         top->eval();
+#ifdef ENABLE_WAVE
         if (dump_wave && tfp) tfp->dump(main_time++);
+#endif
 
         top->clock = 0;
         top->eval();
+#ifdef ENABLE_WAVE
         if (dump_wave && tfp) tfp->dump(main_time++);
+#endif
 
         cycles_count++;
 

@@ -116,12 +116,12 @@ static const char *get_func_name(uint32_t addr) {
     return "???";
 }
 
-void handle_ftrace(uint32_t pc, uint32_t inst, cs_insn *insn, uint32_t target_addr) {
+void handle_ftrace(uint32_t pc, uint32_t inst, uint32_t target_addr) {
     uint32_t rd     = (inst >> 7) & 0x1f;
     uint32_t rs1    = (inst >> 15) & 0x1f;
     uint32_t opcode = inst & 0x7f;
 
-    bool is_call = ((strcmp(insn->mnemonic, "jal") == 0 || strcmp(insn->mnemonic, "jalr") == 0) && rd == 1);
+    bool is_call = ((opcode == 0x6f || opcode == 0x67) && rd == 1);
     bool is_ret  = (opcode == 0x67 && rd == 0 && rs1 == 1);
 
     if (is_call) {
