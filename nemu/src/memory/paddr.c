@@ -92,21 +92,29 @@ void init_mem() {
 }
 
 word_t paddr_read(paddr_t addr, int len) {
+#ifdef CONFIG_TARGET_SHARE
   if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) || in_flash(addr) || in_sdram(addr))) {
     return pmem_read(addr, len);
   }
+#else
+  if (likely(in_pmem(addr))) {
+    return pmem_read(addr, len);
+  }
+#endif
   IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
-  //if (addr >= 0x10000000 && addr < 0x10000100) return 0; //兼容NPC
   out_of_bound(addr);
   return 0;
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
-  if (likely(in_pmem(addr)||in_sram(addr)||in_sdram(addr))) { pmem_write(addr, len, data); return; }
-  if (in_mrom(addr)) {panic("MROM does not support write at " FMT_PADDR, addr);}
-  if(in_mrom(addr) || in_flash(addr)){
+#ifdef CONFIG_TARGET_SHARE
+  if (likely(in_pmem(addr) || in_sram(addr) || in_sdram(addr))) { pmem_write(addr, len, data); return; }
+  if (in_mrom(addr) || in_flash(addr)) {
     panic("MROM/FLASH does not support write at " FMT_PADDR, addr);
   }
+#else
+  if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
+#endif
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   out_of_bound(addr);
 }
