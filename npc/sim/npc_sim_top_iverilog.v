@@ -37,7 +37,7 @@ module npc_sim_top_iverilog;
         void'($value$plusargs("MAX_CYC=%d", max_cyc));
 
         repeat (10) @(posedge clock);
-        @(negedge clock) reset = 1'b0;
+        reset <= 1'b0;
     end
 
     // ---- AXI4 连线 ----

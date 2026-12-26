@@ -34,7 +34,7 @@ module npc_sim_top_netlist;
         void'($value$plusargs("IDLE_STOP=%d", idle_stop));
 
         repeat (10) @(posedge clock);
-        @(negedge clock) reset = 1'b0;
+        reset <= 1'b0;
     end
 
     wire        awready, awvalid, wready, wvalid, wlast, bready, bvalid;
