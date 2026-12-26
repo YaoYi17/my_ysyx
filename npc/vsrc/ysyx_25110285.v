@@ -226,15 +226,14 @@ module ysyx_25110285(
                                ls_ecall_taken ? 4'd11 :
                                load_fault     ? 4'd5  : 4'd7;
 
-    wire [31:0] ls_pc_plus4    = ls_pc + 4;
     wire [31:0] ls_target      = ls_alu_res & 32'hfffffffe;
-    wire [31:0] ls_next_pc     = ls_exc_taken  ? csr_mtvec  :
-                                 ls_mret_taken ? csr_mepc   :
-                                 ls_pc_src     ? ls_target  :
-                                                 ls_pc_plus4;
-    wire [31:0] ls_redirect_pc = ls_exc_taken  ? csr_mtvec  :
-                                 ls_mret_taken ? csr_mepc   :
-                                                 ls_pc_plus4;
+    wire [31:0] ls_next_pc     = ls_exc_taken  ? csr_mtvec      :
+                                 ls_mret_taken ? csr_mepc       :
+                                 ls_pc_src     ? ls_target      :
+                                                 (ls_pc + 32'd4);
+    wire [31:0] ls_redirect_pc = ls_exc_taken  ? csr_mtvec      :
+                                 ls_mret_taken ? csr_mepc       :
+                                                 ls_csr_rdata;
 
     wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
     wire        ex_fire        = ex_to_ls_valid && ex_to_ls_ready;
@@ -249,7 +248,7 @@ module ysyx_25110285(
         //前递数据选择
     wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC) ? ex_pc_plus4 : ex_alu_res;
 
-    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_pc_plus4 : ls_alu_res;
+    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_csr_rdata : ls_alu_res;
 
     wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
                               fwd_ls_rs1 ? ls_fwd_data   :
@@ -691,6 +690,7 @@ module ysyx_25110285(
         .ls_valid         (ls_valid),
 
         .in_pc             (ex_pc),
+        .in_pc_plus4       (ex_pc_plus4),
         .in_inst           (ex_inst),
         .in_ifu_fault      (ex_ifu_fault),
         .in_alu_res        (ex_alu_res),
@@ -769,12 +769,11 @@ module ysyx_25110285(
         .in_pc           (ls_pc),
         .in_inst         (ls_inst),
         .in_next_pc      (ls_next_pc),
-        .in_pc_plus4     (ls_pc_plus4),
 
         .in_wb_src       (ls_wb_src),
         .in_alu_res      (ls_alu_res),
-        .in_ls_rdata    (ls_rdata),
-        .in_csr_rdata    (ls_csr_rdata),
+        .in_ls_rdata     (ls_rdata),
+        .in_extra_data   (ls_csr_rdata),
         .in_rd_addr      (ls_rd_addr),
         .in_reg_write_en (ls_reg_write_en && !ls_exc_taken),
 
