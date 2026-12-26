@@ -53,7 +53,6 @@ module ysyx_25110285_icache #(
     reg [1:0]              state;
     reg                    bypass_q;
     reg [31:0]             req_addr_q;
-    reg [31:0]             resp_data_q;
     reg [1:0]              resp_rresp_q;
     reg [1:0]              burst_rresp_q;
     reg [WORD_OFF_W - 1:0] beat_cnt;
@@ -69,19 +68,17 @@ module ysyx_25110285_icache #(
     wire [INDEX_WIDTH - 1 : 0] req_idx = req_addr_q[OFFSET_WIDTH + INDEX_WIDTH - 1 : OFFSET_WIDTH];
     wire [TAG_WIDTH   - 1 : 0] req_tag = req_addr_q[31 : OFFSET_WIDTH + INDEX_WIDTH];
 
-    wire [WORD_OFF_W - 1 : 0] ar_word_off;
     wire [WORD_OFF_W - 1 : 0] req_word_off;
     wire [31:0]               block_base_addr;
-    wire [31:0]               hit_rdata;
+    wire [31:0]               cache_rdata;
 
     wire cache_fill_we = !rst && (state == S_MEM_R) && mem_rvalid && mem_rready && !bypass_q;
 
     generate
         if (OFFSET_WIDTH > 2) begin : gen_multi_word
-            assign ar_word_off     = ifu_araddr[OFFSET_WIDTH - 1 : 2];
             assign req_word_off    = req_addr_q[OFFSET_WIDTH - 1 : 2];
             assign block_base_addr = {req_addr_q[31 : OFFSET_WIDTH], {OFFSET_WIDTH{1'b0}}};
-            assign hit_rdata       = inst_arr[ar_idx][{ar_word_off, 5'b0} +: 32];
+            assign cache_rdata     = inst_arr[req_idx][{req_word_off, 5'b0} +: 32];
 
             always @(posedge clk) begin
                 if (cache_fill_we) begin
@@ -89,10 +86,9 @@ module ysyx_25110285_icache #(
                 end
             end
         end else begin : gen_single_word
-            assign ar_word_off     = 1'b0;
             assign req_word_off    = 1'b0;
             assign block_base_addr = req_addr_q;
-            assign hit_rdata       = inst_arr[ar_idx];
+            assign cache_rdata     = inst_arr[req_idx];
 
             always @(posedge clk) begin
                 if (cache_fill_we) begin
@@ -110,28 +106,33 @@ module ysyx_25110285_icache #(
 
     wire ar_hit = ar_cacheable && valid_arr[ar_idx] && (tag_arr[ar_idx] == ar_tag);
 
-    wire [1:0] cur_rresp = (burst_rresp_q != 2'b00) ? burst_rresp_q : mem_rresp;
+    wire [1:0] cur_rresp    = (burst_rresp_q != 2'b00) ? burst_rresp_q : mem_rresp;
+    wire       bypass_r_pass = (state == S_MEM_R) && bypass_q;
 
     // 对外 AXI 通道输出
     assign ifu_arready = (!rst) && (state == S_IDLE);
-    assign ifu_rvalid  = (!rst) && (state == S_RESP);
-    assign ifu_rresp   = resp_rresp_q;
-    assign ifu_rdata   = resp_data_q;
+    assign ifu_rvalid  = (!rst) && ((state == S_RESP) || (bypass_r_pass && mem_rvalid));
+    assign ifu_rresp   = bypass_r_pass ? mem_rresp : resp_rresp_q;
+    assign ifu_rdata   = bypass_r_pass ? mem_rdata : cache_rdata;
 
     assign mem_arsize  = 3'b010;
     assign mem_araddr  = bypass_q ? req_addr_q : block_base_addr;
     assign mem_arlen   = bypass_q ? 8'd0 : BURST_LEN;
     assign mem_arburst = 2'b01; // INCR
     assign mem_arvalid = (!rst) && (state == S_MEM_AR);
-    assign mem_rready  = (!rst) && (state == S_MEM_R);
+    assign mem_rready  = (!rst) && (state == S_MEM_R) && (bypass_q ? ifu_rready : 1'b1);
+
+    always @(posedge clk) begin
+        if (ifu_arready && ifu_arvalid) begin
+            req_addr_q <= ifu_araddr;
+        end
+    end
 
     always @(posedge clk) begin
         if (rst) begin
             state         <= S_IDLE;
             valid_arr     <= {BLOCK_NUM{1'b0}};
             bypass_q      <= 1'b0;
-            req_addr_q    <= 32'b0;
-            resp_data_q   <= 32'b0;
             resp_rresp_q  <= 2'b0;
             burst_rresp_q <= 2'b0;
             beat_cnt      <= {WORD_OFF_W{1'b0}};
@@ -141,11 +142,9 @@ module ysyx_25110285_icache #(
                     if (ifu_arready && ifu_arvalid) begin
                         if (ar_hit) begin
                             state        <= S_RESP;
-                            resp_data_q  <= hit_rdata;
                             resp_rresp_q <= 2'b00;
                         end else begin
                             state         <= S_MEM_AR;
-                            req_addr_q    <= ifu_araddr;
                             bypass_q      <= !ar_cacheable;
                             burst_rresp_q <= 2'b00;
                             beat_cnt      <= {WORD_OFF_W{1'b0}};
@@ -160,13 +159,8 @@ module ysyx_25110285_icache #(
                 S_MEM_R: begin
                     if (mem_rvalid && mem_rready) begin
                         if (bypass_q) begin
-                            resp_data_q  <= mem_rdata;
-                            resp_rresp_q <= mem_rresp;
-                            state        <= S_RESP;
+                            state <= S_IDLE;
                         end else begin
-                            if (beat_cnt == req_word_off) begin
-                                resp_data_q <= mem_rdata;
-                            end
                             burst_rresp_q <= cur_rresp;
 
                             if (mem_rlast) begin
@@ -216,6 +210,6 @@ module ysyx_25110285_icache #(
     end
     `endif
 
-    wire _unused_ok = &{1'b0, ar_word_off};
+    wire _unused_ok = &{1'b0, req_word_off};
 
 endmodule

@@ -1,11 +1,12 @@
 module ysyx_25110285_clint (
     input         clk,
     input         rst,
+    input  [63:0] mtime_in,
 
     input  [31:0] araddr,
     input         arvalid,
     output        arready,
-    output reg [31:0] rdata,
+    output [31:0] rdata,
     output [1:0]  rresp,
     output        rvalid,
     input         rready,
@@ -23,33 +24,29 @@ module ysyx_25110285_clint (
 );
     wire _unused_ok = &{1'b0, araddr[31:3], araddr[1:0], awaddr, wdata, wstrb};
 
-    reg [63:0] mtime;
-    always @(posedge clk) begin
-        if (rst) mtime <= 64'b0;
-        else     mtime <= mtime + 64'd1;
-    end
-
-    // ---- 读通道 ----
+    //读通道
     reg r_pending;
+    reg r_addr_hi;
     assign arready = !rst && !r_pending;
     assign rvalid  = !rst &&  r_pending;
     assign rresp   = 2'b00; // OKAY
+    assign rdata   = r_addr_hi ? mtime_in[63:32] : mtime_in[31:0];
 
     always @(posedge clk) begin
         if (rst) begin
             r_pending <= 1'b0;
-            rdata     <= 32'b0;
+            r_addr_hi <= 1'b0;
         end else if (!r_pending) begin
             if (arvalid) begin
                 r_pending <= 1'b1;
-                rdata     <= araddr[2] ? mtime[63:32] : mtime[31:0];
+                r_addr_hi <= araddr[2];
             end
         end else if (rready) begin
             r_pending <= 1'b0;
         end
     end
 
-    // ---- 写通道（只读寄存器：空握手防误写死锁，不修改 mtime） ----
+    //写通道
     reg aw_got, w_got, b_pending;
     wire aw_fire = awvalid && awready;
     wire w_fire  = wvalid  && wready;

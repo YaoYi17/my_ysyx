@@ -52,7 +52,7 @@ module ysyx_25110285_idu(
     output reg        ls_read_en,
     output reg [2:0]  ls_type,       // 0: word, 1: half, 2: byte
 
-    output reg [11:0] csr_addr,
+    output reg [3:0]  csr_addr,
     output reg        csr_write_en,
 
     output reg        ecall_taken,
@@ -60,7 +60,7 @@ module ysyx_25110285_idu(
 
     output reg        fence_i_taken,
 
-    output reg [2:0]  csr_funct3
+    output reg        is_csrrw
 );
 
     //localparam  IF_ID_IDLE = 1'b0;
@@ -94,16 +94,19 @@ module ysyx_25110285_idu(
     end
 
     always @(posedge clk) begin
-        if(rst) begin
-            if_id_inst      <= 32'h0000_0013;
-            if_id_pc        <= 32'b0;
+        if (rst) begin
             if_id_ifu_fault <= 1'b0;
             id_pred_taken   <= 1'b0;
         end else if (pipe_en) begin
-            if_id_pc        <= ifu_pc;
-            if_id_inst      <= ifu_inst;
             if_id_ifu_fault <= ifu_fault;
             id_pred_taken   <= ifu_pred_taken;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (pipe_en) begin
+            if_id_pc   <= ifu_pc;
+            if_id_inst <= ifu_inst;
         end
     end
 
@@ -146,13 +149,13 @@ module ysyx_25110285_idu(
         ls_read_en    = 1'b0;
         ls_type       = 3'b0;
 
-        csr_addr       = 12'b0;
+        csr_addr       = `ysyx_25110285_CSR_IDX_NONE;
         csr_write_en   = 1'b0;
         
         ebreak_taken   = 1'b0;
         ecall_taken    = 1'b0;
         mret_taken     = 1'b0;
-        csr_funct3     = 3'b0;
+        is_csrrw       = 1'b0;
 
         case(opcode)
 
@@ -316,14 +319,24 @@ module ysyx_25110285_idu(
                 else if(if_id_inst == 32'h00000073) begin //ecall
                     ecall_taken  = 1'b1;
                     csr_write_en = 1'b1;
-                    csr_addr     = `ysyx_25110285_CSR_MEPC;
+                    csr_addr     = `ysyx_25110285_CSR_IDX_MEPC;
                 end
                 else if(if_id_inst == 32'h30200073) begin //mret
                     mret_taken = 1'b1;
                 end
                 else if (funct3 == `ysyx_25110285_F3_CSRRW  || funct3 == `ysyx_25110285_F3_CSRRS  || funct3 == `ysyx_25110285_F3_CSRRC || funct3 == `ysyx_25110285_F3_CSRRWI || funct3 == `ysyx_25110285_F3_CSRRSI || funct3 == `ysyx_25110285_F3_CSRRCI) begin
-                    csr_addr     = if_id_inst[31:20];
-                    csr_funct3   = funct3;
+                    case (if_id_inst[31:20])
+                        `ysyx_25110285_CSR_MCYCLE:    csr_addr = `ysyx_25110285_CSR_IDX_MCYCLE;
+                        `ysyx_25110285_CSR_MCYCLEH:   csr_addr = `ysyx_25110285_CSR_IDX_MCYCLEH;
+                        `ysyx_25110285_CSR_MVENDORID: csr_addr = `ysyx_25110285_CSR_IDX_MVENDORID;
+                        `ysyx_25110285_CSR_MARCHID:   csr_addr = `ysyx_25110285_CSR_IDX_MARCHID;
+                        `ysyx_25110285_CSR_MTVEC:     csr_addr = `ysyx_25110285_CSR_IDX_MTVEC;
+                        `ysyx_25110285_CSR_MEPC:      csr_addr = `ysyx_25110285_CSR_IDX_MEPC;
+                        `ysyx_25110285_CSR_MCAUSE:    csr_addr = `ysyx_25110285_CSR_IDX_MCAUSE;
+                        `ysyx_25110285_CSR_MSTATUS:   csr_addr = `ysyx_25110285_CSR_IDX_MSTATUS;
+                        default:                      csr_addr = `ysyx_25110285_CSR_IDX_NONE;
+                    endcase
+                    is_csrrw     = (funct3 == `ysyx_25110285_F3_CSRRW);
                     csr_write_en = (funct3 == `ysyx_25110285_F3_CSRRW) || (funct3 == `ysyx_25110285_F3_CSRRWI) || (if_id_inst[19:15] != 5'b0);
                     reg_write_en = 1'b1;
                     //alu_in1      = rs1_data;
