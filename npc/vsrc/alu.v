@@ -8,7 +8,6 @@ module ysyx_25110285_alu(
     //output         alu_zero
 );
 
-    // 1. 共享 1 个 32 位加减法器实现 ADD / SUB / SLT / SLTU
     wire is_sub = (alu_op == `ysyx_25110285_ALU_OP_SUB)  ||
                   (alu_op == `ysyx_25110285_ALU_OP_SLT)  ||
                   (alu_op == `ysyx_25110285_ALU_OP_SLTU);
@@ -18,7 +17,6 @@ module ysyx_25110285_alu(
     wire        sltu_res = !add_full[32];
     wire        slt_res  = (alu_in1[31] != alu_in2[31]) ? alu_in1[31] : add_res[31];
 
-    // 2. 共享 1 个 32 位桶形右移器实现 SLL / SRL / SRA（左移通过零面积位翻转复用）
     wire is_sll = (alu_op == `ysyx_25110285_ALU_OP_SLL);
     wire is_sra = (alu_op == `ysyx_25110285_ALU_OP_SRA);
 

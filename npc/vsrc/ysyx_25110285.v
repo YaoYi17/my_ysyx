@@ -226,15 +226,14 @@ module ysyx_25110285(
                                ls_ecall_taken ? 4'd11 :
                                load_fault     ? 4'd5  : 4'd7;
 
-    wire [31:0] ls_pc_plus4    = ls_pc + 4;
     wire [31:0] ls_target      = ls_alu_res & 32'hfffffffe;
-    wire [31:0] ls_next_pc     = ls_exc_taken  ? csr_mtvec  :
-                                 ls_mret_taken ? csr_mepc   :
-                                 ls_pc_src     ? ls_target  :
-                                                 ls_pc_plus4;
-    wire [31:0] ls_redirect_pc = ls_exc_taken  ? csr_mtvec  :
-                                 ls_mret_taken ? csr_mepc   :
-                                                 ls_pc_plus4;
+    wire [31:0] ls_next_pc     = ls_exc_taken  ? csr_mtvec      :
+                                 ls_mret_taken ? csr_mepc       :
+                                 ls_pc_src     ? ls_target      :
+                                                 (ls_pc + 32'd4);
+    wire [31:0] ls_redirect_pc = ls_exc_taken  ? csr_mtvec      :
+                                 ls_mret_taken ? csr_mepc       :
+                                                 ls_csr_rdata;
 
     wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
     wire        ex_fire        = ex_to_ls_valid && ex_to_ls_ready;
@@ -246,10 +245,10 @@ module ysyx_25110285(
     wire        flush          = ls_flush || ex_flush;
     wire [31:0] redirect_pc    = ls_flush ? ls_redirect_pc : ex_real_nextpc;
 
-        // ---- 前递数据选择（CSR 指令由 csr_hazard 停顿至 WB 后前递，无需 EX/LS CSR 前递分支）
+        //前递数据选择
     wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC) ? ex_pc_plus4 : ex_alu_res;
 
-    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_pc_plus4 : ls_alu_res;
+    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_csr_rdata : ls_alu_res;
 
     wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
                               fwd_ls_rs1 ? ls_fwd_data   :
@@ -521,7 +520,7 @@ module ysyx_25110285(
     .bready (clint_bready)
     );
 
-    // ---- 指令获取 (IFU) ----
+    //取指
     ysyx_25110285_ifu ysyx_25110285_ifu(
         .clk            (clock),
         .rst            (reset),
@@ -556,7 +555,7 @@ module ysyx_25110285(
         .redirect_pc    (redirect_pc)
     );
 
-    // ---- 译码 (IDU) ----
+    //译码
     ysyx_25110285_idu ysyx_25110285_idu(
         .rst            (reset),
         .clk            (clock),
@@ -606,7 +605,7 @@ module ysyx_25110285(
     );
 
 
-    // ---- 执行 (EXU) ----
+    //执行
     ysyx_25110285_exu ysyx_25110285_exu(
         .clk              (clock),
         .rst              (reset),
@@ -678,7 +677,7 @@ module ysyx_25110285(
         .ex_fence_i_taken (ex_fence_i_taken)
     );
 
-    // ---- 访存 (LSU) ----
+    //访存
     ysyx_25110285_lsu ysyx_25110285_lsu(
         .clk               (clock),
         .rst               (reset),
@@ -691,6 +690,7 @@ module ysyx_25110285(
         .ls_valid         (ls_valid),
 
         .in_pc             (ex_pc),
+        .in_pc_plus4       (ex_pc_plus4),
         .in_inst           (ex_inst),
         .in_ifu_fault      (ex_ifu_fault),
         .in_alu_res        (ex_alu_res),
@@ -757,7 +757,7 @@ module ysyx_25110285(
         .awsize            (lsu_awsize)
     );
 
-    // ---- 写回 (WBU，内部含 LS/WB 寄存器) ----
+    //写回
     ysyx_25110285_wbu ysyx_25110285_wbu(
         .clk             (clock),
         .rst             (reset),
@@ -769,12 +769,11 @@ module ysyx_25110285(
         .in_pc           (ls_pc),
         .in_inst         (ls_inst),
         .in_next_pc      (ls_next_pc),
-        .in_pc_plus4     (ls_pc_plus4),
 
         .in_wb_src       (ls_wb_src),
         .in_alu_res      (ls_alu_res),
-        .in_ls_rdata    (ls_rdata),
-        .in_csr_rdata    (ls_csr_rdata),
+        .in_ls_rdata     (ls_rdata),
+        .in_extra_data   (ls_csr_rdata),
         .in_rd_addr      (ls_rd_addr),
         .in_reg_write_en (ls_reg_write_en && !ls_exc_taken),
 
@@ -793,7 +792,7 @@ module ysyx_25110285(
         .wb_is_mmio      (wb_is_mmio)
     );
 
-    // ---- CSR（读口在 EX，写口前移至 LS 提交点 ls_fire，省去 WBU 冗余 CSR 寄存器）----
+    //CSR
     ysyx_25110285_csr ysyx_25110285_csr(
         .clk          (clock),
         .rst          (reset),

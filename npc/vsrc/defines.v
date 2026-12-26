@@ -102,10 +102,6 @@
 
 `define ysyx_25110285_F3_CSRRW   3'b001 
 `define ysyx_25110285_F3_CSRRS   3'b010
-`define ysyx_25110285_F3_CSRRC   3'b011
-`define ysyx_25110285_F3_CSRRWI  3'b101
-`define ysyx_25110285_F3_CSRRSI  3'b110
-`define ysyx_25110285_F3_CSRRCI  3'b111
 
 `define ysyx_25110285_CSR_MCYCLE  12'hB00
 `define ysyx_25110285_CSR_MCYCLEH 12'hB80
@@ -117,9 +113,6 @@
 `define ysyx_25110285_CSR_MEPC    12'h341
 `define ysyx_25110285_CSR_MCAUSE  12'h342
 `define ysyx_25110285_CSR_MSTATUS 12'h300
-
-`define ysyx_25110285_CSR_MIE 12'h304
-`define ysyx_25110285_CSR_MIP 12'h344
 
 `define ysyx_25110285_CSR_IDX_NONE      4'd0
 `define ysyx_25110285_CSR_IDX_MCYCLE    4'd1

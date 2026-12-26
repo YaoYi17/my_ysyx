@@ -109,7 +109,7 @@ module ysyx_25110285_icache #(
     wire [1:0] cur_rresp    = (burst_rresp_q != 2'b00) ? burst_rresp_q : mem_rresp;
     wire       bypass_r_pass = (state == S_MEM_R) && bypass_q;
 
-    // 对外 AXI 通道输出（Bypass 直接透传 mem_r*，省去 resp_data_q 并减少 1 拍延迟）
+    // 对外 AXI 通道输出
     assign ifu_arready = (!rst) && (state == S_IDLE);
     assign ifu_rvalid  = (!rst) && ((state == S_RESP) || (bypass_r_pass && mem_rvalid));
     assign ifu_rresp   = bypass_r_pass ? mem_rresp : resp_rresp_q;
@@ -122,7 +122,6 @@ module ysyx_25110285_icache #(
     assign mem_arvalid = (!rst) && (state == S_MEM_AR);
     assign mem_rready  = (!rst) && (state == S_MEM_R) && (bypass_q ? ifu_rready : 1'b1);
 
-    // 仅在 AR 握手时锁存请求地址（无复位以支持时钟门控）
     always @(posedge clk) begin
         if (ifu_arready && ifu_arvalid) begin
             req_addr_q <= ifu_araddr;

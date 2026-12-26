@@ -12,12 +12,11 @@ module ysyx_25110285_wbu(
     input  [31:0] in_pc,
     input  [31:0] in_inst,
     input  [31:0] in_next_pc,
-    input  [31:0] in_pc_plus4,
 
     input  [1:0]  in_wb_src,
     input  [31:0] in_alu_res,
     input  [31:0] in_ls_rdata,
-    input  [31:0] in_csr_rdata,
+    input  [31:0] in_extra_data,
     input  [3:0]  in_rd_addr,
     input         in_reg_write_en,
 
@@ -47,10 +46,8 @@ module ysyx_25110285_wbu(
     always @(*) begin
         case (in_wb_src)
             `ysyx_25110285_WB_ALU: in_wb_data = in_alu_res;
-            `ysyx_25110285_WB_PC : in_wb_data = in_pc_plus4;
             `ysyx_25110285_WB_MEM: in_wb_data = in_ls_rdata;
-            `ysyx_25110285_WB_CSR: in_wb_data = in_csr_rdata;
-            default: in_wb_data = in_alu_res;
+            default:               in_wb_data = in_extra_data; // WB_PC (pc+4) 与 WB_CSR 共用
         endcase
     end
 
@@ -74,7 +71,6 @@ module ysyx_25110285_wbu(
         end
     end
 
-    // 数据通路寄存器受 wb_valid_r 门控保护，无复位以便时钟门控 (CLKGATE)
     always @(posedge clk) begin
         if (pipe_en) begin
             wb_pc         <= in_pc;

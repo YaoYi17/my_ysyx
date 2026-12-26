@@ -103,7 +103,6 @@ module ysyx_25110285_idu(
         end
     end
 
-    // 数据通路寄存器受 id_valid_r 门控保护，无复位以便 Yosys 综合出时钟门控 (CLKGATE)
     always @(posedge clk) begin
         if (pipe_en) begin
             if_id_pc   <= ifu_pc;
@@ -325,7 +324,7 @@ module ysyx_25110285_idu(
                 else if(if_id_inst == 32'h30200073) begin //mret
                     mret_taken = 1'b1;
                 end
-                else if (funct3 == `ysyx_25110285_F3_CSRRW  || funct3 == `ysyx_25110285_F3_CSRRS  || funct3 == `ysyx_25110285_F3_CSRRC || funct3 == `ysyx_25110285_F3_CSRRWI || funct3 == `ysyx_25110285_F3_CSRRSI || funct3 == `ysyx_25110285_F3_CSRRCI) begin
+                else if (funct3 == `ysyx_25110285_F3_CSRRW || funct3 == `ysyx_25110285_F3_CSRRS) begin
                     case (if_id_inst[31:20])
                         `ysyx_25110285_CSR_MCYCLE:    csr_addr = `ysyx_25110285_CSR_IDX_MCYCLE;
                         `ysyx_25110285_CSR_MCYCLEH:   csr_addr = `ysyx_25110285_CSR_IDX_MCYCLEH;
@@ -338,9 +337,8 @@ module ysyx_25110285_idu(
                         default:                      csr_addr = `ysyx_25110285_CSR_IDX_NONE;
                     endcase
                     is_csrrw     = (funct3 == `ysyx_25110285_F3_CSRRW);
-                    csr_write_en = (funct3 == `ysyx_25110285_F3_CSRRW) || (funct3 == `ysyx_25110285_F3_CSRRWI) || (if_id_inst[19:15] != 5'b0);
+                    csr_write_en = (funct3 == `ysyx_25110285_F3_CSRRW) || (if_id_inst[19:15] != 5'b0);
                     reg_write_en = 1'b1;
-                    //alu_in1      = rs1_data;
                     alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                     rs1_used     = 1'b1;
                     alu_op       = `ysyx_25110285_ALU_OP_OR;

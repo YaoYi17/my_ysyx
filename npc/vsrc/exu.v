@@ -143,7 +143,6 @@ module ysyx_25110285_exu(
         end
     end
 
-    // 数据通路与译码载荷寄存器受 ex_valid_r 门控保护，无复位以便时钟门控 (CLKGATE)
     always @(posedge clk) begin
         if (pipe_en) begin
             ex_pc              <= in_pc;

@@ -15,6 +15,7 @@ module ysyx_25110285_lsu(
 
     // ---- 来自 EXU ----
     input  [31:0] in_pc,
+    input  [31:0] in_pc_plus4,
     input  [31:0] in_inst,
     input         in_ifu_fault,
     input  [31:0] in_alu_res,
@@ -145,13 +146,14 @@ module ysyx_25110285_lsu(
         end
     end
 
-    // 数据通路寄存器受 ls_valid_r 门控保护，无复位以便时钟门控 (CLKGATE)
     always @(posedge clk) begin
         if (pipe_en) begin
             ls_pc           <= in_pc;
             ls_inst         <= in_inst;
             ls_alu_res      <= in_alu_res;
-            ls_extra_data_r <= (in_wb_src == `ysyx_25110285_WB_CSR) ? in_csr_rdata : in_rs2_data;
+            ls_extra_data_r <= (in_wb_src == `ysyx_25110285_WB_CSR) ? in_csr_rdata :
+                               in_ls_write_en                      ? in_rs2_data  :
+                                                                     in_pc_plus4;
             ls_rd_addr      <= in_rd_addr;
             ls_type_r       <= in_ls_type;
             ls_csr_addr     <= in_csr_addr;
