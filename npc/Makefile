@@ -2,7 +2,8 @@ SIM_ENV ?= soc
 INC_PATH = $(abspath ./csrc/include)
 VSRC_PATH = $(abspath ./vsrc)
 SOC_HOME = $(abspath ../ysyxSoC)
-NPC_VSRC = $(filter-out %/sram.v %/uart.v %/axi_err_slave.v, $(shell find $(VSRC_PATH) -name "*.v"))
+NPC_HDRS = $(VSRC_PATH)/defines.v $(VSRC_PATH)/dpi.vh
+NPC_VSRC = $(sort $(filter-out %/defines.v %/sram.v %/uart.v %/axi_err_slave.v, $(shell find $(VSRC_PATH) -name "*.v")))
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
 BUILD_DIR = $(abspath ./build)
@@ -46,8 +47,8 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 VERILATOR = verilator
 
 ICACHE_OFFSET_WIDTH ?= 4
-ICACHE_INDEX_WIDTH  ?= 4
-ICACHE_VFLAGS = -DICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -DICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
+ICACHE_INDEX_WIDTH  ?= 3
+ICACHE_VFLAGS = -Dysyx_25110285_ICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -Dysyx_25110285_ICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
 
 # Capstone 为可选依赖：CI 容器可能没有安装 libcapstone-dev
 HAS_CAPSTONE ?= $(shell test -f /usr/include/capstone/capstone.h && echo 1 || echo 0)
@@ -101,9 +102,16 @@ all:sim
 #@echo "Write this Makefile by your self."
 
 verilog: $(TARGET_V)
-$(TARGET_V): $(VSRC_PATH)/ysyx_25110285.v
+$(TARGET_V): $(NPC_HDRS) $(NPC_VSRC)
 	@mkdir -p $(BUILD_DIR)
-	cp $< $@
+	{ \
+		cat $(VSRC_PATH)/defines.v; echo ""; \
+		cat $(VSRC_PATH)/dpi.vh; echo ""; \
+		for f in $(NPC_VSRC); do \
+			sed '/^[[:space:]]*`include[[:space:]]*"/d' "$$f"; \
+			echo ""; \
+		done; \
+	} > $@
 
 IVERILOG_HEX     = $(BUILD_DIR)/prog.hex
 IVERILOG_RTL_VVP = $(BUILD_DIR)/sim_rtl.vvp
@@ -129,7 +137,7 @@ sim-iverilog-netlist:
 		$(abspath ./sim/npc_sim_top_netlist.v) $(NETLIST) $(CELLS)
 	vvp $(IVERILOG_NET_VVP) +HEX=$(IVERILOG_HEX)
 
-sim:$(VERILOG_SOURCES) $(SOURCES) $(SIM_DEPS)
+sim:$(VERILOG_SOURCES) $(NPC_HDRS) $(SOURCES) $(SIM_DEPS)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "+ BUILD obj_dir/V$(TOPNAME)" 
 	@$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)
