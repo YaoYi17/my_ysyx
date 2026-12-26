@@ -2218,14 +2218,21 @@ module ysyx_25110285_wbu(
 );
 
     reg        wb_valid_r;
-    reg [1:0]  wb_src_r;
-    reg [31:0] wb_pc_plus4_r;
-    reg [31:0] wb_ls_rdata_r;
-    reg [31:0] wb_csr_rdata_r;
+    reg [31:0] in_wb_data;
 
     assign in_ready  = !rst;          // ready_go=1 && out_ready=1
     assign out_valid = wb_valid_r;
     wire   pipe_en   = in_valid && in_ready;
+
+    always @(*) begin
+        case (in_wb_src)
+            `ysyx_25110285_WB_ALU: in_wb_data = in_alu_res;
+            `ysyx_25110285_WB_PC : in_wb_data = in_pc_plus4;
+            `ysyx_25110285_WB_MEM: in_wb_data = in_ls_rdata;
+            `ysyx_25110285_WB_CSR: in_wb_data = in_csr_rdata;
+            default: in_wb_data = in_alu_res;
+        endcase
+    end
 
     always @(posedge clk) begin
         if (rst) begin
@@ -2240,12 +2247,9 @@ module ysyx_25110285_wbu(
             wb_pc           <= 32'b0;
             wb_inst         <= 32'h0000_0013;
             wb_next_pc      <= `ysyx_25110285_RESET_PC;
-            wb_pc_plus4_r   <= 32'b0;
 
-            wb_src_r        <= `ysyx_25110285_WB_ALU;
             wb_alu_res      <= 32'b0;
-            wb_ls_rdata_r  <= 32'b0;
-            wb_csr_rdata_r  <= 32'b0;
+            final_wb_data   <= 32'b0;
             wb_rd_addr      <= 4'b0;
             wb_reg_write_en <= 1'b0;
 
@@ -2261,12 +2265,9 @@ module ysyx_25110285_wbu(
             wb_pc           <= in_pc;
             wb_inst         <= in_inst;
             wb_next_pc      <= in_next_pc;
-            wb_pc_plus4_r   <= in_pc_plus4;
 
-            wb_src_r        <= in_wb_src;
             wb_alu_res      <= in_alu_res;
-            wb_ls_rdata_r  <= in_ls_rdata;
-            wb_csr_rdata_r  <= in_csr_rdata;
+            final_wb_data   <= in_wb_data;
             wb_rd_addr      <= in_rd_addr;
             wb_reg_write_en <= in_reg_write_en;
 
@@ -2279,16 +2280,6 @@ module ysyx_25110285_wbu(
             wb_ebreak_taken <= in_ebreak_taken;
             wb_is_mmio      <= in_is_mmio;
         end
-    end
-
-    always @(*) begin
-        case (wb_src_r)
-            `ysyx_25110285_WB_ALU: final_wb_data = wb_alu_res;
-            `ysyx_25110285_WB_PC : final_wb_data = wb_pc_plus4_r;
-            `ysyx_25110285_WB_MEM: final_wb_data = wb_ls_rdata_r;
-            `ysyx_25110285_WB_CSR: final_wb_data = wb_csr_rdata_r;
-            default: final_wb_data = wb_alu_res;
-        endcase
     end
     
 endmodule
