@@ -5,13 +5,17 @@
 !*.mk
 !*.[cSh]
 !*.v
+!*.vh
+!*.sv
+!*.nxdc
 !*.cc
 !*.cpp
 !.gitignore
 !README.md
 build/
 obj_dir/
-obj_dir_npc
+obj_dir_npc/
+vsrc_old/
 tools/cachesim/cachesim
 tools/branchsim/branchsim
 

@@ -28,7 +28,7 @@ module ysyx_25110285_lsu(
     input         in_ls_read_en,
     input  [2:0]  in_ls_type,
 
-    input  [11:0] in_csr_addr,
+    input  [3:0]  in_csr_addr,
     input         in_csr_write_en,
     input  [31:0] in_csr_rdata,
 
@@ -52,9 +52,9 @@ module ysyx_25110285_lsu(
     output            ls_store_fault,
     output            ls_is_mmio,
 
-    output reg [11:0] ls_csr_addr,
+    output reg [3:0]  ls_csr_addr,
     output reg        ls_csr_write_en,
-    output reg [31:0] ls_csr_rdata,
+    output     [31:0] ls_csr_rdata,
 
     output reg        ls_ebreak_taken,
     output reg        ls_ecall_taken,
@@ -88,9 +88,9 @@ module ysyx_25110285_lsu(
     output [2:0]  awsize
 );
 
-    // EX/LS 流水级寄存器 
+    // EX/LS 流水级寄存器
     reg        ls_valid_r;
-    reg [31:0] ls_rs2_data_r;
+    reg [31:0] ls_extra_data_r;
     reg        ls_we_r;
     reg        ls_re_r;
     reg [2:0]  ls_type_r;
@@ -113,46 +113,30 @@ module ysyx_25110285_lsu(
 
     always @(posedge clk) begin
         if (rst) begin
-            ls_pc            <= 32'b0;
-            ls_inst          <= 32'h0000_0013;
             ls_ifu_fault     <= 1'b0;
-            ls_alu_res       <= 32'b0;
-            ls_rs2_data_r    <= 32'b0;
-            ls_rd_addr       <= 4'b0;
             ls_pc_src        <= 1'b0;
 
             ls_reg_write_en  <= 1'b0;
             ls_wb_src        <= `ysyx_25110285_WB_ALU;
             ls_we_r          <= 1'b0;
             ls_re_r          <= 1'b0;
-            ls_type_r        <= 3'b0;
 
-            ls_csr_addr      <= 12'b0;
             ls_csr_write_en  <= 1'b0;
-            ls_csr_rdata     <= 32'b0;
 
             ls_ebreak_taken  <= 1'b0;
             ls_ecall_taken   <= 1'b0;
             ls_mret_taken    <= 1'b0;
             ls_fence_i_taken <= 1'b0;
         end else if (pipe_en) begin
-            ls_pc            <= in_pc;
-            ls_inst          <= in_inst;
             ls_ifu_fault     <= in_ifu_fault;
-            ls_alu_res       <= in_alu_res;
-            ls_rs2_data_r    <= in_rs2_data;
-            ls_rd_addr       <= in_rd_addr;
             ls_pc_src        <= in_pc_src;
 
             ls_reg_write_en  <= in_reg_write_en;
             ls_wb_src        <= in_wb_src;
             ls_we_r          <= in_ls_write_en;
             ls_re_r          <= in_ls_read_en;
-            ls_type_r        <= in_ls_type;
 
-            ls_csr_addr      <= in_csr_addr;
             ls_csr_write_en  <= in_csr_write_en;
-            ls_csr_rdata     <= in_csr_rdata;
 
             ls_ebreak_taken  <= in_ebreak_taken;
             ls_ecall_taken   <= in_ecall_taken;
@@ -161,9 +145,23 @@ module ysyx_25110285_lsu(
         end
     end
 
+    // 数据通路寄存器受 ls_valid_r 门控保护，无复位以便时钟门控 (CLKGATE)
+    always @(posedge clk) begin
+        if (pipe_en) begin
+            ls_pc           <= in_pc;
+            ls_inst         <= in_inst;
+            ls_alu_res      <= in_alu_res;
+            ls_extra_data_r <= (in_wb_src == `ysyx_25110285_WB_CSR) ? in_csr_rdata : in_rs2_data;
+            ls_rd_addr      <= in_rd_addr;
+            ls_type_r       <= in_ls_type;
+            ls_csr_addr     <= in_csr_addr;
+        end
+    end
+
 
     wire [31:0] addr       = ls_alu_res;
-    wire [31:0] wdata_in   = ls_rs2_data_r;
+    wire [31:0] wdata_in   = ls_extra_data_r;
+    assign      ls_csr_rdata = ls_extra_data_r;
     wire [2:0]  ls_type   = ls_type_r;
     wire        ls_we     = ls_we_r;
     wire        ls_re     = ls_re_r;

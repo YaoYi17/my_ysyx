@@ -101,9 +101,9 @@ module ysyx_25110285(
     wire        id_ls_we, id_ls_re;
     wire [2:0]  id_ls_type;
 
-    wire [11:0] id_csr_addr;
+    wire [3:0]  id_csr_addr;
     wire        id_csr_write_en;
-    wire [2:0]  id_csr_funct3;
+    wire        id_is_csrrw;
 
     wire        id_ebreak_taken;
     wire        id_ecall_taken;
@@ -127,7 +127,7 @@ module ysyx_25110285(
     wire        ex_ls_we, ex_ls_re;
     wire [2:0]  ex_ls_type;
 
-    wire [11:0] ex_csr_addr;
+    wire [3:0]  ex_csr_addr;
     wire        ex_csr_write_en;
 
     wire        ex_ebreak_taken;
@@ -155,7 +155,7 @@ module ysyx_25110285(
     wire        load_fault, store_fault;
     wire        ls_is_mmio;
 
-    wire [11:0] ls_csr_addr;
+    wire [3:0]  ls_csr_addr;
     wire        ls_csr_write_en;
     wire [31:0] ls_csr_rdata;
 
@@ -169,23 +169,17 @@ module ysyx_25110285(
     wire [31:0] wb_pc;
     wire [31:0] wb_inst;
     wire [31:0] wb_next_pc;
-    wire [31:0] wb_alu_res;
     wire [3:0]  wb_rd_addr;
     wire        wb_reg_write_en;
     wire [31:0] final_wb_data;
 
-    wire [11:0] wb_csr_addr;
-    wire        wb_csr_write_en;
-    wire        wb_exc_taken;
-    wire [31:0] wb_exc_cause;
-    wire        wb_mret_taken;
     wire        wb_ebreak_taken;
     wire        wb_is_mmio;
 
     //ID 级数据前递 & 冒险 Stall 检测
     wire ex_writes_rd = ex_to_ls_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
-    wire wb_writes_rd = wb_valid       && wb_reg_write_en && !wb_exc_taken && (wb_rd_addr != 4'b0);
+    wire wb_writes_rd = wb_valid       && wb_reg_write_en && (wb_rd_addr != 4'b0);
 
     wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `ysyx_25110285_WB_MEM);
     wire ls_is_load   = ls_valid       && (ls_wb_src == `ysyx_25110285_WB_MEM);
@@ -206,9 +200,8 @@ module ysyx_25110285(
                         ((id_rs1_used && !fwd_ex_rs1 && (id_rs1_addr == ls_rd_addr)) ||
                          (id_rs2_used && !fwd_ex_rs2 && (id_rs2_addr == ls_rd_addr)));
 
-    wire csr_hazard   = (ex_to_ls_valid && (ex_csr_write_en || ex_mret_taken)) ||
-                        (ls_valid       && (ls_csr_write_en || ls_mret_taken)) ||
-                        (wb_valid       && (wb_csr_write_en || wb_mret_taken || wb_exc_taken));
+    wire csr_hazard   = (ex_to_ls_valid && (ex_csr_write_en || ex_mret_taken || (ex_wb_src == `ysyx_25110285_WB_CSR))) ||
+                        (ls_valid       && (ls_csr_write_en || ls_mret_taken || (ls_wb_src == `ysyx_25110285_WB_CSR)));
 
     wire id_hazard_stall = raw_ex_load || raw_ls_load || csr_hazard;
 
@@ -224,19 +217,23 @@ module ysyx_25110285(
 
     wire [31:0] csr_rdata;
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
+    wire [63:0] csr_mcycle;
 
     //LS 级统一异常 & 跳转 & Flush 逻辑
     wire        ls_fire      = ls_to_wb_valid && ls_to_wb_ready;
     wire        ls_exc_taken = ls_ifu_fault || load_fault || store_fault || ls_ecall_taken;
-    wire [31:0] ls_exc_cause = ls_ifu_fault   ? 32'd1  :
-                                ls_ecall_taken ? 32'd11 :
-                                load_fault      ? 32'd5  : 32'd7;
+    wire [3:0]  ls_exc_cause = ls_ifu_fault   ? 4'd1  :
+                               ls_ecall_taken ? 4'd11 :
+                               load_fault     ? 4'd5  : 4'd7;
 
-    wire [31:0] ls_pc_plus4  = ls_pc + 4;
-    wire [31:0] ls_target    = ls_alu_res & 32'hfffffffe;
-    wire [31:0] ls_next_pc   = ls_exc_taken  ? csr_mtvec  :
-                                ls_mret_taken ? csr_mepc   :
-                                ls_pc_src     ? ls_target :
+    wire [31:0] ls_pc_plus4    = ls_pc + 4;
+    wire [31:0] ls_target      = ls_alu_res & 32'hfffffffe;
+    wire [31:0] ls_next_pc     = ls_exc_taken  ? csr_mtvec  :
+                                 ls_mret_taken ? csr_mepc   :
+                                 ls_pc_src     ? ls_target  :
+                                                 ls_pc_plus4;
+    wire [31:0] ls_redirect_pc = ls_exc_taken  ? csr_mtvec  :
+                                 ls_mret_taken ? csr_mepc   :
                                                  ls_pc_plus4;
 
     wire        ls_flush       = ls_fire && (ls_exc_taken || ls_mret_taken || ls_fence_i_taken || ls_ebreak_taken);
@@ -247,16 +244,12 @@ module ysyx_25110285(
     wire        ex_mispred     = (ex_pred_taken != ex_pc_src);
     wire        ex_flush       = ex_fire && !ls_flush && ex_mispred;
     wire        flush          = ls_flush || ex_flush;
-    wire [31:0] redirect_pc    = ls_flush ? ls_next_pc : ex_real_nextpc;
+    wire [31:0] redirect_pc    = ls_flush ? ls_redirect_pc : ex_real_nextpc;
 
-        // ---- 前递数据选择
-    wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC)  ? (ex_pc + 32'd4) :
-                              (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
-                                                       ex_alu_res;
+        // ---- 前递数据选择（CSR 指令由 csr_hazard 停顿至 WB 后前递，无需 EX/LS CSR 前递分支）
+    wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC) ? ex_pc_plus4 : ex_alu_res;
 
-    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC)  ? ls_pc_plus4 :
-                              (ls_wb_src == `ysyx_25110285_WB_CSR) ? ls_csr_rdata :
-                                                       ls_alu_res;
+    wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_pc_plus4 : ls_alu_res;
 
     wire [31:0] id_rs1_fwd  = fwd_ex_rs1 ? ex_fwd_data   :
                               fwd_ls_rs1 ? ls_fwd_data   :
@@ -508,6 +501,7 @@ module ysyx_25110285(
     ysyx_25110285_clint ysyx_25110285_clint (
     .clk(clock),
     .rst(reset),
+    .mtime_in(csr_mcycle),
     .araddr(clint_araddr),
     .arvalid(clint_arvalid), 
     .arready(clint_arready),
@@ -604,7 +598,7 @@ module ysyx_25110285(
         .ls_type       (id_ls_type),
         .csr_addr       (id_csr_addr),
         .csr_write_en   (id_csr_write_en),
-        .csr_funct3     (id_csr_funct3),
+        .is_csrrw       (id_is_csrrw),
         .ebreak_taken   (id_ebreak_taken),
         .ecall_taken    (id_ecall_taken),
         .mret_taken     (id_mret_taken),
@@ -652,7 +646,7 @@ module ysyx_25110285(
 
         .in_csr_addr      (id_csr_addr),
         .in_csr_write_en  (id_csr_write_en),
-        .in_csr_funct3    (id_csr_funct3),
+        .in_is_csrrw      (id_is_csrrw),
 
         .in_ebreak_taken  (id_ebreak_taken),
         .in_ecall_taken   (id_ecall_taken),
@@ -782,13 +776,7 @@ module ysyx_25110285(
         .in_ls_rdata    (ls_rdata),
         .in_csr_rdata    (ls_csr_rdata),
         .in_rd_addr      (ls_rd_addr),
-        .in_reg_write_en (ls_reg_write_en),
-
-        .in_csr_addr     (ls_csr_addr),
-        .in_csr_write_en (ls_csr_write_en),
-        .in_exc_taken    (ls_exc_taken),
-        .in_exc_cause    (ls_exc_cause),
-        .in_mret_taken   (ls_mret_taken),
+        .in_reg_write_en (ls_reg_write_en && !ls_exc_taken),
 
         .in_ebreak_taken (ls_ebreak_taken),
         .in_is_mmio      (ls_is_mmio),
@@ -797,39 +785,33 @@ module ysyx_25110285(
         .wb_inst         (wb_inst),
         .wb_next_pc      (wb_next_pc),
 
-        .wb_alu_res      (wb_alu_res),
         .wb_rd_addr      (wb_rd_addr),
         .wb_reg_write_en (wb_reg_write_en),
         .final_wb_data   (final_wb_data),
-
-        .wb_csr_addr     (wb_csr_addr),
-        .wb_csr_write_en (wb_csr_write_en),
-        .wb_exc_taken    (wb_exc_taken),
-        .wb_exc_cause    (wb_exc_cause),
-        .wb_mret_taken   (wb_mret_taken),
 
         .wb_ebreak_taken (wb_ebreak_taken),
         .wb_is_mmio      (wb_is_mmio)
     );
 
-    // ---- CSR（读口在 EX，写口在 WB）----
+    // ---- CSR（读口在 EX，写口前移至 LS 提交点 ls_fire，省去 WBU 冗余 CSR 寄存器）----
     ysyx_25110285_csr ysyx_25110285_csr(
         .clk          (clock),
         .rst          (reset),
         .csr_raddr    (ex_csr_addr),
-        .csr_waddr    (wb_csr_addr),
-        .csr_write_en (wb_csr_write_en),
-        .exc_taken    (wb_exc_taken),
-        .exc_cause    (wb_exc_cause),
-        .mret_taken   (wb_mret_taken),
-        .pc           (wb_pc),
-        .alu_res      (wb_alu_res),
-        .inst_valid   (inst_done),
+        .csr_waddr    (ls_csr_addr),
+        .csr_write_en (ls_csr_write_en),
+        .exc_taken    (ls_exc_taken),
+        .exc_cause    (ls_exc_cause),
+        .mret_taken   (ls_mret_taken),
+        .pc           (ls_pc),
+        .alu_res      (ls_alu_res),
+        .inst_valid   (ls_fire),
         .csr_rdata    (csr_rdata),
         .csr_mtvec    (csr_mtvec),
         .csr_mepc     (csr_mepc),
         .csr_mcause   (csr_mcause),
-        .csr_mstatus  (csr_mstatus)
+        .csr_mstatus  (csr_mstatus),
+        .csr_mcycle   (csr_mcycle)
     );
 
     // ---- 寄存器堆（读口在 ID，写口在 WB）----
@@ -838,7 +820,7 @@ module ysyx_25110285(
         .rst        (reset),
         .wdata      (final_wb_data),
         .waddr      (wb_rd_addr),
-        .wen        (wb_reg_write_en && !wb_exc_taken),
+        .wen        (wb_reg_write_en),
         .raddr1     (id_rs1_addr),
         .raddr2     (id_rs2_addr),
         .inst_valid (inst_done),
@@ -983,7 +965,7 @@ wire _unused_ok = &{1'b0, io_interrupt, io_master_bid, io_master_rlast, io_maste
                     io_slave_wstrb, io_slave_wlast, io_slave_bready, io_slave_arvalid,
                     io_slave_araddr, io_slave_arid, io_slave_arlen, io_slave_arsize,
                     io_slave_arburst, io_slave_rready,
-                    ex_is_branch, ex_is_jal, ex_is_jalr, wb_inst, wb_next_pc, wb_ebreak_taken,
+                    ex_is_branch, ex_is_jal, ex_is_jalr, wb_pc, wb_inst, wb_next_pc, wb_ebreak_taken,
                     wb_is_mmio, ifu_arsize, csr_mcause, csr_mstatus, lsu_rlast};
     
 endmodule

@@ -12,7 +12,7 @@
 `endif
 
 `ifndef ysyx_25110285_ICACHE_INDEX_WIDTH
-`define ysyx_25110285_ICACHE_INDEX_WIDTH 3
+`define ysyx_25110285_ICACHE_INDEX_WIDTH 1
 `endif
 
 `define ysyx_25110285_MEM_TYPE_WORD 3'b000
@@ -120,6 +120,16 @@
 
 `define ysyx_25110285_CSR_MIE 12'h304
 `define ysyx_25110285_CSR_MIP 12'h344
+
+`define ysyx_25110285_CSR_IDX_NONE      4'd0
+`define ysyx_25110285_CSR_IDX_MCYCLE    4'd1
+`define ysyx_25110285_CSR_IDX_MCYCLEH   4'd2
+`define ysyx_25110285_CSR_IDX_MVENDORID 4'd3
+`define ysyx_25110285_CSR_IDX_MARCHID   4'd4
+`define ysyx_25110285_CSR_IDX_MTVEC     4'd5
+`define ysyx_25110285_CSR_IDX_MEPC      4'd6
+`define ysyx_25110285_CSR_IDX_MCAUSE    4'd7
+`define ysyx_25110285_CSR_IDX_MSTATUS   4'd8
 
 `define ysyx_25110285_SRC1_RS1  2'b00
 `define ysyx_25110285_SRC1_PC   2'b01

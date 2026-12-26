@@ -40,9 +40,9 @@ module ysyx_25110285_exu(
     input         in_ls_write_en,
     input  [2:0]  in_ls_type,
 
-    input  [11:0] in_csr_addr,
+    input  [3:0]  in_csr_addr,
     input         in_csr_write_en,
-    input  [2:0]  in_csr_funct3,
+    input         in_is_csrrw,
 
     input         in_ebreak_taken,
     input         in_ecall_taken,
@@ -66,7 +66,7 @@ module ysyx_25110285_exu(
     output reg        ex_ls_read_en,
     output reg [2:0]  ex_ls_type,
 
-    output reg [11:0] ex_csr_addr,
+    output reg [3:0]  ex_csr_addr,
     output reg        ex_csr_write_en,
 
     output reg        ex_ebreak_taken,
@@ -91,7 +91,7 @@ module ysyx_25110285_exu(
     reg        ex_is_jal_r;
     reg        ex_is_jalr_r;
     reg [2:0]  ex_branch_funct3_r;
-    reg [2:0]  ex_csr_funct3;
+    reg        ex_is_csrrw_r;
 
     always @(posedge clk) begin
         if(rst || flush) begin
@@ -103,33 +103,17 @@ module ysyx_25110285_exu(
 
     always @(posedge clk) begin
         if (rst) begin
-            ex_pc              <= 32'b0;
-            ex_inst            <= 32'h0000_0013;
             ex_ifu_fault       <= 1'b0;
-
-            ex_rs1_data_r      <= 32'b0;
-            ex_rs2_data        <= 32'b0;
-            ex_imm_r           <= 32'b0;
-            ex_rd_addr         <= 4'b0;
-
-            ex_alu_op_r        <= `ysyx_25110285_ALU_OP_ADD;
-            ex_alu_src1_sel_r  <= `ysyx_25110285_SRC1_RS1;
-            ex_alu_src2_sel_r  <= `ysyx_25110285_SRC2_RS2;
-
             ex_is_branch_r     <= 1'b0;
             ex_is_jal_r        <= 1'b0;
             ex_is_jalr_r       <= 1'b0;
-            ex_branch_funct3_r <= 3'b0;
 
             ex_reg_write_en    <= 1'b0;
             ex_wb_src          <= `ysyx_25110285_WB_ALU;
-            ex_ls_write_en    <= 1'b0;
-            ex_ls_read_en     <= 1'b0;
-            ex_ls_type        <= 3'b0;
+            ex_ls_write_en     <= 1'b0;
+            ex_ls_read_en      <= 1'b0;
 
-            ex_csr_addr        <= 12'b0;
             ex_csr_write_en    <= 1'b0;
-            ex_csr_funct3      <= 3'b0;
 
             ex_ebreak_taken    <= 1'b0;
             ex_ecall_taken     <= 1'b0;
@@ -138,33 +122,17 @@ module ysyx_25110285_exu(
 
             ex_pred_taken      <= 1'b0;
         end else if (pipe_en) begin
-            ex_pc              <= in_pc;
-            ex_inst            <= in_inst;
             ex_ifu_fault       <= in_ifu_fault;
-
-            ex_rs1_data_r      <= in_rs1_data;
-            ex_rs2_data        <= in_rs2_data;
-            ex_imm_r           <= in_imm;
-            ex_rd_addr         <= in_rd_addr;
-
-            ex_alu_op_r        <= in_alu_op;
-            ex_alu_src1_sel_r  <= in_alu_src1_sel;
-            ex_alu_src2_sel_r  <= in_alu_src2_sel;
-
             ex_is_branch_r     <= in_is_branch;
             ex_is_jal_r        <= in_is_jal;
             ex_is_jalr_r       <= in_is_jalr;
-            ex_branch_funct3_r <= in_branch_funct3;
 
             ex_reg_write_en    <= in_reg_write_en;
             ex_wb_src          <= in_wb_src;
-            ex_ls_write_en    <= in_ls_write_en;
-            ex_ls_read_en     <= in_ls_read_en;
-            ex_ls_type        <= in_ls_type;
+            ex_ls_write_en     <= in_ls_write_en;
+            ex_ls_read_en      <= in_ls_read_en;
 
-            ex_csr_addr        <= in_csr_addr;
             ex_csr_write_en    <= in_csr_write_en;
-            ex_csr_funct3      <= in_csr_funct3;
 
             ex_ebreak_taken    <= in_ebreak_taken;
             ex_ecall_taken     <= in_ecall_taken;
@@ -175,12 +143,32 @@ module ysyx_25110285_exu(
         end
     end
 
+    // 数据通路与译码载荷寄存器受 ex_valid_r 门控保护，无复位以便时钟门控 (CLKGATE)
+    always @(posedge clk) begin
+        if (pipe_en) begin
+            ex_pc              <= in_pc;
+            ex_inst            <= in_inst;
+            ex_rs1_data_r      <= in_rs1_data;
+            ex_rs2_data        <= in_rs2_data;
+            ex_imm_r           <= in_imm;
+            ex_rd_addr         <= in_rd_addr;
+
+            ex_alu_op_r        <= in_alu_op;
+            ex_alu_src1_sel_r  <= in_alu_src1_sel;
+            ex_alu_src2_sel_r  <= in_alu_src2_sel;
+            ex_branch_funct3_r <= in_branch_funct3;
+            ex_ls_type         <= in_ls_type;
+            ex_csr_addr        <= in_csr_addr;
+            ex_is_csrrw_r      <= in_is_csrrw;
+        end
+    end
+
     wire [31:0] alu_in1 = (ex_alu_src1_sel_r == `ysyx_25110285_SRC1_PC)   ? ex_pc :
                           (ex_alu_src1_sel_r == `ysyx_25110285_SRC1_ZERO) ? 32'b0 :
                                                               ex_rs1_data_r;
 
     wire [31:0] alu_in2_raw = (ex_alu_src2_sel_r == `ysyx_25110285_SRC2_IMM) ? ex_imm_r : ex_rs2_data;
-    wire        is_csrrw    = (ex_csr_funct3 == `ysyx_25110285_F3_CSRRW) && (ex_wb_src == `ysyx_25110285_WB_CSR);
+    wire        is_csrrw    = ex_is_csrrw_r && (ex_wb_src == `ysyx_25110285_WB_CSR);
     wire [31:0] alu_in2     = is_csrrw               ? 32'b0 :
                               (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
                                                        alu_in2_raw;
@@ -192,16 +180,21 @@ module ysyx_25110285_exu(
         .alu_res(ex_alu_res)
     );
 
+    wire [32:0] br_sub = {1'b0, ex_rs1_data_r} - {1'b0, ex_rs2_data};
+    wire        br_eq  = (ex_rs1_data_r == ex_rs2_data);
+    wire        br_ltu = br_sub[32];
+    wire        br_lt  = (ex_rs1_data_r[31] != ex_rs2_data[31]) ? ex_rs1_data_r[31] : br_sub[31];
+
     reg branch_cond;
     always @(*) begin
         case (ex_branch_funct3_r)
-            `ysyx_25110285_F3_BEQ:  branch_cond = (ex_rs1_data_r == ex_rs2_data);
-            `ysyx_25110285_F3_BNE:  branch_cond = (ex_rs1_data_r != ex_rs2_data);
-            `ysyx_25110285_F3_BLT:  branch_cond = ($signed(ex_rs1_data_r) <  $signed(ex_rs2_data));
-            `ysyx_25110285_F3_BGE:  branch_cond = ($signed(ex_rs1_data_r) >= $signed(ex_rs2_data));
-            `ysyx_25110285_F3_BLTU: branch_cond = (ex_rs1_data_r <  ex_rs2_data);
-            `ysyx_25110285_F3_BGEU: branch_cond = (ex_rs1_data_r >= ex_rs2_data);
-            default:  branch_cond = 1'b0;
+            `ysyx_25110285_F3_BEQ:  branch_cond =  br_eq;
+            `ysyx_25110285_F3_BNE:  branch_cond = !br_eq;
+            `ysyx_25110285_F3_BLT:  branch_cond =  br_lt;
+            `ysyx_25110285_F3_BGE:  branch_cond = !br_lt;
+            `ysyx_25110285_F3_BLTU: branch_cond =  br_ltu;
+            `ysyx_25110285_F3_BGEU: branch_cond = !br_ltu;
+            default:                branch_cond = 1'b0;
         endcase
     end
 

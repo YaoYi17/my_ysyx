@@ -47,7 +47,7 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 VERILATOR = verilator
 
 ICACHE_OFFSET_WIDTH ?= 4
-ICACHE_INDEX_WIDTH  ?= 3
+ICACHE_INDEX_WIDTH  ?= 1
 ICACHE_VFLAGS = -Dysyx_25110285_ICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -Dysyx_25110285_ICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
 
 # Capstone 为可选依赖：CI 容器可能没有安装 libcapstone-dev
@@ -57,14 +57,12 @@ ifeq ($(HAS_CAPSTONE),1)
   CAPSTONE_LDFLAGS = -lcapstone
 endif
 
-# 波形默认关闭：需要时用 make WAVE=1 ... 重新编译
 WAVE ?= 0
 ifeq ($(WAVE),1)
   WAVE_VFLAGS = --trace
   WAVE_CFLAGS = -DENABLE_WAVE
 endif
 
-# 性能统计默认关闭：需要时用 make PERF=1 ... 重新编译
 PERF ?= 0
 ifeq ($(PERF),1)
   PERF_VFLAGS = -DNPC_PERF

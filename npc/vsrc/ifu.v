@@ -72,9 +72,11 @@ module ysyx_25110285_ifu(
     wire        pre_is_br   = (pre_opcode == `ysyx_25110285_OP_B);
     wire [31:0] pre_b_imm   = {{19{ifu_inst[31]}}, ifu_inst[31], ifu_inst[7], ifu_inst[30:25], ifu_inst[11:8], 1'b0};
     wire [31:0] pre_j_imm   = {{11{ifu_inst[31]}}, ifu_inst[31], ifu_inst[19:12], ifu_inst[20], ifu_inst[30:21], 1'b0};
-    wire [31:0] pred_target = pc_reg + (pre_is_jal ? pre_j_imm : pre_b_imm);
 
     assign ifu_pred_taken = pre_is_jal || (pre_is_br && ifu_inst[31]); 
+
+    wire [31:0] pc_inc      = ifu_pred_taken ? (pre_is_jal ? pre_j_imm : pre_b_imm) : 32'd4;
+    wire [31:0] next_seq_pc = pc_reg + pc_inc;
 
     assign awaddr  = 32'b0;
     assign awvalid = 1'b0;
@@ -88,8 +90,6 @@ module ysyx_25110285_ifu(
     assign rready   = !rst && (state == IFU_BUSY) && (out_ready  || drop_resp || flush);
     wire   get_inst = !rst && (state == IFU_BUSY) && rvalid;
     assign out_valid = get_inst && !drop_resp;
-
-    wire [31:0] pc_plus4 = pc_reg + 32'd4;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -125,7 +125,7 @@ module ysyx_25110285_ifu(
                             drop_resp <= 1'b0;
                             state     <= IFU_IDLE;
                         end else begin
-                            pc_reg <= ifu_pred_taken ? pred_target : pc_plus4;
+                            pc_reg <= next_seq_pc;
                             state  <= IFU_IDLE;
                         end
                     end else if (flush) begin
