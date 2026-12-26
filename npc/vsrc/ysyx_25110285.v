@@ -9,7 +9,7 @@
 `endif
 
 `ifndef ysyx_25110285_ICACHE_INDEX_WIDTH
-`define ysyx_25110285_ICACHE_INDEX_WIDTH 4
+`define ysyx_25110285_ICACHE_INDEX_WIDTH 3
 `endif
 
 `define ysyx_25110285_MEM_TYPE_WORD 3'b000
@@ -3144,14 +3144,20 @@ module ysyx_25110285(
 
     // ---- Debug and Trace----
     `ifdef NPC_DPI
-    reg commit_valid_reg;
+    reg        commit_valid_reg;
     reg [31:0] commit_dnpc_reg;
+    reg        commit_ebreak_reg;
+    reg        commit_mmio_reg;
     always @(posedge clock) begin
         if (reset) begin
-            commit_valid_reg <= 1'b0;
-            commit_dnpc_reg  <= `ysyx_25110285_RESET_PC;
+            commit_valid_reg  <= 1'b0;
+            commit_dnpc_reg   <= `ysyx_25110285_RESET_PC;
+            commit_ebreak_reg <= 1'b0;
+            commit_mmio_reg   <= 1'b0;
         end else begin
-            commit_valid_reg <= inst_done;
+            commit_valid_reg  <= inst_done;
+            commit_ebreak_reg <= inst_done && wb_ebreak_taken;
+            commit_mmio_reg   <= inst_done && wb_is_mmio;
             if (inst_done) commit_dnpc_reg <= wb_next_pc;
         end
     end
@@ -3182,8 +3188,6 @@ module ysyx_25110285(
             dbg_ifu_inflight_pc_r <= `ysyx_25110285_RESET_PC;
         end else begin
             if (inst_done) begin
-                if (wb_ebreak_taken) set_npc_state(0);
-                if (wb_is_mmio)      difftest_skip_mmio();
                 trace_inst(wb_pc, wb_inst, wb_next_pc);
             end
 
@@ -3248,7 +3252,7 @@ module ysyx_25110285(
         end
     end
 
-    always @(negedge clock) begin
+    always @(posedge clock) begin
         if (reset) begin
             dpi_sync_state(1'b0, `ysyx_25110285_RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
             for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
@@ -3258,6 +3262,8 @@ module ysyx_25110285(
             if (commit_valid_reg) begin
                 for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                     dpi_sync_gpr(dbg_i, gpr[dbg_i]);
+                if (commit_mmio_reg)   difftest_skip_mmio();
+                if (commit_ebreak_reg) set_npc_state(0);
             end
         end
     end
