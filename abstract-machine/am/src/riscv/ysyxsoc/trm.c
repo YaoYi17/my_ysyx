@@ -17,7 +17,10 @@
 
 extern char _heap_start, _heap_end;
 extern char _ssbl[], _essbl[], _ssbl_lma[];
-extern char _text[], _etext[], _text_lma[], _edata[], _bss_end[];
+extern char _text[], _etext[], _text_lma[];
+extern char _rodata[], _erodata[], _rodata_lma[];
+extern char _data[], _edata[], _data_lma[];
+extern char _bss_start[], _bss_end[];
 
 
 int main(const char *args);
@@ -54,20 +57,26 @@ void _fsbl(void) {
   while ((uintptr_t)dst < (uintptr_t)_essbl) *dst++ = *src++;
 }
 
+static inline __attribute__((always_inline))
+void _ssbl_copy(const void *lma, void *vma_start, void *vma_end) {
+  const volatile uint32_t *src = (const volatile uint32_t *)lma;
+  volatile uint32_t *dst       = (volatile uint32_t *)vma_start;
+  while ((uintptr_t)dst < (uintptr_t)vma_end) *dst++ = *src++;
+}
+
 // 第二级（运行在 SRAM）
 __attribute__((section(".text.ssbl"), noinline, noreturn))
 void _ssbl_entry(void) {
+  _ssbl_copy(_text_lma,   _text,   _etext);
+  _ssbl_copy(_rodata_lma, _rodata, _erodata);
+  _ssbl_copy(_data_lma,   _data,   _edata);
 
-  const volatile uint32_t *src = (const volatile uint32_t *)_text_lma;
-  volatile uint32_t *dst       = (volatile uint32_t *)_text;
-  while ((uintptr_t)dst < (uintptr_t)_edata) *dst++ = *src++;
-
-  dst = (volatile uint32_t *)_edata;
+  volatile uint32_t *dst = (volatile uint32_t *)_bss_start;
   while ((uintptr_t)dst < (uintptr_t)_bss_end) *dst++ = 0;
 
   asm volatile("fence.i");
 
-  // 直接远跳至 PSRAM 中的 _trm_init
+  // 直接远跳至 SDRAM 中的 _trm_init
   asm volatile("jr %0" :: "r"(_trm_init));
   __builtin_unreachable();
 }
