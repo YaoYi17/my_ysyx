@@ -245,7 +245,7 @@ module ysyx_25110285(
     wire        flush          = ls_flush || ex_flush;
     wire [31:0] redirect_pc    = ls_flush ? ls_redirect_pc : ex_real_nextpc;
 
-        //前递数据选择
+    //前递数据选择
     wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC) ? ex_pc_plus4 : ex_alu_res;
 
     wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_csr_rdata : ls_alu_res;

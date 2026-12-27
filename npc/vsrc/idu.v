@@ -122,7 +122,7 @@ module ysyx_25110285_idu(
 
     wire [31:0] i_imm = {{20{if_id_inst[31]}},if_id_inst[31:20]};
     wire [31:0] s_imm = {{20{if_id_inst[31]}},if_id_inst[31:25],if_id_inst[11:7]};
-    wire [31:0] b_imm = {19'b0,if_id_inst[31],if_id_inst[7],if_id_inst[30:25],if_id_inst[11:8],1'b0};
+    wire [31:0] b_imm = {19{if_id_inst[31]},if_id_inst[7],if_id_inst[30:25],if_id_inst[11:8],1'b0};
     wire [31:0] u_imm = {if_id_inst[31:12],12'b0};
     wire [31:0] j_imm = {{11{if_id_inst[31]}}, if_id_inst[31], if_id_inst[19:12], if_id_inst[20], if_id_inst[30:21], 1'b0};
 
