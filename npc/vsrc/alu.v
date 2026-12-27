@@ -33,7 +33,7 @@ module ysyx_25110285_alu(
 
     wire [31:0] shift_src  = is_sll ? rev_in : alu_in1;
     wire        shift_sign = is_sra ? alu_in1[31] : 1'b0;
-    wire [32:0] shift_ext  = $signed({shift_sign, shift_src}) >>> alu_in2[3:0];
+    wire [32:0] shift_ext  = $signed({shift_sign, shift_src}) >>> alu_in2[4:0];
     assign      shift_raw  = shift_ext[31:0];
     wire [31:0] shift_res  = is_sll ? rev_out : shift_raw;
 
