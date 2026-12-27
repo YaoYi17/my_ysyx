@@ -191,7 +191,7 @@ module ysyx_25110285_exu(
             `ysyx_25110285_F3_BNE:  branch_cond = !br_eq;
             `ysyx_25110285_F3_BLT:  branch_cond =  br_lt;
             `ysyx_25110285_F3_BGE:  branch_cond = !br_lt;
-            `ysyx_25110285_F3_BLTU: branch_cond =  br_lt;
+            `ysyx_25110285_F3_BLTU: branch_cond =  br_ltu;
             `ysyx_25110285_F3_BGEU: branch_cond = !br_lt;
             default:                branch_cond = 1'b0;
         endcase
