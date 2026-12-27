@@ -50,7 +50,6 @@ ICACHE_OFFSET_WIDTH ?= 4
 ICACHE_INDEX_WIDTH  ?= 1
 ICACHE_VFLAGS = -Dysyx_25110285_ICACHE_OFFSET_WIDTH=$(ICACHE_OFFSET_WIDTH) -Dysyx_25110285_ICACHE_INDEX_WIDTH=$(ICACHE_INDEX_WIDTH)
 
-# Capstone 为可选依赖：CI 容器可能没有安装 libcapstone-dev
 HAS_CAPSTONE ?= $(shell test -f /usr/include/capstone/capstone.h && echo 1 || echo 0)
 ifeq ($(HAS_CAPSTONE),1)
   CAPSTONE_CFLAGS  = -DENABLE_CAPSTONE

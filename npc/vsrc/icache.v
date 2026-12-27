@@ -52,6 +52,7 @@ module ysyx_25110285_icache #(
     // 状态机与控制/暂存寄存器
     reg [1:0]              state;
     reg                    bypass_q;
+    reg                    flush_inflight_q;
     reg [31:0]             req_addr_q;
     reg [1:0]              resp_rresp_q;
     reg [1:0]              burst_rresp_q;
@@ -130,12 +131,13 @@ module ysyx_25110285_icache #(
 
     always @(posedge clk) begin
         if (rst) begin
-            state         <= S_IDLE;
-            valid_arr     <= {BLOCK_NUM{1'b0}};
-            bypass_q      <= 1'b0;
-            resp_rresp_q  <= 2'b0;
-            burst_rresp_q <= 2'b0;
-            beat_cnt      <= {WORD_OFF_W{1'b0}};
+            state            <= S_IDLE;
+            valid_arr        <= {BLOCK_NUM{1'b0}};
+            bypass_q         <= 1'b0;
+            flush_inflight_q <= 1'b0;
+            resp_rresp_q     <= 2'b0;
+            burst_rresp_q    <= 2'b0;
+            beat_cnt         <= {WORD_OFF_W{1'b0}};
         end else begin
             case (state)
                 S_IDLE: begin
@@ -159,19 +161,21 @@ module ysyx_25110285_icache #(
                 S_MEM_R: begin
                     if (mem_rvalid && mem_rready) begin
                         if (bypass_q) begin
-                            state <= S_IDLE;
+                            state            <= S_IDLE;
+                            flush_inflight_q <= 1'b0;
                         end else begin
                             burst_rresp_q <= cur_rresp;
 
                             if (mem_rlast) begin
-                                if (cur_rresp == 2'b00) begin
+                                if ((cur_rresp == 2'b00) && !flush_inflight_q) begin
                                     valid_arr[req_idx] <= 1'b1;
                                     tag_arr[req_idx]   <= req_tag;
                                 end else begin
                                     valid_arr[req_idx] <= 1'b0;
                                 end
-                                resp_rresp_q <= cur_rresp;
-                                state        <= S_RESP;
+                                flush_inflight_q <= 1'b0;
+                                resp_rresp_q     <= cur_rresp;
+                                state            <= S_RESP;
                             end else begin
                                 beat_cnt <= beat_cnt + BEAT_ONE;
                             end
@@ -185,8 +189,12 @@ module ysyx_25110285_icache #(
                 end
                 default: state <= S_IDLE;
             endcase
-            if(fence_i_flush) begin
+            if (fence_i_flush) begin
                 valid_arr <= {BLOCK_NUM{1'b0}};
+                if ((state == S_MEM_AR) ||
+                    ((state == S_MEM_R) && !(mem_rvalid && mem_rready && (bypass_q || mem_rlast)))) begin
+                    flush_inflight_q <= 1'b1;
+                end
             end
         end
     end

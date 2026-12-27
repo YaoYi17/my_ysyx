@@ -15,7 +15,6 @@ SECTIONS {
   } : fsbl
   _fsbl_end_lma = .;
 
-  /* 2. SSBL：VMA = SRAM (0x0f000000)，LMA 紧跟 FSBL 存在 Flash */
   . = 0x0f000000;
   .ssbl : AT(_fsbl_end_lma) {
     . = ALIGN(8);
@@ -32,7 +31,6 @@ SECTIONS {
 
   . = 0xa0000000; 
   .text : AT(_ssbl_end_lma) {
-    . = ALIGN(8);
     _text = .;
     *(.text*)
     . = ALIGN(8);
@@ -42,7 +40,6 @@ SECTIONS {
   _text_lma = LOADADDR(.text);
 
   .rodata : {
-    . = ALIGN(8);
     _rodata = .;
     *(.rodata*)
     *(.srodata*)
@@ -52,20 +49,16 @@ SECTIONS {
   _rodata_lma = LOADADDR(.rodata);
 
   .data : {
-    . = ALIGN(8);
     _data = .;
     *(.data*)
     *(.sdata*)
     *(.init_array*)
     . = ALIGN(8);
-  } : ram
-  _data_lma = LOADADDR(.data);
-
-  .data_end : {
     LONG(0);
     . = ALIGN(8);
     _edata = .;
   } : ram
+  _data_lma = LOADADDR(.data);
 
   .bss (NOLOAD) : {
     . = ALIGN(8);

@@ -32,9 +32,9 @@ static void restart() {
 
   /* The zero register is always 0. */
   cpu.gpr[0] = 0;
-  cpu.csr.mstatus = 0x1800;
+  cpu.csr.mstatus   = 0x1800;
   cpu.csr.mvendorid = 0x79737978;
-  cpu.csr.marchid   = 0x0150be98;
+  cpu.csr.marchid   = 0x017f270d;
 }
 
 void init_isa() {
