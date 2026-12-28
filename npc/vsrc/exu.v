@@ -168,9 +168,9 @@ module ysyx_25110285_exu(
 
     wire [31:0] alu_in2_raw = (ex_alu_src2_sel_r == `ysyx_25110285_SRC2_IMM) ? ex_imm_r : ex_rs2_data;
     wire        is_csrrw    = ex_is_csrrw_r && (ex_wb_src == `ysyx_25110285_WB_CSR);
-    wire [31:0] alu_in2     = is_csrrw               ? 32'b0 :
-                              (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
-                                                       alu_in2_raw;
+    wire [31:0] alu_in2     = (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
+                              is_csrrw                            ? 32'b0     :
+                                                                    alu_in2_raw;
 
     ysyx_25110285_alu alu(
         .alu_op(ex_alu_op_r),
