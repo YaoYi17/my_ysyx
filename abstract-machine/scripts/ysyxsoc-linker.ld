@@ -25,12 +25,13 @@ SECTIONS {
   } : ssbl
   _ssbl_lma     = LOADADDR(.ssbl);
   _ssbl_end_lma = LOADADDR(.ssbl) + SIZEOF(.ssbl);
+  _ram_lma      = (_ssbl_end_lma + 0xfff) & ~0xfff;
 
   _stack_top     = ALIGN(0x10);
   _stack_pointer = 0x0f000000 + 0x2000;
 
   . = 0xa0000000; 
-  .text : AT(_ssbl_end_lma) {
+  .text : AT(_ram_lma) {
     _text = .;
     *(.text*)
     . = ALIGN(8);
@@ -54,11 +55,14 @@ SECTIONS {
     *(.sdata*)
     *(.init_array*)
     . = ALIGN(8);
+  } : ram
+  _data_lma = LOADADDR(.data);
+
+  .data_end : {
     LONG(0);
     . = ALIGN(8);
     _edata = .;
   } : ram
-  _data_lma = LOADADDR(.data);
 
   .bss (NOLOAD) : {
     . = ALIGN(8);
