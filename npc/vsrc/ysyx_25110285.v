@@ -855,8 +855,7 @@ module ysyx_25110285(
             commit_valid_reg  <= inst_done;
             commit_ebreak_reg <= inst_done && wb_ebreak_taken;
             commit_mmio_reg   <= inst_done && wb_is_mmio;
-        end else begin
-            if (inst_done) begin 
+            if (inst_done) begin
                 commit_dnpc_reg    <= wb_next_pc;
                 commit_mstatus_reg <= csr_mstatus;
                 commit_mtvec_reg   <= csr_mtvec;
