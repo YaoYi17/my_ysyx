@@ -855,12 +855,14 @@ module ysyx_25110285(
             commit_valid_reg  <= inst_done;
             commit_ebreak_reg <= inst_done && wb_ebreak_taken;
             commit_mmio_reg   <= inst_done && wb_is_mmio;
-        end else if (inst_done) begin
-            commit_dnpc_reg    <= wb_next_pc;
-            commit_mstatus_reg <= csr_mstatus;
-            commit_mtvec_reg   <= csr_mtvec;
-            commit_mepc_reg    <= csr_mepc;
-            commit_mcause_reg  <= csr_mcause;
+        end else begin
+            if (inst_done) begin 
+                commit_dnpc_reg    <= wb_next_pc;
+                commit_mstatus_reg <= csr_mstatus;
+                commit_mtvec_reg   <= csr_mtvec;
+                commit_mepc_reg    <= csr_mepc;
+                commit_mcause_reg  <= csr_mcause;
+            end
         end
     end
 
