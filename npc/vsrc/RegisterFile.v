@@ -28,7 +28,6 @@ module ysyx_25110285_RegisterFile (
       assign gpr = rf;
   `endif
 
-  // RISC-V 通用寄存器 x1~x15 架构无复位值（x0 硬连线为 0），去复位可省去 480 个复位门
   always @(posedge clk) begin
     if (!rst && wen && (waddr != 0) && inst_valid) begin
       rf[waddr] <= wdata;
