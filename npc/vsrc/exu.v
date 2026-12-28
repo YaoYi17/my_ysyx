@@ -23,7 +23,7 @@ module ysyx_25110285_exu(
     input  [31:0] in_rs1_data,
     input  [31:0] in_rs2_data,
     input  [31:0] in_imm,
-    input  [3:0] in_rd_addr,
+    input  [3:0]  in_rd_addr,
 
     input  [3:0]  in_alu_op,
     input  [1:0]  in_alu_src1_sel,
@@ -168,8 +168,8 @@ module ysyx_25110285_exu(
 
     wire [31:0] alu_in2_raw = (ex_alu_src2_sel_r == `ysyx_25110285_SRC2_IMM) ? ex_imm_r : ex_rs2_data;
     wire        is_csrrw    = ex_is_csrrw_r && (ex_wb_src == `ysyx_25110285_WB_CSR);
-    wire [31:0] alu_in2     = (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
-                              is_csrrw                            ? 32'b0     :
+    wire [31:0] alu_in2     = is_csrrw                             ? 32'b0     :
+                              (ex_wb_src == `ysyx_25110285_WB_CSR) ? csr_rdata :
                                                                     alu_in2_raw;
 
     ysyx_25110285_alu alu(
