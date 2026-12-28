@@ -837,17 +837,30 @@ module ysyx_25110285(
     reg [31:0] commit_dnpc_reg;
     reg        commit_ebreak_reg;
     reg        commit_mmio_reg;
+    reg [31:0] commit_mcause_reg;
+    reg [31:0] commit_mepc_reg;
+    reg [31:0] commit_mstatus_reg;
+    reg [31:0] commit_mtvec_reg;
     always @(posedge clock) begin
         if (reset) begin
-            commit_valid_reg  <= 1'b0;
-            commit_dnpc_reg   <= `ysyx_25110285_RESET_PC;
-            commit_ebreak_reg <= 1'b0;
-            commit_mmio_reg   <= 1'b0;
+            commit_valid_reg   <= 1'b0;
+            commit_dnpc_reg    <= `ysyx_25110285_RESET_PC;
+            commit_ebreak_reg  <= 1'b0;
+            commit_mmio_reg    <= 1'b0;
+            commit_mstatus_reg <= 32'h1800;
+            commit_mepc_reg    <= 32'b0;
+            commit_mcause_reg  <= 32'b0;
+            commit_mtvec_reg   <= 32'b0;
         end else begin
             commit_valid_reg  <= inst_done;
             commit_ebreak_reg <= inst_done && wb_ebreak_taken;
             commit_mmio_reg   <= inst_done && wb_is_mmio;
-            if (inst_done) commit_dnpc_reg <= wb_next_pc;
+        end else if (inst_done) begin
+            commit_dnpc_reg    <= wb_next_pc;
+            commit_mstatus_reg <= csr_mstatus;
+            commit_mtvec_reg   <= csr_mtvec;
+            commit_mepc_reg    <= csr_mepc;
+            commit_mcause_reg  <= csr_mcause;
         end
     end
 
@@ -947,7 +960,7 @@ module ysyx_25110285(
             for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                 dpi_sync_gpr(dbg_i, 32'b0);
         end else begin
-            dpi_sync_state(commit_valid_reg, commit_dnpc_reg, csr_mstatus, csr_mtvec, csr_mepc, csr_mcause);
+            dpi_sync_state(commit_valid_reg, commit_dnpc_reg, commit_mstatus_reg, commit_mtvec_reg, commit_mepc_reg, commit_mcause_reg);
             if (commit_valid_reg) begin
                 for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                     dpi_sync_gpr(dbg_i, gpr[dbg_i]);
