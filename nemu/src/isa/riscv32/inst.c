@@ -69,6 +69,19 @@ static word_t* csr_array(int nr){
   }
 }
 
+static void csr_write(int nr, word_t val) {
+  nr &= 0xfff;
+  switch (nr) {
+    case 0x300: cpu.csr.mstatus = (val & 0x0088) | 0x1800; break; // MPP 硬连线 2'b11，仅 MPIE[7]、MIE[3] 可写
+    case 0x305: cpu.csr.mtvec   = val; break;
+    case 0x341: cpu.csr.mepc    = val; break;
+    case 0x342: cpu.csr.mcause  = val; break;
+    case 0xf11:
+    case 0xf12: break; // 只读 CSR
+    default: panic("unsupported csr number = %x", nr);
+  }
+}
+
 static int decode_exec(Decode *s) {
   s->dnpc = s->snpc;
 
@@ -129,8 +142,8 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000001 ????? ????? 010 ????? 01100 11", mulhsu , R, R(rd) = ((uint64_t)(int32_t)src1 * (uint64_t)src2 >> 32));
   INSTPAT("0000001 ????? ????? 011 ????? 01100 11", mulhu  , R, R(rd) = ((uint64_t)src1 * (uint64_t)src2) >> 32);
 
-  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = src1; R(rd) = temp);
-  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t temp = *csr_array(imm); csr_write(imm, src1); R(rd) = temp);
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t temp = *csr_array(imm); if (BITS(s->isa.inst, 19, 15) != 0) csr_write(imm, temp | src1); R(rd) = temp);
 
   INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall, N, { 
     IFDEF(CONFIG_ETRACE, { 
@@ -149,7 +162,7 @@ static int decode_exec(Decode *s) {
         fflush(log_fp); 
       } 
     }); 
-    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x1888) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7);//MPP MPIE MIE
+    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x88) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7) | 0x1800; // 纯 M-mode: MPP 保持 2'b11，仅恢复 MIE/MPIE
     s->dnpc = cpu.csr.mepc; 
 });
 

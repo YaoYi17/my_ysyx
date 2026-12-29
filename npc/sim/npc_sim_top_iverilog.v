@@ -13,7 +13,6 @@ module npc_sim_top_iverilog;
     reg reset = 1'b1;
     always #5 clock = ~clock;
 
-    // ---- 行为级内存（字节数组，默认全为 X，匹配 objcopy -O verilog） ----
     reg [7:0] pmem [0:MEM_SIZE-1];
 
     reg [8*256-1:0] hex_path;
@@ -31,7 +30,6 @@ module npc_sim_top_iverilog;
         if ($test$plusargs("VCD")) begin
             dump_vcd = 1'b1;
             $dumpfile("wave.vcd");
-            // 只 dump CPU 内部，避免把 128MB pmem 写爆磁盘
             $dumpvars(0, u_cpu);
         end
         void'($value$plusargs("MAX_CYC=%d", max_cyc));
@@ -153,7 +151,6 @@ module npc_sim_top_iverilog;
         end
     endfunction
 
-    // ---- AXI4 读通道（支持 INCR burst 与 SLVERR） ----
     reg        r_busy;
     reg [31:0] r_next_addr, r_data_q;
     reg [1:0]  r_resp_q;
@@ -200,7 +197,6 @@ module npc_sim_top_iverilog;
         end
     end
 
-    // ---- AXI4 写通道（支持 AW/W 同拍或先后到达、UART 与 SLVERR） ----
     reg        w_resp_busy, aw_seen, w_seen;
     reg [31:0] aw_addr_q, w_data_q;
     reg [3:0]  aw_id_q, w_strb_q;
@@ -269,7 +265,6 @@ module npc_sim_top_iverilog;
         end
     end
 
-    // ---- X 态监控、EBREAK 结束、死锁超时 ----
     always @(posedge clock) begin
         if (!reset) begin
             cycle_cnt <= cycle_cnt + 64'd1;

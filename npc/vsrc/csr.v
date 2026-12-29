@@ -25,8 +25,6 @@ module ysyx_25110285_csr(
     reg [29:0] r_mtvec, r_mepc;
     reg        r_mcause_intr;
     reg [3:0]  r_mcause_code;
-    reg        r_mstatus_mprv;
-    reg [1:0]  r_mstatus_mpp;
     reg        r_mstatus_mpie;
     reg        r_mstatus_mie;
     reg [47:0] mcycle;
@@ -34,7 +32,7 @@ module ysyx_25110285_csr(
     assign csr_mtvec   = {r_mtvec, 2'b00};
     assign csr_mepc    = {r_mepc,  2'b00};
     assign csr_mcause  = {r_mcause_intr, 27'b0, r_mcause_code};
-    assign csr_mstatus = {14'b0, r_mstatus_mprv, 4'b0, r_mstatus_mpp, 3'b0, r_mstatus_mpie, 3'b0, r_mstatus_mie, 3'b0};
+    assign csr_mstatus = {19'b0, 2'b11, 3'b0, r_mstatus_mpie, 3'b0, r_mstatus_mie, 3'b0};
     assign csr_mcycle  = {16'b0, mcycle};
 
     // CSR 读
@@ -68,8 +66,6 @@ module ysyx_25110285_csr(
         if (rst) begin
             r_mcause_intr  <= 1'b0;
             r_mcause_code  <= 4'b0;
-            r_mstatus_mprv <= 1'b0;
-            r_mstatus_mpp  <= 2'b11; // 复位值 0x1800
             r_mstatus_mpie <= 1'b0;
             r_mstatus_mie  <= 1'b0;
             mcycle         <= 48'b0;
@@ -80,11 +76,9 @@ module ysyx_25110285_csr(
                 if (exc_taken) begin
                     r_mcause_intr  <= 1'b0;
                     r_mcause_code  <= exc_cause;
-                    r_mstatus_mpp  <= 2'b11;
                     r_mstatus_mpie <= r_mstatus_mie;
                     r_mstatus_mie  <= 1'b0;
                 end else if (mret_taken) begin
-                    r_mstatus_mpp  <= 2'b00;
                     r_mstatus_mpie <= 1'b1;
                     r_mstatus_mie  <= r_mstatus_mpie;
                 end else if (csr_write_en) begin
@@ -94,8 +88,6 @@ module ysyx_25110285_csr(
                             r_mcause_code <= alu_res[3:0];
                         end
                         `ysyx_25110285_CSR_IDX_MSTATUS: begin
-                            r_mstatus_mprv <= alu_res[17];
-                            r_mstatus_mpp  <= alu_res[12:11];
                             r_mstatus_mpie <= alu_res[7];
                             r_mstatus_mie  <= alu_res[3];
                         end
