@@ -24,11 +24,15 @@
 
 // 判断地址是否属于常规存储区（非 UART/CLINT/GPIO 等 MMIO 外设）
 static inline bool is_normal_memory(paddr_t addr) {
+#ifdef NPC_SIM
+    return (addr - PMEM_BASE < PMEM_SIZE);
+#else
     return (addr - SRAM_BASE  < SRAM_SIZE)  ||
            (addr - MROM_BASE  < MROM_SIZE)  ||
            (addr - FLASH_BASE < FLASH_SIZE) ||
            (addr - PSRAM_BASE < PSRAM_SIZE) ||
            (addr - SDRAM_BASE < SDRAM_SIZE);
+#endif
 }
 
 void     init_mem();

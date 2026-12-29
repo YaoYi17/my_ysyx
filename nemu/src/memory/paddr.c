@@ -78,7 +78,11 @@ void init_mem() {
   pmem = malloc(CONFIG_MSIZE);
   assert(pmem);
 #endif
+#ifdef CONFIG_TARGET_SHARE
+  memset(pmem, 0, CONFIG_MSIZE);
+#else
   IFDEF(CONFIG_MEM_RANDOM, memset(pmem, rand(), CONFIG_MSIZE));
+#endif
   Log("physical memory area [" FMT_PADDR ", " FMT_PADDR "]", PMEM_LEFT, PMEM_RIGHT);
   memset(mrom,  0, MROM_SIZE);
   memset(sram,  0, SRAM_SIZE);

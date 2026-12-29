@@ -72,12 +72,12 @@ static word_t* csr_array(int nr){
 static void csr_write(int nr, word_t val) {
   nr &= 0xfff;
   switch (nr) {
-    case 0x300: cpu.csr.mstatus = (val & 0x0088) | 0x1800; break; // MPP 硬连线 2'b11，仅 MPIE[7]、MIE[3] 可写
-    case 0x305: cpu.csr.mtvec   = val; break;
-    case 0x341: cpu.csr.mepc    = val; break;
-    case 0x342: cpu.csr.mcause  = val; break;
+    case 0x300: cpu.csr.mstatus = (val & 0x0088) | 0x1800; break;
+    case 0x305: cpu.csr.mtvec   = val & ~3u; break;
+    case 0x341: cpu.csr.mepc    = val & ~3u; break;
+    case 0x342: cpu.csr.mcause  = val & 0x8000000fu; break;
     case 0xf11:
-    case 0xf12: break; // 只读 CSR
+    case 0xf12: break;
     default: panic("unsupported csr number = %x", nr);
   }
 }
@@ -162,7 +162,7 @@ static int decode_exec(Decode *s) {
         fflush(log_fp); 
       } 
     }); 
-    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x88) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7) | 0x1800; // 纯 M-mode: MPP 保持 2'b11，仅恢复 MIE/MPIE
+    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x88) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7) | 0x1800; 
     s->dnpc = cpu.csr.mepc; 
 });
 

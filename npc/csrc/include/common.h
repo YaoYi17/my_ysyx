@@ -48,7 +48,8 @@ typedef uint32_t  paddr_t;
 // CPU 架构状态快照（由 RTL 通过 DPI 每拍同步）
 struct SimCPUState {
     bool     commit_valid;
-    uint32_t pc;
+    uint32_t commit_pc; // 刚提交指令本身的 PC（用于报错/EBREAK 打印）
+    uint32_t pc;        // 刚提交指令执行后的下一条 PC（dnpc，用于 DiffTest 与 SDB $pc）
     uint32_t gpr[16];
     uint32_t csr_mstatus;
     uint32_t csr_mtvec;

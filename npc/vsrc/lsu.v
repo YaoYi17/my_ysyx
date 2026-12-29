@@ -170,13 +170,16 @@ module ysyx_25110285_lsu(
     wire exec_valid      = ls_valid_r;
 
 `ifdef NPC_SIM
-    wire ls_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
-                            (addr < 32'h8000_0000) || (addr >= 32'h8800_0000);
+    wire ls_addr_is_normal_mem = (addr >= 32'h8000_0000) && (addr < 32'h8800_0000);
 `else
-    wire ls_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
-                            ((addr & 32'hffff_fffc) == 32'h1000_0000) ||
-                            ((addr & 32'hff00_0000) == 32'h2100_0000);
+    wire ls_addr_is_normal_mem =
+        ((addr >= 32'h0f00_0000) && (addr < 32'h0f00_2000)) || // SRAM (8KB)
+        ((addr >= 32'h2000_0000) && (addr < 32'h2000_1000)) || // MROM (4KB)
+        ((addr >= 32'h3000_0000) && (addr < 32'h3100_0000)) || // FLASH (16MB)
+        ((addr >= 32'h8000_0000) && (addr < 32'h8040_0000)) || // PSRAM (4MB)
+        ((addr >= 32'ha000_0000) && (addr < 32'ha800_0000));   // SDRAM (128MB)
 `endif
+    wire ls_addr_is_mmio = !ls_addr_is_normal_mem;
     assign ls_is_mmio = (ls_re || ls_we) && ls_addr_is_mmio;
 
 

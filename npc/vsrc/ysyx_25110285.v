@@ -757,6 +757,10 @@ module ysyx_25110285(
         .awsize            (lsu_awsize)
     );
 
+    wire ls_is_mcycle_csr = (ls_wb_src == `ysyx_25110285_WB_CSR) &&
+                            ((ls_csr_addr == `ysyx_25110285_CSR_IDX_MCYCLE) ||
+                             (ls_csr_addr == `ysyx_25110285_CSR_IDX_MCYCLEH));
+
     //写回
     ysyx_25110285_wbu ysyx_25110285_wbu(
         .clk             (clock),
@@ -778,7 +782,7 @@ module ysyx_25110285(
         .in_reg_write_en (ls_reg_write_en && !ls_exc_taken),
 
         .in_ebreak_taken (ls_ebreak_taken),
-        .in_is_mmio      (ls_is_mmio),
+        .in_is_mmio      (ls_is_mmio || ls_is_mcycle_csr),
 
         .wb_pc           (wb_pc),
         .wb_inst         (wb_inst),
@@ -834,6 +838,8 @@ module ysyx_25110285(
     // ---- Debug and Trace----
     `ifdef NPC_DPI
     reg        commit_valid_reg;
+    reg [31:0] commit_pc_reg;
+    reg [31:0] commit_inst_reg;
     reg [31:0] commit_dnpc_reg;
     reg        commit_ebreak_reg;
     reg        commit_mmio_reg;
@@ -844,6 +850,8 @@ module ysyx_25110285(
     always @(posedge clock) begin
         if (reset) begin
             commit_valid_reg   <= 1'b0;
+            commit_pc_reg      <= `ysyx_25110285_RESET_PC;
+            commit_inst_reg    <= 32'b0;
             commit_dnpc_reg    <= `ysyx_25110285_RESET_PC;
             commit_ebreak_reg  <= 1'b0;
             commit_mmio_reg    <= 1'b0;
@@ -856,6 +864,8 @@ module ysyx_25110285(
             commit_ebreak_reg <= inst_done && wb_ebreak_taken;
             commit_mmio_reg   <= inst_done && wb_is_mmio;
             if (inst_done) begin
+                commit_pc_reg      <= wb_pc;
+                commit_inst_reg    <= wb_inst;
                 commit_dnpc_reg    <= wb_next_pc;
                 commit_mstatus_reg <= csr_mstatus;
                 commit_mtvec_reg   <= csr_mtvec;
@@ -891,7 +901,7 @@ module ysyx_25110285(
             dbg_ifu_inflight_pc_r <= `ysyx_25110285_RESET_PC;
         end else begin
             if (inst_done) begin
-                trace_inst(wb_pc, wb_inst, wb_next_pc);
+                perf_commit_inst(wb_pc, wb_inst, wb_next_pc);
             end
 
             `ifdef NPC_PERF
@@ -957,14 +967,15 @@ module ysyx_25110285(
 
     always @(posedge clock) begin
         if (reset) begin
-            dpi_sync_state(1'b0, `ysyx_25110285_RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
+            dpi_sync_state(1'b0, `ysyx_25110285_RESET_PC, `ysyx_25110285_RESET_PC, 32'h1800, 32'b0, 32'b0, 32'b0);
             for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
                 dpi_sync_gpr(dbg_i, 32'b0);
         end else begin
-            dpi_sync_state(commit_valid_reg, commit_dnpc_reg, commit_mstatus_reg, commit_mtvec_reg, commit_mepc_reg, commit_mcause_reg);
+            dpi_sync_state(commit_valid_reg, commit_pc_reg, commit_dnpc_reg, commit_mstatus_reg, commit_mtvec_reg, commit_mepc_reg, commit_mcause_reg);
             if (commit_valid_reg) begin
+                trace_inst(commit_pc_reg, commit_inst_reg, commit_dnpc_reg);
                 for (dbg_i = 0; dbg_i < 16; dbg_i = dbg_i + 1)
-                    dpi_sync_gpr(dbg_i, gpr[dbg_i]);
+                    dpi_sync_gpr(dbg_i, (dbg_i == 0) ? 32'b0 : gpr[dbg_i]);
                 if (commit_mmio_reg)   difftest_skip_mmio();
                 if (commit_ebreak_reg) set_npc_state(0);
             end

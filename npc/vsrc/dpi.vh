@@ -4,8 +4,10 @@
 `ifdef NPC_DPI
 import "DPI-C" function void trace_mem(input bit is_write, input int addr, input int data, input int len);
 import "DPI-C" function void trace_inst(input int pc, input int inst, input int next_pc);
+import "DPI-C" function void perf_commit_inst(input int pc, input int inst, input int next_pc);
 import "DPI-C" function void dpi_sync_state(
     input bit commit_valid,
+    input int commit_pc,
     input int pc,
     input int mstatus,
     input int mtvec,
