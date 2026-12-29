@@ -161,13 +161,13 @@ module ysyx_25110285_lsu(
     end
 
 
-    wire [31:0] addr       = ls_alu_res;
-    wire [31:0] wdata_in   = ls_extra_data_r;
-    assign      ls_csr_rdata = ls_extra_data_r;
-    wire [2:0]  ls_type   = ls_type_r;
-    wire        ls_we     = ls_we_r;
-    wire        ls_re     = ls_re_r;
-    wire        exec_valid = ls_valid_r;
+    wire [31:0] addr     = ls_alu_res;
+    wire [31:0] wdata_in = ls_extra_data_r;
+    assign ls_csr_rdata  = ls_extra_data_r;
+    wire [2:0] ls_type   = ls_type_r;
+    wire ls_we           = ls_we_r;
+    wire ls_re           = ls_re_r;
+    wire exec_valid      = ls_valid_r;
 
 `ifdef NPC_SIM
     wire ls_addr_is_mmio = ((addr & 32'hffff_0000) == 32'h0200_0000) ||
