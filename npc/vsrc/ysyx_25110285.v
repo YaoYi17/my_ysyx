@@ -2455,8 +2455,8 @@ module ysyx_25110285_clint (
     //读通道
     reg r_pending;
     reg r_addr_hi;
-    assign arready = !rst &&  r_pending;
-    assign rvalid  = !rst &&  !r_pending;
+    assign arready = !rst &&  !r_pending;
+    assign rvalid  = !rst &&  r_pending;
     assign rresp   = 2'b00; // OKAY
     assign rdata   = r_addr_hi ? mtime_in[63:32] : mtime_in[31:0];
 
@@ -2467,10 +2467,11 @@ module ysyx_25110285_clint (
         end else if (!r_pending) begin
             if (arvalid) begin
                 r_pending <= 1'b1;
+                r_addr_hi <= araddr[2];
             end
         end else if (rready) begin
             r_pending <= 1'b0;
-            r_addr_hi <= araddr[2];
+
         end
     end
 
