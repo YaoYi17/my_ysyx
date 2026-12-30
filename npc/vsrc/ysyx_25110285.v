@@ -2467,10 +2467,10 @@ module ysyx_25110285_clint (
         end else if (!r_pending) begin
             if (arvalid) begin
                 r_pending <= 1'b1;
-                r_addr_hi <= araddr[2];
             end
         end else if (rready) begin
             r_pending <= 1'b0;
+            r_addr_hi <= araddr[2];
         end
     end
 
