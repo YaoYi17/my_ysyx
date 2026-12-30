@@ -42,6 +42,7 @@ static void reset_npc() {
     }
 
     top->reset = 0;
+    top->eval();
     #ifndef NPC_SIM
     for (int i = 0; i < 10; i++) {
         top->clock = 1; top->eval();

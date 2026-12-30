@@ -16,7 +16,7 @@ void print_summary() {
     printf("\n========== Simulation Summary ==========\n");
     if (is_ebreak_hit) {
         uint32_t a0_val = sim_cpu.gpr[10];
-        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", sim_cpu.pc);
+        printf("[NPC Info] Hit EBREAK at PC = 0x%08x\n", sim_cpu.commit_pc);
         if (a0_val == 0) {
             printf(ANSI_FG_GREEN "HIT GOOD TRAP" ANSI_NONE " (Success!)\n");
         } else {
