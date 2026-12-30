@@ -72,8 +72,9 @@ void sdram_write(int addr, int data, char dqm) {
 #endif
 // ==================== 2. CPU 状态同步与控制 ====================
 
-void dpi_sync_state(svBit commit_valid, int pc, int mstatus, int mtvec, int mepc, int mcause) {
+void dpi_sync_state(svBit commit_valid, int commit_pc, int pc, int mstatus, int mtvec, int mepc, int mcause) {
     sim_cpu.commit_valid = (commit_valid != 0);
+    sim_cpu.commit_pc    = (uint32_t)commit_pc;
     sim_cpu.pc           = (uint32_t)pc;
     sim_cpu.csr_mstatus  = (uint32_t)mstatus;
     sim_cpu.csr_mtvec    = (uint32_t)mtvec;
@@ -82,7 +83,9 @@ void dpi_sync_state(svBit commit_valid, int pc, int mstatus, int mtvec, int mepc
 }
 
 void dpi_sync_gpr(int idx, int val) {
-    if (idx >= 0 && idx < 16) {
+    if (idx == 0) {
+        sim_cpu.gpr[0] = 0;
+    } else if (idx > 0 && idx < 16) {
         sim_cpu.gpr[idx] = (uint32_t)val;
     }
 }
@@ -96,6 +99,9 @@ void set_npc_state(int state) {
 
 void trace_inst(int pc, int inst, int next_pc) {
     itrace_record((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
+}
+
+void perf_commit_inst(int pc, int inst, int next_pc) {
     perf_on_commit((uint32_t)pc, (uint32_t)inst, (uint32_t)next_pc);
 }
 

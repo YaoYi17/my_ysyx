@@ -45,10 +45,11 @@ typedef uint32_t  paddr_t;
     } while (0)
    
 
-// CPU 架构状态快照（由 RTL 通过 DPI 每拍同步）
+// CPU 架构状态快照
 struct SimCPUState {
     bool     commit_valid;
-    uint32_t pc;
+    uint32_t commit_pc; 
+    uint32_t pc;        
     uint32_t gpr[16];
     uint32_t csr_mstatus;
     uint32_t csr_mtvec;
