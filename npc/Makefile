@@ -2,7 +2,8 @@ SIM_ENV ?= soc
 INC_PATH = $(abspath ./csrc/include)
 VSRC_PATH = $(abspath ./vsrc)
 SOC_HOME = $(abspath ../ysyxSoC)
-NPC_VSRC = $(VSRC_PATH)/ysyx_25110285.v
+NPC_HDRS = $(VSRC_PATH)/defines.v $(VSRC_PATH)/dpi.vh
+NPC_VSRC = $(sort $(filter-out %/defines.v %/sram.v %/uart.v %/axi_err_slave.v, $(shell find $(VSRC_PATH) -name "*.v")))
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
 BUILD_DIR = $(abspath ./build)
@@ -98,9 +99,16 @@ all:sim
 #@echo "Write this Makefile by your self."
 
 verilog: $(TARGET_V)
-$(TARGET_V): $(NPC_VSRC)
+$(TARGET_V): $(NPC_HDRS) $(NPC_VSRC)
 	@mkdir -p $(BUILD_DIR)
-	cp $< $@
+	{ \
+		cat $(VSRC_PATH)/defines.v; echo ""; \
+		cat $(VSRC_PATH)/dpi.vh; echo ""; \
+		for f in $(NPC_VSRC); do \
+			sed '/^[[:space:]]*`include[[:space:]]*"/d' "$$f"; \
+			echo ""; \
+		done; \
+	} > $@
 
 IVERILOG_HEX     = $(BUILD_DIR)/prog.hex
 IVERILOG_RTL_VVP = $(BUILD_DIR)/sim_rtl.vvp
@@ -126,7 +134,7 @@ sim-iverilog-netlist:
 		$(abspath ./sim/npc_sim_top_netlist.v) $(NETLIST) $(CELLS)
 	vvp $(IVERILOG_NET_VVP) +HEX=$(IVERILOG_HEX)
 
-sim:$(VERILOG_SOURCES) $(SOURCES) $(SIM_DEPS)
+sim:$(VERILOG_SOURCES) $(NPC_HDRS) $(SOURCES) $(SIM_DEPS)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "+ BUILD obj_dir/V$(TOPNAME)" 
 	@$(VERILATOR) $(VERILATOR_FLAGS) $(VERILOG_SOURCES) $(SOURCES) --top-module $(TOPNAME)

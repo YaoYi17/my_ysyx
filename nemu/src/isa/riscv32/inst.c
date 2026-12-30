@@ -56,8 +56,6 @@ static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_
   }
 }
 
-static word_t dummy_mcycle = 0;
-
 static word_t* csr_array(int nr){
   nr &= 0xfff;
   switch (nr){
@@ -65,26 +63,9 @@ static word_t* csr_array(int nr){
     case 0x305: return &cpu.csr.mtvec;
     case 0x341: return &cpu.csr.mepc;
     case 0x342: return &cpu.csr.mcause;
-    case 0xb00:
-    case 0xb80: return &dummy_mcycle;
     case 0xf11: return &cpu.csr.mvendorid;
     case 0xf12: return &cpu.csr.marchid;
     default: panic("unsupported csr number = %x", nr);return NULL;
-  }
-}
-
-static void csr_write(int nr, word_t val) {
-  nr &= 0xfff;
-  switch (nr) {
-    case 0x300: cpu.csr.mstatus = (val & 0x0088) | 0x1800; break;
-    case 0x305: cpu.csr.mtvec   = val & ~3u; break;
-    case 0x341: cpu.csr.mepc    = val & ~3u; break;
-    case 0x342: cpu.csr.mcause  = val & 0x8000000fu; break;
-    case 0xb00:
-    case 0xb80:
-    case 0xf11:
-    case 0xf12: break;
-    default: panic("unsupported csr number = %x", nr);
   }
 }
 
@@ -148,8 +129,8 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000001 ????? ????? 010 ????? 01100 11", mulhsu , R, R(rd) = ((uint64_t)(int32_t)src1 * (uint64_t)src2 >> 32));
   INSTPAT("0000001 ????? ????? 011 ????? 01100 11", mulhu  , R, R(rd) = ((uint64_t)src1 * (uint64_t)src2) >> 32);
 
-  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t temp = *csr_array(imm); csr_write(imm, src1); R(rd) = temp);
-  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t temp = *csr_array(imm); if (BITS(s->isa.inst, 19, 15) != 0) csr_write(imm, temp | src1); R(rd) = temp);
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = src1; R(rd) = temp);
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, word_t *p_csr = csr_array(imm); word_t temp = *p_csr; *p_csr = temp | src1; R(rd) = temp);
 
   INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall, N, { 
     IFDEF(CONFIG_ETRACE, { 
@@ -168,7 +149,7 @@ static int decode_exec(Decode *s) {
         fflush(log_fp); 
       } 
     }); 
-    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x88) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7) | 0x1800; 
+    cpu.csr.mstatus = (cpu.csr.mstatus & ~0x1888) | ((cpu.csr.mstatus & 0x80) >> 4) | (1 << 7);//MPP MPIE MIE
     s->dnpc = cpu.csr.mepc; 
 });
 

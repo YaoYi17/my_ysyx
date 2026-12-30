@@ -43,6 +43,15 @@ word_t isa_reg_str2val(const char *s, bool *success){
     reg_name = s + 1;
   }
   
+
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(reg_name, regs[i]) == 0) {
+      *success = true;
+      return cpu.gpr[i];
+    }
+  }
+  
+
   if (strcmp(reg_name, "pc") == 0) {
     *success = true;
     return cpu.pc;

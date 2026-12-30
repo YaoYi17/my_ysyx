@@ -12,6 +12,10 @@ static ItraceNode iringbuf[MAX_IRINGBUF];
 static int        p_iringbuf = 0;
 
 void itrace_record(uint32_t pc, uint32_t inst, uint32_t next_pc) {
+    static uint32_t last_pc = 0xffffffffu;
+    if (pc == last_pc) return;
+    last_pc = pc;
+
     iringbuf[p_iringbuf].pc   = pc;
     iringbuf[p_iringbuf].inst = inst;
     p_iringbuf = (p_iringbuf + 1) % MAX_IRINGBUF;
@@ -45,16 +49,11 @@ void itrace_record(uint32_t pc, uint32_t inst, uint32_t next_pc) {
 }
 
 void mtrace_record(bool is_write, uint32_t addr, uint32_t data, int len) {
+    if (!is_normal_memory(addr)) {
+        difftest_skip_ref();
+    }
     if (trace_on) {
-        const char *type = "unknown";
-        switch (len) {
-            case 0: type = "word";   break;
-            case 1: type = "half";   break;
-            case 2: type = "byte";   break;
-            case 3: type = "byte_u"; break;
-            case 4: type = "half_u"; break;
-            default: break;
-        }
+        const char *type = (len == 0) ? "word" : (len == 1 ? "half" : "byte");
         printf("[Mtrace] %s %s at 0x%08x, data: 0x%08x\n",
                is_write ? ANSI_FG_RED "Write" ANSI_NONE : ANSI_FG_GREEN "Read " ANSI_NONE,
                type, addr, data);

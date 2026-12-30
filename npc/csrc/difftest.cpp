@@ -61,8 +61,8 @@ static void checkregs(const diff_context_t *ref, uint32_t pc) {
     bool mismatch = false;
 
     if (sim_cpu.pc != ref->pc) {
-        printf(ANSI_FG_RED "[DiffTest] PC mismatch after inst at 0x%08x: NPC=0x%08x | REF=0x%08x" ANSI_NONE "\n",
-               pc, sim_cpu.pc, ref->pc);
+        printf(ANSI_FG_RED "[DiffTest] PC mismatch: NPC=0x%08x | REF=0x%08x" ANSI_NONE "\n",
+               sim_cpu.pc, ref->pc);
         mismatch = true;
     }
 
@@ -125,5 +125,5 @@ void difftest_step() {
     diff_context_t ref_regs = {};
     ref_difftest_exec(1);
     ref_difftest_regcpy(&ref_regs, false);
-    checkregs(&ref_regs, sim_cpu.commit_pc);
+    checkregs(&ref_regs, sim_cpu.pc);
 }

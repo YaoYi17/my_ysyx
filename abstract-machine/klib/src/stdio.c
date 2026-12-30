@@ -22,25 +22,24 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
   char *p = out;
   const char *f = fmt;
   while (*f) {
-    if (*f == '%') {
+    if (*f == '%') { 
       f++;
       int is_l = 0;
       int zero_pad = 0;
       int width = 0;
+      if (*f == 'l'){is_l = 1; f++;}
       if (*f == '0'){zero_pad = 1; f++;}
       while (*f >= '0' && *f <= '9'){width = width * 10 + (*f - '0'); f++;}
-      if (*f == 'l'){is_l = 1; f++;}
       switch (*f) {
         case 'd': {
+          
           long n = is_l ? va_arg(ap, long) : va_arg(ap, int);
           char buf[32]; int i = 0;
           int neg = 0;
-          unsigned long un;
-          if (n < 0) { neg = 1; un = 0UL - (unsigned long)n; }
-          else       { un = (unsigned long)n; }
+          if(n == 0){ buf[i++] = '0';}
+          else if (n < 0){neg = 1; n = -n;}
 
-          if (un == 0) { buf[i++] = '0'; }
-          while (un > 0) { buf[i++] = un % 10 + '0'; un /= 10; }
+          while (n > 0) { buf[i++] = n % 10 + '0'; n /= 10; }
 
           int pad = width - i - neg;
           char pad_ch = zero_pad ? '0' : ' ';
@@ -50,7 +49,7 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
           if (neg) {*p++ = '-';}
 
           while (i > 0) { *p++ = buf[--i]; }
-
+          
           break;
         }
         case 'x':
@@ -79,24 +78,24 @@ int vsprintf(char *out, const char *fmt, va_list ap) {
           while (i > 0) { *p++ = buf[--i]; }
           break;
         }
-        case 's': {
+        case 's': { 
           char *s = va_arg(ap, char *);
           if (s == NULL) s = "(null)";
           while (*s) { *p++ = *s++; }
           break;
         }
-        case 'c': {
+        case 'c': { 
           *p++ = (char)va_arg(ap, int);
           break;
         }
-        case '%': {
+        case '%': { 
           *p++ = '%';
           break;
         }
         default:
-          *p++ = '?';
+          *p++ = '?'; 
           break;
-      }
+      } 
     } else {
       *p++ = *f;
     }

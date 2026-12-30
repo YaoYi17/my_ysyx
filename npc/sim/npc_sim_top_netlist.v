@@ -16,7 +16,7 @@ module npc_sim_top_netlist;
 
     reg [8*256-1:0] hex_path;
     integer max_cyc   = 0;
-    integer idle_stop = 20000;
+    integer idle_stop = 20000; // 连续 N 拍无 AXI 握手则视为停在 halt()/wfi/msh
 
     initial begin
         if (!$value$plusargs("HEX=%s", hex_path)) begin
@@ -28,7 +28,7 @@ module npc_sim_top_netlist;
 
         if ($test$plusargs("VCD")) begin
             $dumpfile("netlist_wave.vcd");
-            $dumpvars(1, npc_sim_top_netlist); 
+            $dumpvars(1, npc_sim_top_netlist); // 默认只 dump 顶层 AXI 信号，防止网表 VCD 爆盘
         end
         void'($value$plusargs("MAX_CYC=%d", max_cyc));
         void'($value$plusargs("IDLE_STOP=%d", idle_stop));
@@ -148,6 +148,7 @@ module npc_sim_top_netlist;
         end
     endfunction
 
+    // ---- AXI4 读通道 ----
     reg        r_busy;
     reg [31:0] r_next_addr, r_data_q;
     reg [1:0]  r_resp_q;
@@ -198,6 +199,7 @@ module npc_sim_top_netlist;
         end
     end
 
+    // ---- AXI4 写通道 ----
     reg        w_resp_busy, aw_seen, w_seen;
     reg [31:0] aw_addr_q, w_data_q;
     reg [3:0]  aw_id_q, w_strb_q;
@@ -266,6 +268,7 @@ module npc_sim_top_netlist;
         end
     end
 
+    // ---- X 态监控、总线空闲/超时退出 ----
     wire axi_fire = (arvalid && arready) || (rvalid && rready) ||
                     (awvalid && awready) || (wvalid && wready) || (bvalid && bready);
 
