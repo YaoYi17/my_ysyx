@@ -4,8 +4,10 @@
 #include <stdbool.h>
 #include <string.h>
 
+#ifndef PHT_BITS
 #define PHT_BITS 6
-#define PHT_SIZE (1 << PHT_BITS)   
+#endif
+#define PHT_SIZE (1 << PHT_BITS)
 
 struct BtraceHeader{
     char     magic[4];
