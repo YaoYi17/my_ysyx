@@ -76,11 +76,7 @@ static word_t* csr_array(int nr){
 static void csr_write(int nr, word_t val) {
   nr &= 0xfff;
   switch (nr) {
-#ifdef CONFIG_TARGET_SHARE
     case 0x300: cpu.csr.mstatus = (val & 0x0088) | 0x1800; break;
-#else
-    case 0x300: cpu.csr.mstatus = (val & 0x20088) | 0x1800; break;
-#endif
     case 0x305: cpu.csr.mtvec   = val & ~3u; break;
     case 0x341: cpu.csr.mepc    = val & ~3u; break;
     case 0x342: cpu.csr.mcause  = val & 0x8000000fu; break;
