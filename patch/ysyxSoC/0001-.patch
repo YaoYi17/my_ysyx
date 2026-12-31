@@ -1,10 +1,7 @@
-From 5f4e4cc6d0a52911af92161ea93e7f52f39d294a Mon Sep 17 00:00:00 2001
+From 5150b1d1072445243fbbdd266ff047973c92c425 Mon Sep 17 00:00:00 2001
 From: 0-Yao Yiming <2023296473@qq.com>
-Date: Fri, 11 Dec 2026 22:38:59 +0800
-Subject: [PATCH 1/3] =?UTF-8?q?feat(soc):=20=E5=AE=9E=E7=8E=B0=20SPI=20XIP?=
- =?UTF-8?q?=E3=80=81PSRAM=E3=80=8132=E4=BD=8D/=E5=8F=8CRank=20SDRAM?=
- =?UTF-8?q?=E3=80=81BitRev=E3=80=81GPIO=E3=80=81PS/2=E3=80=81VGA=20?=
- =?UTF-8?q?=E5=A4=96=E8=AE=BE=E4=B8=8E=E9=A1=B6=E5=B1=82=E9=85=8D=E7=BD=AE?=
+Date: Thu, 31 Dec 2026 22:45:19 +0800
+Subject: [PATCH] =?UTF-8?q?=E6=B8=85=E7=90=86=E6=B3=A8=E9=87=8A?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -12,20 +9,24 @@ Content-Transfer-Encoding: 8bit
 ---
  .gitignore                                   |   1 +
  Makefile                                     |  13 +-
- perip/bitrev/bitrev.v                        |  24 ++-
- perip/gpio/gpio_top_apb.v                    |  74 ++++++++++
- perip/ps2/ps2_top_apb.v                      |  45 ++++++
- perip/psram/efabless/EF_PSRAM_CTRL.v         | 127 +++++++++++-----
- perip/psram/efabless/EF_PSRAM_CTRL_wb.v      |  46 ++++--
- perip/psram/psram.v                          | 111 +++++++++++++-
+ perip/amba/apb_delayer.v                     |  79 ++++-
+ perip/amba/axi4_delayer.v                    | 289 +++++++++++++++++--
+ perip/bitrev/bitrev.v                        |  24 +-
+ perip/gpio/gpio_top_apb.v                    |  73 +++++
+ perip/ps2/ps2_top_apb.v                      |  45 +++
+ perip/psram/efabless/EF_PSRAM_CTRL.v         | 125 +++++---
+ perip/psram/efabless/EF_PSRAM_CTRL_wb.v      |  46 ++-
+ perip/psram/psram.v                          | 111 ++++++-
  perip/sdram/core_sdram_axi4/sdram_axi.v      |   8 +-
- perip/sdram/core_sdram_axi4/sdram_axi_core.v | 147 +++++++++++--------
- perip/sdram/sdram.v                          | 138 ++++++++++++++++-
+ perip/sdram/core_sdram_axi4/sdram_axi_core.v | 147 +++++-----
+ perip/sdram/sdram.v                          | 137 ++++++++-
  perip/sdram/sdram_top_apb.v                  |  10 +-
  perip/sdram/sdram_top_axi.v                  |  10 +-
- perip/spi/rtl/spi_top_apb.v                  | 116 +++++++++++++--
- perip/vga/vga_top_apb.v                      |  59 ++++++++
- 15 files changed, 788 insertions(+), 141 deletions(-)
+ perip/spi/rtl/spi_top_apb.v                  | 116 +++++++-
+ perip/uart16550/rtl/uart_tfifo.v             |   4 +-
+ perip/vga/vga_top_apb.v                      |  59 ++++
+ src/Top.scala                                |   2 +-
+ 19 files changed, 1123 insertions(+), 176 deletions(-)
 
 diff --git a/.gitignore b/.gitignore
 index 3c0160d0..315db007 100644
@@ -59,8 +60,404 @@ index 70af8d70..e32079f7 100644
  verilog: $(V_FILE_FINAL)
  
  clean:
+diff --git a/perip/amba/apb_delayer.v b/perip/amba/apb_delayer.v
+index c0d20764..ee5a0250 100644
+--- a/perip/amba/apb_delayer.v
++++ b/perip/amba/apb_delayer.v
+@@ -24,15 +24,84 @@ module apb_delayer(
+   input         out_pslverr
+ );
+ 
++  localparam SHIFT = 8;
++  localparam [31:0] STEP = 32'd1295;
++
++  localparam [1:0] S_IDLE     = 2'd0;
++  localparam [1:0] S_WAIT_DEV = 2'd1;
++  localparam [1:0] S_DELAY    = 2'd2;
++
++  reg [1:0]  state;
++  reg [31:0] acc;
++  reg [31:0] cnt;
++  reg [31:0] rdata_reg;
++  reg        slverr_reg;
++
++  wire [31:0] acc_next  = acc + STEP;
++  wire [31:0] wait_cyc  = acc_next >> SHIFT;
++  wire        pass_thru = (state == S_WAIT_DEV) && out_pready && (wait_cyc == 32'd0);
++
+   assign out_paddr   = in_paddr;
+-  assign out_psel    = in_psel;
+-  assign out_penable = in_penable;
+   assign out_pprot   = in_pprot;
+   assign out_pwrite  = in_pwrite;
+   assign out_pwdata  = in_pwdata;
+   assign out_pstrb   = in_pstrb;
+-  assign in_pready   = out_pready;
+-  assign in_prdata   = out_prdata;
+-  assign in_pslverr  = out_pslverr;
++  assign out_psel    = (state != S_DELAY) ? in_psel    : 1'b0;
++  assign out_penable = (state != S_DELAY) ? in_penable : 1'b0;
++
++  assign in_pready  = (state == S_DELAY) ? (cnt == 32'd1) : pass_thru;
++  assign in_prdata  = (state == S_DELAY) ? rdata_reg      : out_prdata;
++  assign in_pslverr = (state == S_DELAY) ? slverr_reg     : out_pslverr;
++
++  always @(posedge clock) begin
++    if (reset) begin
++      state      <= S_IDLE;
++      acc        <= 32'd0;
++      cnt        <= 32'd0;
++      rdata_reg  <= 32'd0;
++      slverr_reg <= 1'b0;
++    end else begin
++      case (state)
++        S_IDLE: begin
++          if (in_psel) begin
++            acc   <= STEP;
++            state <= S_WAIT_DEV;
++          end
++        end
++
++        S_WAIT_DEV: begin
++          if (out_pready) begin
++            if (wait_cyc == 32'd0) begin
++              acc   <= 32'd0;
++              state <= S_IDLE;
++            end else begin
++              rdata_reg  <= out_prdata;
++              slverr_reg <= out_pslverr;
++              cnt        <= wait_cyc;
++              state      <= S_DELAY;
++            end
++          end else begin
++            acc <= acc_next;
++          end
++        end
++
++        S_DELAY: begin
++          if (cnt == 32'd1) begin
++            acc   <= 32'd0;
++            cnt   <= 32'd0;
++            state <= S_IDLE;
++          end else begin
++            cnt <= cnt - 32'd1;
++          end
++        end
++
++        default: begin
++          state <= S_IDLE;
++          acc   <= 32'd0;
++          cnt   <= 32'd0;
++        end
++      endcase
++    end
++  end
+ 
+ endmodule
+diff --git a/perip/amba/axi4_delayer.v b/perip/amba/axi4_delayer.v
+index f692803b..ac30b380 100644
+--- a/perip/amba/axi4_delayer.v
++++ b/perip/amba/axi4_delayer.v
+@@ -62,35 +62,270 @@ module axi4_delayer(
+   input  [3:0]  out_bid,
+   input  [1:0]  out_bresp
+ );
++  localparam        SHIFT      = 8;
++  localparam [31:0] STEP       = 32'd1295;
++  localparam        FIFO_AW    = 5;
++  localparam        FIFO_DEPTH = 1 << FIFO_AW;
+ 
+-  assign in_arready = out_arready;
+-  assign out_arvalid = in_arvalid;
+-  assign out_arid = in_arid;
+-  assign out_araddr = in_araddr;
+-  assign out_arlen = in_arlen;
+-  assign out_arsize = in_arsize;
++  assign out_arid    = in_arid;
++  assign out_araddr  = in_araddr;
++  assign out_arlen   = in_arlen;
++  assign out_arsize  = in_arsize;
+   assign out_arburst = in_arburst;
+-  assign out_rready = in_rready;
+-  assign in_rvalid = out_rvalid;
+-  assign in_rid = out_rid;
+-  assign in_rdata = out_rdata;
+-  assign in_rresp = out_rresp;
+-  assign in_rlast = out_rlast;
+-  assign in_awready = out_awready;
+-  assign out_awvalid = in_awvalid;
+-  assign out_awid = in_awid;
+-  assign out_awaddr = in_awaddr;
+-  assign out_awlen = in_awlen;
+-  assign out_awsize = in_awsize;
++
++  assign out_awid    = in_awid;
++  assign out_awaddr  = in_awaddr;
++  assign out_awlen   = in_awlen;
++  assign out_awsize  = in_awsize;
+   assign out_awburst = in_awburst;
+-  assign in_wready = out_wready;
+-  assign out_wvalid = in_wvalid;
+-  assign out_wdata = in_wdata;
+-  assign out_wstrb = in_wstrb;
+-  assign out_wlast = in_wlast;
+-  assign out_bready = in_bready;
+-  assign in_bvalid = out_bvalid;
+-  assign in_bid = out_bid;
+-  assign in_bresp = out_bresp;
++
++  assign out_wdata   = in_wdata;
++  assign out_wstrb   = in_wstrb;
++  assign out_wlast   = in_wlast;
++
++  generate
++    if (STEP == 32'd0) begin : gen_bypass
++      assign in_arready  = out_arready;
++      assign out_arvalid = in_arvalid;
++      assign out_rready  = in_rready;
++      assign in_rvalid   = out_rvalid;
++      assign in_rid      = out_rid;
++      assign in_rdata    = out_rdata;
++      assign in_rresp    = out_rresp;
++      assign in_rlast    = out_rlast;
++
++      assign in_awready  = out_awready;
++      assign out_awvalid = in_awvalid;
++      assign in_wready   = out_wready;
++      assign out_wvalid  = in_wvalid;
++      assign out_bready  = in_bready;
++      assign in_bvalid   = out_bvalid;
++      assign in_bid      = out_bid;
++      assign in_bresp    = out_bresp;
++    end else begin : gen_delay
++
++
++      localparam [1:0] R_IDLE    = 2'd0;
++      localparam [1:0] R_WAIT_AR = 2'd1;
++      localparam [1:0] R_WAIT_R  = 2'd2;
++
++      reg [1:0]  r_state;
++      reg        r_sdram_done;
++      reg [31:0] r_cyc;
++      reg [31:0] r_acc;
++
++      reg [31:0] r_fifo_data   [0:FIFO_DEPTH-1];
++      reg [3:0]  r_fifo_id     [0:FIFO_DEPTH-1];
++      reg [1:0]  r_fifo_resp   [0:FIFO_DEPTH-1];
++      reg        r_fifo_last   [0:FIFO_DEPTH-1];
++      reg [31:0] r_fifo_target [0:FIFO_DEPTH-1];
++
++      reg [FIFO_AW:0] r_wr_ptr;
++      reg [FIFO_AW:0] r_rd_ptr;
++
++      wire [FIFO_AW-1:0] r_wr_idx     = r_wr_ptr[FIFO_AW-1:0];
++      wire [FIFO_AW-1:0] r_rd_idx     = r_rd_ptr[FIFO_AW-1:0];
++      wire               r_fifo_empty = (r_wr_ptr == r_rd_ptr);
++      wire               r_fifo_full  = (r_wr_ptr[FIFO_AW] != r_rd_ptr[FIFO_AW]) &&
++                                        (r_wr_idx == r_rd_idx);
++
++      wire r_ar_pass = (r_state == R_IDLE) || (r_state == R_WAIT_AR);
++      assign out_arvalid = r_ar_pass ? in_arvalid  : 1'b0;
++      assign in_arready  = r_ar_pass ? out_arready : 1'b0;
++
++
++      assign out_rready  = (r_state == R_WAIT_R) && !r_sdram_done && !r_fifo_full;
++
++
++      wire r_head_ready = !r_fifo_empty && (r_cyc >= r_fifo_target[r_rd_idx]);
++      assign in_rvalid  = (r_state == R_WAIT_R) && r_head_ready;
++      assign in_rdata   = r_fifo_data[r_rd_idx];
++      assign in_rid     = r_fifo_id[r_rd_idx];
++      assign in_rresp   = r_fifo_resp[r_rd_idx];
++      assign in_rlast   = r_fifo_last[r_rd_idx];
++
++      wire r_ar_fire = out_arvalid && out_arready;
++      wire r_push    = out_rvalid  && out_rready;
++      wire r_pop     = in_rvalid   && in_rready;
++
++      always @(posedge clock) begin
++        if (reset) begin
++          r_state      <= R_IDLE;
++          r_sdram_done <= 1'b0;
++          r_cyc        <= 32'd0;
++          r_acc        <= 32'd0;
++          r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++          r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++        end else begin
++          case (r_state)
++            R_IDLE: begin
++              if (in_arvalid) begin
++                r_cyc        <= 32'd1;
++                r_acc        <= STEP;
++                r_sdram_done <= 1'b0;
++                r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_state      <= r_ar_fire ? R_WAIT_R : R_WAIT_AR;
++              end
++            end
++
++            R_WAIT_AR: begin
++              r_cyc <= r_cyc + 32'd1;
++              r_acc <= r_acc + STEP;
++              if (r_ar_fire) begin
++                r_state <= R_WAIT_R;
++              end
++            end
++
++            R_WAIT_R: begin
++
++              if (r_push) begin
++                r_fifo_data[r_wr_idx]   <= out_rdata;
++                r_fifo_id[r_wr_idx]     <= out_rid;
++                r_fifo_resp[r_wr_idx]   <= out_rresp;
++                r_fifo_last[r_wr_idx]   <= out_rlast;
++                r_fifo_target[r_wr_idx] <= r_cyc + (r_acc >> SHIFT);
++                r_wr_ptr                <= r_wr_ptr + {{FIFO_AW{1'b0}}, 1'b1};
++                if (out_rlast) begin
++                  r_sdram_done <= 1'b1;
++                end
++              end
++
++
++              if (r_pop && in_rlast) begin
++                r_state      <= R_IDLE;
++                r_sdram_done <= 1'b0;
++                r_cyc        <= 32'd0;
++                r_acc        <= 32'd0;
++                r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++                r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++              end else begin
++                if (r_pop) begin
++                  r_rd_ptr <= r_rd_ptr + {{FIFO_AW{1'b0}}, 1'b1};
++                end
++                r_cyc <= r_cyc + 32'd1;
++                if (!r_sdram_done) begin
++                  r_acc <= r_acc + STEP;
++                end
++              end
++            end
++
++            default: begin
++              r_state      <= R_IDLE;
++              r_sdram_done <= 1'b0;
++              r_cyc        <= 32'd0;
++              r_acc        <= 32'd0;
++              r_wr_ptr     <= {(FIFO_AW+1){1'b0}};
++              r_rd_ptr     <= {(FIFO_AW+1){1'b0}};
++            end
++          endcase
++        end
++      end
++
++
++      localparam [1:0] W_IDLE    = 2'd0;
++      localparam [1:0] W_ACTIVE  = 2'd1;
++      localparam [1:0] W_WAIT_B  = 2'd2;
++      localparam [1:0] W_DELAY_B = 2'd3;
++
++      reg [1:0]  w_state;
++      reg        aw_done;
++      reg        w_done;
++      reg [31:0] w_cyc;
++      reg [31:0] w_acc;
++      reg [31:0] b_target_cyc;
++      reg [1:0]  b_resp_q;
++      reg [3:0]  b_id_q;
++
++      wire aw_pass = (w_state == W_IDLE) || ((w_state == W_ACTIVE) && !aw_done);
++      wire w_pass  = (w_state == W_IDLE) || ((w_state == W_ACTIVE) && !w_done);
++
++      assign out_awvalid = aw_pass ? in_awvalid  : 1'b0;
++      assign in_awready  = aw_pass ? out_awready : 1'b0;
++      assign out_wvalid  = w_pass  ? in_wvalid   : 1'b0;
++      assign in_wready   = w_pass  ? out_wready  : 1'b0;
++
++      assign out_bready  = (w_state == W_WAIT_B);
++      assign in_bvalid   = (w_state == W_DELAY_B) && (w_cyc >= b_target_cyc);
++      assign in_bresp    = b_resp_q;
++      assign in_bid      = b_id_q;
++
++      wire aw_fire     = out_awvalid && out_awready;
++      wire w_last_fire = out_wvalid  && out_wready && in_wlast;
++
++      always @(posedge clock) begin
++        if (reset) begin
++          w_state      <= W_IDLE;
++          aw_done      <= 1'b0;
++          w_done       <= 1'b0;
++          w_cyc        <= 32'd0;
++          w_acc        <= 32'd0;
++          b_target_cyc <= 32'd0;
++          b_resp_q     <= 2'b0;
++          b_id_q       <= 4'b0;
++        end else begin
++          case (w_state)
++            W_IDLE: begin
++              if (in_awvalid || in_wvalid) begin
++                w_cyc   <= 32'd1;
++                w_acc   <= STEP;
++                aw_done <= aw_fire;
++                w_done  <= w_last_fire;
++                if (aw_fire && w_last_fire) begin
++                  w_state <= W_WAIT_B;
++                end else begin
++                  w_state <= W_ACTIVE;
++                end
++              end
++            end
++
++            W_ACTIVE: begin
++              w_cyc <= w_cyc + 32'd1;
++              w_acc <= w_acc + STEP;
++              if (aw_fire)     aw_done <= 1'b1;
++              if (w_last_fire) w_done  <= 1'b1;
++              if ((aw_done || aw_fire) && (w_done || w_last_fire)) begin
++                w_state <= W_WAIT_B;
++              end
++            end
++
++            W_WAIT_B: begin
++              if (out_bvalid && out_bready) begin
++                b_resp_q     <= out_bresp;
++                b_id_q       <= out_bid;
++                b_target_cyc <= w_cyc + (w_acc >> SHIFT);
++                w_cyc        <= w_cyc + 32'd1;
++                w_state      <= W_DELAY_B;
++              end else begin
++                w_cyc <= w_cyc + 32'd1;
++                w_acc <= w_acc + STEP;
++              end
++            end
++
++            W_DELAY_B: begin
++              if (in_bvalid && in_bready) begin
++                w_state <= W_IDLE;
++                aw_done <= 1'b0;
++                w_done  <= 1'b0;
++                w_cyc   <= 32'd0;
++                w_acc   <= 32'd0;
++              end else begin
++                w_cyc <= w_cyc + 32'd1;
++              end
++            end
++
++            default: begin
++              w_state <= W_IDLE;
++              aw_done <= 1'b0;
++              w_done  <= 1'b0;
++              w_cyc   <= 32'd0;
++              w_acc   <= 32'd0;
++            end
++          endcase
++        end
++      end
++
++    end
++  endgenerate
+ 
+ endmodule
 diff --git a/perip/bitrev/bitrev.v b/perip/bitrev/bitrev.v
-index f1c3b363..cfffccff 100644
+index f1c3b363..15b82e3c 100644
 --- a/perip/bitrev/bitrev.v
 +++ b/perip/bitrev/bitrev.v
 @@ -4,5 +4,27 @@ module bitrev (
@@ -68,10 +465,10 @@ index f1c3b363..cfffccff 100644
    output miso
  );
 -  assign miso = 1'b1;
-+  reg [3:0] cnt;   // 0~7 (cnt[3]==0): 接收阶段; 8~15 (cnt[3]==1): 发送阶段
-+  reg [7:0] data;  // 8位移位寄存器
++  reg [3:0] cnt;   
++  reg [7:0] data;  
 +
-+  // SS 拉高空闲时 SCK 无脉冲，因此用 posedge ss 做异步复位
++
 +  always @(posedge sck or posedge ss) begin
 +    if (ss) begin
 +      cnt  <= 4'd0;
@@ -79,24 +476,24 @@ index f1c3b363..cfffccff 100644
 +    end else begin
 +      cnt <= cnt + 4'd1;
 +      if (!cnt[3]) begin
-+        // 前 8 拍：左移压入 b7..b0，第 8 拍后 data = {b7,b6,b5,b4,b3,b2,b1,b0}
++
 +        data <= {data[6:0], mosi};
 +      end else begin
-+        // 后 8 拍：右移弹出，依次将 b1..b7 移到 data[0]
++
 +        data <= {1'b0, data[7:1]};
 +      end
 +    end
 +  end
 +
-+  // 空闲时 (ss == 1) 必须置高电平 1'b1，防止拉低共享的 MISO 总线
++
 +  assign miso = (ss || !cnt[3]) ? 1'b1 : data[0];
 +  
  endmodule
 diff --git a/perip/gpio/gpio_top_apb.v b/perip/gpio/gpio_top_apb.v
-index ec51ffe5..6e4422e7 100644
+index ec51ffe5..51ce1d5f 100644
 --- a/perip/gpio/gpio_top_apb.v
 +++ b/perip/gpio/gpio_top_apb.v
-@@ -24,4 +24,78 @@ module gpio_top_apb(
+@@ -24,4 +24,77 @@ module gpio_top_apb(
    output [7:0]  gpio_seg_7
  );
  
@@ -106,7 +503,6 @@ index ec51ffe5..6e4422e7 100644
 +assign in_pready  = 1'b1;
 +assign in_pslverr = 1'b0;
 +
-+// APB 写逻辑（按 pstrb 逐字节写入）
 +wire apb_write = in_psel && in_penable && in_pwrite;
 +
 +always @(posedge clock) begin
@@ -130,7 +526,7 @@ index ec51ffe5..6e4422e7 100644
 +  end
 +end
 +
-+//APB 读逻辑
++
 +reg [31:0] rdata;
 +always @(*) begin
 +  case (in_paddr[3:2])
@@ -230,14 +626,13 @@ index 080d38fa..e5d48795 100644
 +
  endmodule
 diff --git a/perip/psram/efabless/EF_PSRAM_CTRL.v b/perip/psram/efabless/EF_PSRAM_CTRL.v
-index b6e737e9..c9212f78 100644
+index b6e737e9..93d90b45 100644
 --- a/perip/psram/efabless/EF_PSRAM_CTRL.v
 +++ b/perip/psram/efabless/EF_PSRAM_CTRL.v
-@@ -41,6 +41,55 @@
+@@ -41,6 +41,54 @@
  `timescale              1ns/1ps
  `default_nettype        none
  
-+// 上电初始化模块：通过 1-bit SPI 发送 35h 命令使颗粒进入 QPI 模式
 +module PSRAM_INIT (
 +    input   wire            clk,
 +    input   wire            rst_n,
@@ -263,12 +658,12 @@ index b6e737e9..c9212f78 100644
 +            counter <= 4'd0;
 +        end else if (state == ST_SEND) begin
 +            if (ce_n) begin
-+                ce_n <= 1'b0;           // 拉低片选，建立第 0 位数据
++                ce_n <= 1'b0;           
 +                sck  <= 1'b0;
 +            end else if (!sck) begin
-+                sck  <= 1'b1;           // sck 上升沿：颗粒采样
++                sck  <= 1'b1;           
 +            end else begin
-+                sck  <= 1'b0;           // sck 下降沿：切下一位或结束拉高片选
++                sck  <= 1'b0;           
 +                if (counter == 4'd7) begin
 +                    ce_n  <= 1'b1;
 +                    state <= ST_DONE;
@@ -285,16 +680,16 @@ index b6e737e9..c9212f78 100644
 +
 +endmodule
 +
-+// QPI (4-4-4) Read: EBh Command
++
  module PSRAM_READER (
      input   wire            clk,
      input   wire            rst_n,
-@@ -60,14 +109,15 @@ module PSRAM_READER (
+@@ -60,14 +108,15 @@ module PSRAM_READER (
      localparam  IDLE = 1'b0,
                  READ = 1'b1;
  
 -    wire [7:0]  FINAL_COUNT = 19 + size*2; // was 27: Always read 1 word
-+    // QPI: 2(cmd) + 6(addr) + 6(wait) + size*2 - 1 = 13 + size*2 (原为 19 + size*2)
++
 +    wire [7:0]  FINAL_COUNT = 13 + size*2;
  
      reg         state, nstate;
@@ -307,7 +702,7 @@ index b6e737e9..c9212f78 100644
  
      always @*
          case (state)
-@@ -109,28 +159,30 @@ module PSRAM_READER (
+@@ -109,28 +158,29 @@ module PSRAM_READER (
          if(!rst_n)
              saddr <= 24'b0;
          else if((state == IDLE) && rd)
@@ -316,7 +711,6 @@ index b6e737e9..c9212f78 100644
  
 -    // Sample with the negedge of sck
 -    wire[1:0] byte_index = {counter[7:1] - 8'd10}[1:0];
-+    // Sample with the negedge of sck (QPI 数据从 counter=14 开始，14/2 = 7)
 +    wire [7:0]  byte_offset = {1'b0, counter[7:1]} - 8'd7;
 +    wire [1:0]  byte_index  = byte_offset[1:0];
      always @ (posedge clk)
@@ -334,7 +728,7 @@ index b6e737e9..c9212f78 100644
 -                        (counter == 13) ?   saddr[3:0]          :
 +                data[byte_index] <= {data[byte_index][3:0], din};
 +
-+    // QPI: 0~1 发 4-bit 命令，2~7 发 24-bit 地址
++
 +    assign dout     =   (counter == 0)  ?   CMD_EBH[7:4]        :
 +                        (counter == 1)  ?   CMD_EBH[3:0]        :
 +                        (counter == 2)  ?   saddr[23:20]        :
@@ -353,7 +747,7 @@ index b6e737e9..c9212f78 100644
  
      generate
          genvar i;
-@@ -138,10 +190,9 @@ module PSRAM_READER (
+@@ -138,10 +188,9 @@ module PSRAM_READER (
              assign line[i*8+7: i*8] = data[i];
      endgenerate
  
@@ -365,7 +759,7 @@ index b6e737e9..c9212f78 100644
  module PSRAM_WRITER (
      input   wire            clk,
      input   wire            rst_n,
-@@ -157,18 +208,17 @@ module PSRAM_WRITER (
+@@ -157,18 +206,17 @@ module PSRAM_WRITER (
      output  wire [3:0]      dout,
      output  wire            douten
  );
@@ -374,7 +768,7 @@ index b6e737e9..c9212f78 100644
                  WRITE = 1'b1;
  
 -    wire[7:0]        FINAL_COUNT = 13 + size*2;
-+    // QPI: 2(cmd) + 6(addr) + size*2 - 1 = 7 + size*2 (原为 13 + size*2)
++
 +    wire [7:0]  FINAL_COUNT = 7 + size*2;
  
      reg         state, nstate;
@@ -387,7 +781,7 @@ index b6e737e9..c9212f78 100644
  
      always @*
          case (state)
-@@ -212,25 +262,26 @@ module PSRAM_WRITER (
+@@ -212,25 +260,26 @@ module PSRAM_WRITER (
          else if((state == IDLE) && wr)
              saddr <= addr;
  
@@ -405,7 +799,7 @@ index b6e737e9..c9212f78 100644
 -                        (counter == 18) ?   line[23:20]         :
 -                        (counter == 19) ?   line[19:16]         :
 -                        (counter == 20) ?   line[31:28]         :
-+    // QPI: 0~1 发 4-bit 命令，2~7 发 24-bit 地址，8~15 发写数据
++
 +    assign dout     =   (counter == 0)  ?   CMD_38H[7:4]        :
 +                        (counter == 1)  ?   CMD_38H[3:0]        :
 +                        (counter == 2)  ?   saddr[23:20]        :
@@ -523,7 +917,7 @@ index 7b5296db..a05802c2 100644
 +    assign ack_o  = (state == ST_WAIT) ? (wb_we ? mw_done : mr_done) : 1'b0;
  endmodule
 diff --git a/perip/psram/psram.v b/perip/psram/psram.v
-index d9bdd882..d3846e25 100644
+index d9bdd882..5a434daa 100644
 --- a/perip/psram/psram.v
 +++ b/perip/psram/psram.v
 @@ -3,7 +3,116 @@ module psram(
@@ -535,12 +929,12 @@ index d9bdd882..d3846e25 100644
  
 -  assign dio = 4'bz;
 +  typedef enum [2:0] {
-+    ST_CMD,    // 接收命令：SPI 8拍
-+    ST_ADDR,   // 接收地址：固定 6拍
-+    ST_WAIT,   // 读等待期：固定 6拍 dummy cycles
-+    ST_READ,   // 读数据期：8拍输出 4 字节
-+    ST_WRITE,  // 写数据期：每 2 拍写入 1 字节
-+    ST_DONE    // 事务结束：忽略片选拉高前的多余尾拍
++    ST_CMD,    
++    ST_ADDR,   
++    ST_WAIT,   
++    ST_READ,   
++    ST_WRITE,  
++    ST_DONE    
 +  } state_t;
 +
 +  reg [2:0]  state;
@@ -634,7 +1028,7 @@ index d9bdd882..d3846e25 100644
 +          cnt <= cnt + 8'd1;
 +        end
 +
-+        ST_DONE: ; // 等待 ce_n 拉高
++        ST_DONE: ; 
 +
 +        default: state <= ST_DONE;
 +      endcase
@@ -676,7 +1070,7 @@ index 64641f58..2e369942 100644
  );
  
 diff --git a/perip/sdram/core_sdram_axi4/sdram_axi_core.v b/perip/sdram/core_sdram_axi4/sdram_axi_core.v
-index cedbf77b..c9e06352 100644
+index cedbf77b..ddf63ec5 100644
 --- a/perip/sdram/core_sdram_axi4/sdram_axi_core.v
 +++ b/perip/sdram/core_sdram_axi4/sdram_axi_core.v
 @@ -42,7 +42,7 @@ module sdram_axi_core
@@ -779,12 +1173,12 @@ index cedbf77b..c9e06352 100644
 -wire [SDRAM_ROW_W-1:0]  addr_col_w  = {{(SDRAM_ROW_W-SDRAM_COL_W){1'b0}}, ram_addr_w[SDRAM_COL_W:2], 1'b0};
 -wire [SDRAM_ROW_W-1:0]  addr_row_w  = ram_addr_w[SDRAM_ADDR_W:SDRAM_COL_W+2+1];
 -wire [SDRAM_BANK_W-1:0] addr_bank_w = ram_addr_w[SDRAM_COL_W+2:SDRAM_COL_W+2-1];
-+wire                    addr_rank_w = ram_addr_w[SDRAM_ADDR_W+2]; // ram_addr_w[26]
++wire                    addr_rank_w = ram_addr_w[SDRAM_ADDR_W+2]; 
 +wire [SDRAM_ROW_W-1:0]  addr_col_w  = {{(SDRAM_ROW_W-SDRAM_COL_W){1'b0}}, ram_addr_w[SDRAM_COL_W+1:2]};
 +wire [SDRAM_ROW_W-1:0]  addr_row_w  = ram_addr_w[SDRAM_ADDR_W+1:SDRAM_COL_W+SDRAM_BANK_W+2];
 +wire [SDRAM_BANK_W-1:0] addr_bank_w = ram_addr_w[SDRAM_COL_W+SDRAM_BANK_W+1:SDRAM_COL_W+2];
 +wire [SDRAM_BANK_W:0]   addr_rb_w   = {addr_rank_w, addr_bank_w};
-+wire [1:0]              rank_cs_w   = addr_rank_w ? 2'b01 : 2'b10; // 低有效：rank0->cs[0]=0, rank1->cs[1]=0
++wire [1:0]              rank_cs_w   = addr_rank_w ? 2'b01 : 2'b10; 
  
  //-----------------------------------------------------------------
  // SDRAM State Machine
@@ -1101,7 +1495,7 @@ index cedbf77b..c9e06352 100644
      STATE_REFRESH     : dbg_state = "REFRESH";
      default           : dbg_state = "UNKNOWN";
 diff --git a/perip/sdram/sdram.v b/perip/sdram/sdram.v
-index 3613b231..acb5402f 100644
+index 3613b231..cb764e6e 100644
 --- a/perip/sdram/sdram.v
 +++ b/perip/sdram/sdram.v
 @@ -1,4 +1,7 @@
@@ -1113,7 +1507,7 @@ index 3613b231..acb5402f 100644
    input        clk,
    input        cke,
    input        cs,
-@@ -10,7 +13,138 @@ module sdram(
+@@ -10,7 +13,137 @@ module sdram(
    input [ 1:0] dqm,
    inout [15:0] dq
  );
@@ -1135,16 +1529,15 @@ index 3613b231..acb5402f 100644
 +  reg [12:0] mode_reg;
 +  reg [12:0] active_row [0:3];
 +
-+  wire [3:0] burst_len = 4'd1 << mode_reg[2:0]; // BL = 1, 2, 4, 8
-+  wire [2:0] cas_lat   = mode_reg[6:4];         // CL = 2 或 3
++  wire [3:0] burst_len = 4'd1 << mode_reg[2:0]; 
++  wire [2:0] cas_lat   = mode_reg[6:4];         
 +
-+  // 读流水线（27-bit 字节地址对应 128MB）
 +  reg        rd_pipe_vld  [0:1];
 +  reg [26:0] rd_pipe_addr [0:1];
 +  reg [ 3:0] rd_rem;
 +  reg [26:0] rd_cur_addr;
 +
-+  // 写突发状态
++
 +  reg [ 3:0] wr_rem;
 +  reg [26:0] wr_cur_addr;
 +
@@ -1196,7 +1589,8 @@ index 3613b231..acb5402f 100644
 +      end else begin
 +        dq_oe <= 1'b0;
 +      end
-+
+ 
+-  assign dq = 16'bz;
 +      if (cmd == CMD_WRITE) begin
 +        sdram_write({5'b0, cmd_byte_addr}, {16'b0, dq}, {6'b0, dqm});
 +        wr_cur_addr <= cmd_byte_addr + 27'd4;
@@ -1208,8 +1602,7 @@ index 3613b231..acb5402f 100644
 +        wr_cur_addr <= wr_cur_addr + 27'd4;
 +        wr_rem      <= wr_rem - 4'd1;
 +      end
- 
--  assign dq = 16'bz;
++
 +      case (cmd)
 +        CMD_LOAD_MODE: mode_reg       <= a;
 +        CMD_ACTIVE:    active_row[ba] <= a;
@@ -1312,7 +1705,7 @@ index f0fd6fdb..3e216bbd 100644
      .SDRAM_MHZ(100),
      .SDRAM_ADDR_W(24),
 diff --git a/perip/spi/rtl/spi_top_apb.v b/perip/spi/rtl/spi_top_apb.v
-index 92d37516..bd72779e 100644
+index 92d37516..3fdc8522 100644
 --- a/perip/spi/rtl/spi_top_apb.v
 +++ b/perip/spi/rtl/spi_top_apb.v
 @@ -48,19 +48,115 @@ assign in_prdata  = data[31:0];
@@ -1329,7 +1722,7 @@ index 92d37516..bd72779e 100644
 +
 +reg [2:0] state;
 +
-+// 判断请求是否落在 Flash 地址空间 (0x30000000 ~ 0x3fffffff)
++
 +wire is_flash = in_psel && (in_paddr >= flash_addr_start) && (in_paddr <= flash_addr_end);
 +wire xip_mode = (state != S_IDLE) || is_flash;
 +
@@ -1346,41 +1739,41 @@ index 92d37516..bd72779e 100644
 +wire        xip_stb       = xip_wb_active && !spi_ack;
 +wire        xip_cyc       = xip_wb_active;
 +
-+// XIP 各状态往 u0_spi_top 发送的寄存器读写参数
++
 +always @(*) begin
 +  xip_adr   = 5'h00;
 +  xip_wdata = 32'h0;
 +  xip_we    = 1'b0;
 +  case (state)
 +    S_DIV: begin
-+      xip_adr   = 5'h14; // 写 DIVIDER = 1
++      xip_adr   = 5'h14; 
 +      xip_wdata = 32'd1;
 +      xip_we    = 1'b1;
 +    end
 +    S_SS: begin
-+      xip_adr   = 5'h18; // 写 SS = 1 (选择 0 号 slave: flash)
++      xip_adr   = 5'h18; 
 +      xip_wdata = 32'h0000_0001;
 +      xip_we    = 1'b1;
 +    end
 +    S_TX1: begin
-+      xip_adr   = 5'h04; // 写 TX1 = 读命令 0x03 + 4字节对齐的 24 位地址
++      xip_adr   = 5'h04; 
 +      xip_wdata = {8'h03, in_paddr[23:2], 2'b00};
 +      xip_we    = 1'b1;
 +    end
 +    S_CTRL: begin
-+      xip_adr   = 5'h10; // 写 CTRL: ASS=1, TX_NEG=1, GO_BSY=1, CHAR_LEN=64
++      xip_adr   = 5'h10; 
 +      xip_wdata = 32'h0000_3540;
 +      xip_we    = 1'b1;
 +    end
 +    S_RX: begin
-+      xip_adr   = 5'h00; // 读 RX0 取出返回数据
++      xip_adr   = 5'h00; 
 +      xip_we    = 1'b0;
 +    end
 +    default: ;
 +  endcase
 +end
 +
-+// XIP 状态转移与写操作错误拦截
++
 +always @(posedge clock) begin
 +  if (reset) begin
 +    state <= S_IDLE;
@@ -1407,7 +1800,7 @@ index 92d37516..bd72779e 100644
 +  end
 +end
 +
-+// 硬件自动完成大小端字节翻转
++
 +wire [31:0] xip_rdata_bswap = {spi_rdata[7:0], spi_rdata[15:8], spi_rdata[23:16], spi_rdata[31:24]};
 +
 +assign in_pready   = xip_mode ? (state == S_RX && spi_ack)            : spi_ack;
@@ -1441,6 +1834,28 @@ index 92d37516..bd72779e 100644
  
    .ss_pad_o(spi_ss),
    .sclk_pad_o(spi_sck),
+diff --git a/perip/uart16550/rtl/uart_tfifo.v b/perip/uart16550/rtl/uart_tfifo.v
+index 71329116..57adf1bf 100644
+--- a/perip/uart16550/rtl/uart_tfifo.v
++++ b/perip/uart16550/rtl/uart_tfifo.v
+@@ -211,7 +211,7 @@ begin
+             begin
+                 top   <= #1 top_plus_1;
+                 count <= #1 count + 1'b1;
+-                $write("%c", data_in);
++                // $write("%c", data_in);
+             end
+         2'b01 : if(count>0)
+             begin
+@@ -221,7 +221,7 @@ begin
+         2'b11 : begin
+                 bottom <= #1 bottom + 1'b1;
+                 top    <= #1 top_plus_1;
+-                $write("%c", data_in);
++                // $write("%c", data_in);
+                 end
+         default: ;
+         endcase
 diff --git a/perip/vga/vga_top_apb.v b/perip/vga/vga_top_apb.v
 index 5c74cfbe..13cbe354 100644
 --- a/perip/vga/vga_top_apb.v
@@ -1509,6 +1924,19 @@ index 5c74cfbe..13cbe354 100644
 +
 +  assign {vga_r, vga_g, vga_b} = pixel;
  endmodule
+diff --git a/src/Top.scala b/src/Top.scala
+index c00378a6..2913155b 100644
+--- a/src/Top.scala
++++ b/src/Top.scala
+@@ -7,7 +7,7 @@ import freechips.rocketchip.diplomacy.LazyModule
+ 
+ object Config {
+   def hasChipLink: Boolean = false
+-  def sdramUseAXI: Boolean = false
++  def sdramUseAXI: Boolean = true
+ }
+ 
+ class ysyxSoCTop extends Module {
 -- 
 2.34.1
 
