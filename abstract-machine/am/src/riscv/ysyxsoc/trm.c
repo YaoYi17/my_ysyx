@@ -26,11 +26,11 @@ Area heap = RANGE(&_heap_start, &_heap_end);
 static const char mainargs[MAINARGS_MAX_LEN] = TOSTRING(MAINARGS_PLACEHOLDER); // defined in CFLAGS
 
 static void uart_init() {
-  uint16_t divisor = 1; // 仿真下设为 1 最快
-  outb(UART_BASE + UART_LCR, UART_LCR_DLAB | UART_LCR_8N1); // 0x83: 打开 DLAB，8N1
-  outb(UART_BASE + UART_DL2, (divisor >> 8) & 0xff);        // 先写除数高 8 位
-  outb(UART_BASE + UART_DL1, divisor & 0xff);               // 再写除数低 8 位（触发装载）
-  outb(UART_BASE + UART_LCR, UART_LCR_8N1);                 // 0x03: 关闭 DLAB，切回正常模式
+  uint16_t divisor = 1; 
+  outb(UART_BASE + UART_LCR, UART_LCR_DLAB | UART_LCR_8N1); 
+  outb(UART_BASE + UART_DL2, (divisor >> 8) & 0xff);        
+  outb(UART_BASE + UART_DL1, divisor & 0xff);               
+  outb(UART_BASE + UART_LCR, UART_LCR_8N1);                 
 }
 void putch(char ch) {
   while ((inb(UART_BASE + UART_LSR) & UART_LSR_TFE) == 0); // 等待 FIFO 空
@@ -38,8 +38,8 @@ void putch(char ch) {
 }
 
 void halt(int code) {
-  while ((inb(UART_BASE + UART_LSR) & UART_LSR_TEMT) == 0); // 等待 UART 移位寄存器彻底发空
-  //for (volatile int i = 0; i < 64; i++);                    // 再等几十拍确保 NVBoard 采完停止位
+  while ((inb(UART_BASE + UART_LSR) & UART_LSR_TEMT) == 0); 
+  //for (volatile int i = 0; i < 64; i++);                    
   asm volatile ("mv a0, %0; ebreak;" :: "r" (code));
   while (1);
 }

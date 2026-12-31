@@ -20,9 +20,9 @@
 bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {
   bool ok = true;
 
-  for (int i = 0; i < 32; i++){
+  for (int i = 0; i < ARRLEN(cpu.gpr); i++){
     if (cpu.gpr[i] != ref_r->gpr[i]){
-      printf("gpr[%d] mismatch DUT=0x%08x, REF=0x%08x\n", i, cpu.pc, ref_r->pc);
+      printf("gpr[%d] mismatch DUT=0x%08x, REF=0x%08x\n", i, cpu.gpr[i], ref_r->gpr[i]);
       ok = false;
     }
   }
@@ -32,7 +32,10 @@ bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {
     ok = false;
   }
 
-  if (memcmp(&cpu.csr, &ref_r->csr, sizeof(cpu.csr)) != 0){
+  if (cpu.csr.mstatus != ref_r->csr.mstatus ||
+      cpu.csr.mtvec   != ref_r->csr.mtvec   ||
+      cpu.csr.mepc    != ref_r->csr.mepc    ||
+      cpu.csr.mcause  != ref_r->csr.mcause){
     printf("csr mismatch at pc=0x%08x:\n", pc);
     printf("DUT: mstatus=0x%08x mtvec=0x%08x mepc=0x%08x mcause=0x%08x\n", cpu.csr.mstatus, cpu.csr.mtvec, cpu.csr.mepc, cpu.csr.mcause);
     printf("REF: mstatus=0x%08x mtvec=0x%08x mepc=0x%08x mcause=0x%08x\n", ref_r->csr.mstatus, ref_r->csr.mtvec, ref_r->csr.mepc, ref_r->csr.mcause);

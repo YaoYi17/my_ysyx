@@ -22,8 +22,7 @@ bool dump_wave      = false;
 bool use_nvboard    = false;
 bool trace_on       = false;
 bool ftrace_enabled = false;
-//int  cycles_count   = 0;
-//int  main_time      = 0;
+
 uint64_t cycles_count = 0;
 uint64_t inst_count  = 0;
 uint64_t main_time   = 0;
@@ -70,7 +69,6 @@ static void init_all(int argc, char **argv) {
         }
     }
 
-    // 1. Capstone 反汇编引擎初始化（可选依赖）
 #ifdef ENABLE_CAPSTONE
     if (cs_open(CS_ARCH_RISCV, CS_MODE_RISCV32, &capstone_handle) != CS_ERR_OK) {
         panic("Failed to initialize Capstone");
@@ -78,7 +76,6 @@ static void init_all(int argc, char **argv) {
     cs_option(capstone_handle, CS_OPT_DETAIL, CS_OPT_ON);
 #endif
 
-    // 2. 存储区初始化与镜像/ELF 符号加载
     init_mem();
     const char *img_file = (optind < argc) ? argv[optind] : nullptr;
     long img_size = load_img(img_file);
@@ -92,7 +89,6 @@ static void init_all(int argc, char **argv) {
         }
     }
 
-    // 3. Verilator 模型与波形初始化
     Verilated::commandArgs(argc, argv);
     top = new TopModule;
     
