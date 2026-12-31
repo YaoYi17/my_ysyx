@@ -1,7 +1,7 @@
 SIM_ENV ?= soc
 INC_PATH = $(abspath ./csrc/include)
 VSRC_PATH = $(abspath ./vsrc)
-SOC_HOME = $(abspath ../ysyxSoC)
+SOC_HOME ?= $(abspath ../ysyxSoC)
 NPC_VSRC = $(VSRC_PATH)/ysyx_25110285.v
 CPP_SOURCES = $(shell find $(abspath ./csrc) -name "*.cpp")
 C_SOURCES = $(shell find $(abspath ./csrc) -name "*.c")
@@ -92,7 +92,7 @@ perf:
 	$(if $(TRACE_FILE),@mkdir -p $(dir $(abspath $(TRACE_FILE))),)
 	$(if $(MTRACE_FILE),@mkdir -p $(dir $(abspath $(MTRACE_FILE))),)
 	$(if $(BTRACE_FILE),@mkdir -p $(dir $(abspath $(BTRACE_FILE))),)
-	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc \
+	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxSoC \
   mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG) $(PERF_MTRACE_ARG) $(PERF_BTRACE_ARG)" run
 all:sim
 #@echo "Write this Makefile by your self."
