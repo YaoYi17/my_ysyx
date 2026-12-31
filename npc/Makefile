@@ -92,7 +92,7 @@ perf:
 	$(if $(TRACE_FILE),@mkdir -p $(dir $(abspath $(TRACE_FILE))),)
 	$(if $(MTRACE_FILE),@mkdir -p $(dir $(abspath $(MTRACE_FILE))),)
 	$(if $(BTRACE_FILE),@mkdir -p $(dir $(abspath $(BTRACE_FILE))),)
-	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxSoC \
+	$(MAKE) -C $(abspath ../am-kernels/benchmarks/microbench) ARCH=riscv32e-ysyxsoc \
   mainargs=$(PERF_SCALE) ARGS="-b $(PERF_TRACE_ARG) $(PERF_MTRACE_ARG) $(PERF_BTRACE_ARG)" run
 all:sim
 #@echo "Write this Makefile by your self."
