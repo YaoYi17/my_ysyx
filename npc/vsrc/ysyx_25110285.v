@@ -239,7 +239,6 @@ module ysyx_25110285(
     input reset,
     input io_interrupt,
 
-//AXI4 Master总线
     input         io_master_awready,
     output        io_master_awvalid,
     output [31:0] io_master_awaddr,
@@ -270,7 +269,6 @@ module ysyx_25110285(
     input         io_master_rlast,
     input  [3:0]  io_master_rid,
 
- //AXI4 Slave总线
     output        io_slave_awready,
     input         io_slave_awvalid,
     input  [31:0] io_slave_awaddr,
@@ -305,14 +303,12 @@ module ysyx_25110285(
 
     wire inst_done;
 
-    // ---- IF 级信号 (IFU -> IDU) ----
     wire [31:0] ifu_pc;
     wire [31:0] ifu_inst;
     wire        ifu_fault;
     wire        if_to_id_valid;
     wire        if_to_id_ready;
 
-    // ---- ID 级信号 (IDU -> EXU) ----
     wire        id_to_ex_valid;
     wire        id_to_ex_ready;
     wire [31:0] id_pc;
@@ -343,7 +339,6 @@ module ysyx_25110285(
     wire        id_mret_taken;
     wire        id_fence_i_taken;
 
-    // ---- EX 级信号 (EXU -> LSU) ----
     wire        ex_to_ls_valid;
     wire        ex_to_ls_ready;
     wire [31:0] ex_pc;
@@ -371,7 +366,6 @@ module ysyx_25110285(
     wire ifu_pred_taken, id_pred_taken, ex_pred_taken;
     wire ex_is_branch,   ex_is_jal,     ex_is_jalr;
 
-    // ---- LS 级信号 (LSU -> WBU) ----
     wire        ls_valid;
     wire        ls_to_wb_valid;
     wire        ls_to_wb_ready;
@@ -397,7 +391,6 @@ module ysyx_25110285(
     wire        ls_mret_taken;
     wire        ls_fence_i_taken;
 
-    //WB 级信号
     wire        wb_valid;
     wire [31:0] wb_pc;
     wire [31:0] wb_inst;
@@ -409,7 +402,7 @@ module ysyx_25110285(
     wire        wb_ebreak_taken;
     wire        wb_is_mmio;
 
-    //ID 级数据前递 & 冒险 Stall 检测
+
     wire ex_writes_rd = ex_to_ls_valid && ex_reg_write_en && (ex_rd_addr != 4'b0);
     wire ls_writes_rd = ls_valid       && ls_reg_write_en && (ls_rd_addr != 4'b0);
     wire wb_writes_rd = wb_valid       && wb_reg_write_en && (wb_rd_addr != 4'b0);
@@ -417,7 +410,7 @@ module ysyx_25110285(
     wire ex_is_load   = ex_to_ls_valid && (ex_wb_src == `ysyx_25110285_WB_MEM);
     wire ls_is_load   = ls_valid       && (ls_wb_src == `ysyx_25110285_WB_MEM);
 
-    // 可前递命中
+
     wire fwd_ex_rs1   = ex_writes_rd && !ex_is_load && (id_rs1_addr == ex_rd_addr);
     wire fwd_ex_rs2   = ex_writes_rd && !ex_is_load && (id_rs2_addr == ex_rd_addr);
     wire fwd_ls_rs1   = ls_writes_rd && !ls_is_load && (id_rs1_addr == ls_rd_addr);
@@ -425,7 +418,7 @@ module ysyx_25110285(
     wire fwd_wb_rs1   = wb_writes_rd                && (id_rs1_addr == wb_rd_addr);
     wire fwd_wb_rs2   = wb_writes_rd                && (id_rs2_addr == wb_rd_addr);
 
-    // 仅剩不可前递的 Load-Use 停顿
+
     wire raw_ex_load  = ex_writes_rd && ex_is_load &&
                         ((id_rs1_used && (id_rs1_addr == ex_rd_addr)) ||
                          (id_rs2_used && (id_rs2_addr == ex_rd_addr)));
@@ -452,7 +445,7 @@ module ysyx_25110285(
     wire [31:0] csr_mtvec, csr_mepc, csr_mcause, csr_mstatus;
     wire [63:0] csr_mcycle;
 
-    //LS 级统一异常 & 跳转 & Flush 逻辑
+
     wire        ls_fire      = ls_to_wb_valid && ls_to_wb_ready;
     wire        ls_exc_taken = ls_ifu_fault || load_fault || store_fault || ls_ecall_taken;
     wire [3:0]  ls_exc_cause = ls_ifu_fault   ? 4'd1  :
@@ -478,7 +471,7 @@ module ysyx_25110285(
     wire        flush          = ls_flush || ex_flush;
     wire [31:0] redirect_pc    = ls_flush ? ls_redirect_pc : ex_real_nextpc;
 
-    //前递数据选择
+
     wire [31:0] ex_fwd_data = (ex_wb_src == `ysyx_25110285_WB_PC) ? ex_pc_plus4 : ex_alu_res;
 
     wire [31:0] ls_fwd_data = (ls_wb_src == `ysyx_25110285_WB_PC) ? ls_csr_rdata : ls_alu_res;
@@ -493,7 +486,7 @@ module ysyx_25110285(
                               fwd_wb_rs2 ? final_wb_data :
                                            id_rs2_data;
 
-    // ---- IFU <-> u_isram AXI4-Lite 总线连线 ----
+
     wire [31:0] ifu_araddr;
     wire        ifu_arvalid;
     wire        ifu_arready;
@@ -512,7 +505,7 @@ module ysyx_25110285(
     wire        ifu_bvalid;
     wire        ifu_bready;
 
-    // ---- iCache <-> axi_arbiter 读通道连线 ----
+
     wire [31:0] icache_araddr;
     wire        icache_arvalid;
     wire [2:0]  icache_arsize;
@@ -525,7 +518,7 @@ module ysyx_25110285(
     wire        icache_rlast;
     wire        icache_rready;
 
-    // ---- LSU <-> u_dsram AXI4-Lite 总线连线 ----
+
     wire [31:0] lsu_araddr;
     wire        lsu_arvalid;
     wire        lsu_arready;
@@ -545,7 +538,7 @@ module ysyx_25110285(
     wire        lsu_bvalid;
     wire        lsu_bready;
 
-    // ---- axi_arbiter <-> axi_bar 总线连线 ----
+
     wire [31:0] s_araddr;
     wire [7:0]  s_arlen;
     wire [1:0]  s_arburst;
@@ -680,7 +673,7 @@ module ysyx_25110285(
     ysyx_25110285_axi_bar ysyx_25110285_xbar (
         .clk        (clock),
         .rst        (reset),
-        // 上游接 u_axi_arbiter
+
         .m_araddr   (s_araddr),  .m_arsize   (s_arsize),
         .m_arlen    (s_arlen),   .m_arburst  (s_arburst),
         .m_arvalid  (s_arvalid), .m_arready  (s_arready),
@@ -690,7 +683,7 @@ module ysyx_25110285(
         .m_wdata    (s_wdata),   .m_wstrb    (s_wstrb),   .m_wvalid   (s_wvalid),   .m_wready   (s_wready),
         .m_bresp    (s_bresp),   .m_bvalid   (s_bvalid),  .m_bready   (s_bready),
 
-        // S0 -> 直接接顶层 io_master_* (去往 ysyxSoC)
+  
         .s0_araddr  (io_master_araddr),  .s0_arsize  (io_master_arsize),
         .s0_arlen   (io_master_arlen),   .s0_arburst (io_master_arburst),
         .s0_arvalid (io_master_arvalid), .s0_arready (io_master_arready),
@@ -702,7 +695,7 @@ module ysyx_25110285(
         .s0_wvalid  (io_master_wvalid),  .s0_wready  (io_master_wready),
         .s0_bresp   (io_master_bresp),   .s0_bvalid  (io_master_bvalid), .s0_bready  (io_master_bready),
 
-        // S1 -> 核内 CLINT
+
         .s1_araddr  (clint_araddr),  .s1_arvalid (clint_arvalid), .s1_arready (clint_arready),
         .s1_rdata   (clint_rdata),   .s1_rresp   (clint_rresp),   .s1_rvalid  (clint_rvalid),  .s1_rready (clint_rready),
         .s1_awaddr  (clint_awaddr),  .s1_awvalid (clint_awvalid), .s1_awready (clint_awready),
@@ -710,14 +703,14 @@ module ysyx_25110285(
         .s1_bresp   (clint_bresp),   .s1_bvalid  (clint_bvalid),  .s1_bready  (clint_bready)
     );
 
-    // 补齐 AXI4 扩展常量信号
+
     assign io_master_arid    = 4'd0;
     assign io_master_awid    = 4'd0;
     assign io_master_awlen   = 8'd0;
     assign io_master_awburst = 2'b01; // INCR
     assign io_master_wlast   = 1'b1;
 
-    // io_slave_* 全部置零
+
     assign io_slave_awready = 1'b0;
     assign io_slave_wready  = 1'b0;
     assign io_slave_bvalid  = 1'b0;
@@ -1362,18 +1355,12 @@ module ysyx_25110285_idu(
     output reg        rs1_used,
     output reg        rs2_used,
 
-    //input  [31:0] rs1_data,
-    //input  [31:0] rs2_data,
 
     output [3:0]  rs1_addr, 
     output [3:0]  rs2_addr,
     output [3:0]  rd_addr,
-    //output reg [31:0] imm,
     output reg [3:0]  alu_op,
     output reg        reg_write_en,
-    //output reg [31:0] alu_in1,
-    //output reg [31:0] alu_in2,
-    //output reg        pc_src,
     output reg [1:0]  wb_src,         // 0: ALU, 1: PC+4, 2: MEM
     output reg        ls_write_en,
     output reg        ls_read_en,
@@ -1390,9 +1377,6 @@ module ysyx_25110285_idu(
     output reg        is_csrrw
 );
 
-    //localparam  IF_ID_IDLE = 1'b0;
-    //localparam  IF_ID_FULL = 1'b1;
-    //reg state;
 
     reg [31:0] if_id_inst;
     reg [31:0] if_id_pc;
@@ -1467,9 +1451,7 @@ module ysyx_25110285_idu(
 
         imm            = 32'b0;
         alu_op         = `ysyx_25110285_ALU_OP_ADD; 
-        //alu_in1        = 32'b0;
-        //alu_in2        = 32'b0;
-        //pc_src         = 1'b0;
+
         wb_src         = `ysyx_25110285_WB_ALU;
         reg_write_en   = 1'b0;
         ls_write_en   = 1'b0;
@@ -1495,7 +1477,6 @@ module ysyx_25110285_idu(
             `ysyx_25110285_OP_I_IMM:begin 
                 imm = i_imm;
                 reg_write_en = 1'b1;
-                //alu_in1 = rs1_data;
                 alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
                 rs1_used     = 1'b1;
@@ -1518,8 +1499,6 @@ module ysyx_25110285_idu(
             `ysyx_25110285_OP_I_LOAD:begin
                 reg_write_en = 1'b1;
                 ls_read_en  = 1'b1;
-                //alu_in1      = rs1_data;
-                //alu_in2      = i_imm;
                 alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
                 imm          = i_imm;
@@ -1539,9 +1518,6 @@ module ysyx_25110285_idu(
             `ysyx_25110285_OP_I_JALR:begin 
                 if (funct3 == `ysyx_25110285_F3_JALR) begin
                     reg_write_en = 1'b1;
-                    //pc_src       = 1'b1;
-                    //alu_in1      = rs1_data;
-                    //alu_in2      = i_imm;
                     is_jalr      = 1'b1;
                     alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                     alu_src2_sel = `ysyx_25110285_SRC2_IMM;
@@ -1553,8 +1529,6 @@ module ysyx_25110285_idu(
             end
             `ysyx_25110285_OP_R:begin
                 reg_write_en = 1'b1;
-                //alu_in1      = rs1_data;
-                //alu_in2      = rs2_data;
                 alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                 alu_src2_sel = `ysyx_25110285_SRC2_RS2;
                 rs1_used     = 1'b1;
@@ -1584,8 +1558,6 @@ module ysyx_25110285_idu(
             end
             `ysyx_25110285_OP_S:begin
                 ls_write_en = 1'b1;
-                //alu_in1 = rs1_data;
-                //alu_in2 = s_imm;
                 alu_src1_sel = `ysyx_25110285_SRC1_RS1;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
                 imm          = s_imm;
@@ -1601,8 +1573,6 @@ module ysyx_25110285_idu(
             end
             `ysyx_25110285_OP_U_LUI:begin
                 reg_write_en = 1'b1;
-                //alu_in1      = u_imm;
-                //alu_in2      = 32'b0;
                 alu_src1_sel = `ysyx_25110285_SRC1_ZERO;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
                 imm          = u_imm;
@@ -1610,8 +1580,6 @@ module ysyx_25110285_idu(
             end
             `ysyx_25110285_OP_U_AUIPC:begin
                 reg_write_en = 1'b1;
-                //alu_in2      = u_imm;
-                //alu_in1      = if_id_pc;
                 alu_src1_sel = `ysyx_25110285_SRC1_PC;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
                 imm          = u_imm;  
@@ -1619,9 +1587,6 @@ module ysyx_25110285_idu(
             end
             `ysyx_25110285_OP_J:begin 
                 reg_write_en = 1'b1;
-                //pc_src       = 1'b1;
-                //alu_in1      = if_id_pc;
-                //alu_in2      = j_imm;
                 is_jal       = 1'b1;
                 alu_src1_sel = `ysyx_25110285_SRC1_PC;
                 alu_src2_sel = `ysyx_25110285_SRC2_IMM;
@@ -1888,15 +1853,13 @@ module ysyx_25110285_lsu(
     input         clk,
     input         rst,
 
-    // ---- 标准流水握手 ----
     input         in_valid,
     output        in_ready,
-    output        out_valid,    // ls_valid_r && lsu_done（可传往 WBU）
+    output        out_valid,    
     input         out_ready,
     input         flush,
-    output        ls_valid,    // ls_valid_r（给 ID 冒险检测用）
+    output        ls_valid,    
 
-    // ---- 来自 EXU ----
     input  [31:0] in_pc,
     input  [31:0] in_pc_plus4,
     input  [31:0] in_inst,
@@ -1921,7 +1884,6 @@ module ysyx_25110285_lsu(
     input         in_mret_taken,
     input         in_fence_i_taken,
 
-    // ---- 发往 WBU ----
     output reg [31:0] ls_pc,
     output reg [31:0] ls_inst,
     output reg        ls_ifu_fault,
@@ -1945,7 +1907,6 @@ module ysyx_25110285_lsu(
     output reg        ls_mret_taken,
     output reg        ls_fence_i_taken,
 
-    // ---- AXI4 接口 ----
     output [31:0] araddr,
     output        arvalid,
     input         arready,
@@ -1972,7 +1933,6 @@ module ysyx_25110285_lsu(
     output [2:0]  awsize
 );
 
-    // EX/LS 流水级寄存器
     reg        ls_valid_r;
     reg [31:0] ls_extra_data_r;
     reg        ls_we_r;
@@ -2249,7 +2209,6 @@ module ysyx_25110285_wbu(
     output        in_ready,
     output        out_valid, 
 
-    // ---- 来自 LSU ----
     input  [31:0] in_pc,
     input  [31:0] in_inst,
     input  [31:0] in_next_pc,
@@ -2264,7 +2223,7 @@ module ysyx_25110285_wbu(
     input         in_ebreak_taken,
     input         in_is_mmio,
 
-    // ---- 发往 RF / DiffTest ----
+
     output reg [31:0] wb_pc,
     output reg [31:0] wb_inst,
     output reg [31:0] wb_next_pc,
@@ -2280,7 +2239,7 @@ module ysyx_25110285_wbu(
     reg        wb_valid_r;
     reg [31:0] in_wb_data;
 
-    assign in_ready  = !rst;          // ready_go=1 && out_ready=1
+    assign in_ready  = !rst;          
     assign out_valid = wb_valid_r;
     wire   pipe_en   = in_valid && in_ready;
 
@@ -2288,7 +2247,7 @@ module ysyx_25110285_wbu(
         case (in_wb_src)
             `ysyx_25110285_WB_ALU: in_wb_data = in_alu_res;
             `ysyx_25110285_WB_MEM: in_wb_data = in_ls_rdata;
-            default:               in_wb_data = in_extra_data; // WB_PC (pc+4) 与 WB_CSR 共用
+            default:               in_wb_data = in_extra_data; 
         endcase
     end
 
@@ -2471,7 +2430,6 @@ module ysyx_25110285_clint (
             end
         end else if (rready) begin
             r_pending <= 1'b0;
-
         end
     end
 
@@ -2516,7 +2474,7 @@ module ysyx_25110285_icache #(
     input clk,
     input rst,
 
-    // 上游接口 (面对 IFU，icache 是 Slave)
+
     input [31:0] ifu_araddr,
     input        ifu_arvalid,
     output       ifu_arready,
@@ -2526,7 +2484,7 @@ module ysyx_25110285_icache #(
     output        ifu_rvalid,
     input         ifu_rready,
 
-    // 下游接口 (面对 axi_arbiter，icache 是 Master)
+
     output [31:0] mem_araddr,
     output        mem_arvalid,
     output [2:0]  mem_arsize,
@@ -2554,7 +2512,7 @@ module ysyx_25110285_icache #(
     localparam [7:0] BURST_LEN = WORDS_PER_BLOCK - 1;
     localparam [WORD_OFF_W - 1:0] BEAT_ONE = 1;
 
-    // 状态机与控制/暂存寄存器
+
     reg [1:0]              state;
     reg                    bypass_q;
     reg                    flush_inflight_q;
@@ -2563,12 +2521,12 @@ module ysyx_25110285_icache #(
     reg [1:0]              burst_rresp_q;
     reg [WORD_OFF_W - 1:0] beat_cnt;
 
-    // Cache 存储阵列
+   
     reg [BLOCK_BITS - 1 : 0] inst_arr [BLOCK_NUM - 1 : 0];
     reg [TAG_WIDTH  - 1 : 0] tag_arr  [BLOCK_NUM - 1 : 0];
     reg [BLOCK_NUM  - 1 : 0] valid_arr;
 
-    // 地址切分
+
     wire [INDEX_WIDTH - 1 : 0] ar_idx  = ifu_araddr[OFFSET_WIDTH + INDEX_WIDTH - 1 : OFFSET_WIDTH];
     wire [TAG_WIDTH   - 1 : 0] ar_tag  = ifu_araddr[31 : OFFSET_WIDTH + INDEX_WIDTH];
     wire [INDEX_WIDTH - 1 : 0] req_idx = req_addr_q[OFFSET_WIDTH + INDEX_WIDTH - 1 : OFFSET_WIDTH];
@@ -2604,7 +2562,7 @@ module ysyx_25110285_icache #(
         end
     endgenerate
 
-    // 可缓存区域与命中判断
+
     wire [3:0] ar_region = ifu_araddr[31:28];
     wire ar_cacheable = (ar_region == 4'h3) || // Flash
                         (ar_region == 4'h8) || (ar_region == 4'h9) || // PSRAM / riscv32e-npc 主存
@@ -2615,7 +2573,7 @@ module ysyx_25110285_icache #(
     wire [1:0] cur_rresp    = (burst_rresp_q != 2'b00) ? burst_rresp_q : mem_rresp;
     wire       bypass_r_pass = (state == S_MEM_R) && bypass_q;
 
-    // 对外 AXI 通道输出
+
     assign ifu_arready = (!rst) && (state == S_IDLE);
     assign ifu_rvalid  = (!rst) && ((state == S_RESP) || (bypass_r_pass && mem_rvalid));
     assign ifu_rresp   = bypass_r_pass ? mem_rresp : resp_rresp_q;
@@ -2779,19 +2737,19 @@ module ysyx_25110285_ifu(
 
     localparam IFU_IDLE = 1'b0;
     localparam IFU_BUSY = 1'b1;
-    //localparam IFU_EXEC   = 2'b10;
+
 
     reg state;
     reg drop_resp;
     reg [31:0] pc_reg;
-    //reg [31:0] inst_reg;
+
 
     assign ifu_pc = pc_reg;
 
     assign ifu_fault = (rresp == 2'b00) ? 1'b0 : 1'b1; 
     assign ifu_inst  = (ifu_fault == 1'b1) ? 32'h0000_0013 : rdata;
 
-    //分支预测
+
     wire [6:0]  pre_opcode  = ifu_inst[6:0];
     wire        pre_is_jal  = (pre_opcode == `ysyx_25110285_OP_J);
     wire        pre_is_br   = (pre_opcode == `ysyx_25110285_OP_B);
@@ -2860,9 +2818,7 @@ module ysyx_25110285_ifu(
                     end
                 end
                 default: begin
-                    pc_reg <= 32'h2000_0000;
-                    //inst_reg <= 32'h0000_0013;
-                    //ifu_fault <= 1'b0;
+                    pc_reg <= `ysyx_25110285_RESET_PC;
                     state <= IFU_IDLE;
                     drop_resp <= 1'b0;
                 end
@@ -3004,7 +2960,6 @@ module ysyx_25110285_axi_arbiter #(
     wire m1_wr_req = m1_awvalid || m1_wvalid;
     wire m1_req    = m1_rd_req  || m1_wr_req;
 
-    //m0,m1同时请求时的裁决：固定优先级选m1,轮询选 !last_grant
     wire grant_m1_on_tie = (ROUND_ROBIN == 0) ? 1'b1 : !last_grant;
     wire choose_m1 = m1_req && (!m0_req || grant_m1_on_tie);
 
@@ -3122,7 +3077,7 @@ module ysyx_25110285_axi_bar #(
     input         clk,
     input         rst,
 
-    // ================= 上游入口 (接 u_axi_arbiter) =================
+
     input  [31:0] m_araddr,
     input  [2:0]  m_arsize,
     input  [7:0]  m_arlen,
@@ -3146,7 +3101,7 @@ module ysyx_25110285_axi_bar #(
     output        m_bvalid,
     input         m_bready,
 
-    // ================= S0: 外部 SoC (接 io_master_*) =================
+
     output [31:0] s0_araddr,
     output [2:0]  s0_arsize,
     output [7:0]  s0_arlen,
@@ -3170,7 +3125,6 @@ module ysyx_25110285_axi_bar #(
     input         s0_bvalid,
     output        s0_bready,
 
-    // ================= S1: 核内 CLINT =================
     output [31:0] s1_araddr,
     output        s1_arvalid,
     input         s1_arready,
@@ -3200,7 +3154,7 @@ module ysyx_25110285_axi_bar #(
     reg       target_q;
     reg       lock_write;
 
-    // 写请求仅看 m_awvalid，确保译码时 m_awaddr 有效
+
     wire rd_req = m_arvalid;
     wire wr_req = m_awvalid;
 
